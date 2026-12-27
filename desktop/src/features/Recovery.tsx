@@ -1,0 +1,150 @@
+import { ArrowRight, ClockCounterClockwise } from "@phosphor-icons/react";
+import type { Home, Preview, RecoveryCopy } from "../workspace/client";
+import { Sheet, type DialogProps } from "./Dialog";
+
+function timestamp(ms: number) {
+  const date = new Date(ms);
+  return (
+    <time dateTime={date.toISOString()}>
+      {date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })}
+    </time>
+  );
+}
+
+export function RecoveryDialog({
+  copies,
+  preview,
+  ...dialog
+}: DialogProps & { copies: RecoveryCopy[]; preview: (id: string) => void }) {
+  return (
+    <Sheet {...dialog} title="Recovery history">
+      <p>
+        {copies.length
+          ? "Agility saves a local copy before each restore. Choose a copy to check its contents before deciding."
+          : "There are no recovery copies on this device. Use Restore backup to choose a file."}
+      </p>
+      {dialog.error}
+      {dialog.busy && <p role="status">Checking the selected copy…</p>}
+      <ol className="recovery-list">
+        {copies.map((copy, index) => (
+          <li key={copy.id}>
+            <button disabled={dialog.busy} onClick={() => preview(copy.id)}>
+              <ClockCounterClockwise />
+              <span>
+                {timestamp(copy.createdAt)}
+                <small>
+                  Copy {copies.length - index}
+                  {index === 0 && " · Most recent"}
+                </small>
+              </span>
+              <span>
+                Preview <ArrowRight />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <footer>
+        <button className="secondary" disabled={dialog.busy} onClick={dialog.close}>
+          Cancel
+        </button>
+      </footer>
+    </Sheet>
+  );
+}
+
+type Totals = Pick<Preview, "projects" | "archivedProjects" | "tasks" | "archivedTasks">;
+
+function totals(home: Home): Totals {
+  const projects = [...home.projects, ...home.archivedProjects];
+  const counts = {
+    projects: projects.length,
+    archivedProjects: home.archivedProjects.length,
+    tasks: 0,
+    archivedTasks: 0,
+  };
+  for (const project of projects) {
+    counts.tasks += project.tasks.length;
+    for (const task of project.tasks) if (task.archived) counts.archivedTasks++;
+  }
+  return counts;
+}
+
+function SummaryRow({ label, data }: { label: string; data: Totals }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      <td>
+        {data.projects}
+        <small>{data.archivedProjects} archived</small>
+      </td>
+      <td>
+        {data.tasks}
+        <small>{data.archivedTasks} archived</small>
+      </td>
+    </tr>
+  );
+}
+
+export function RestoreDialog({
+  preview,
+  current,
+  restore,
+  back,
+  ...dialog
+}: DialogProps & {
+  preview: Preview;
+  current?: Home;
+  restore: () => void;
+  back?: () => void;
+}) {
+  return (
+    <Sheet {...dialog} title={current ? "Replace workspace?" : "Recover workspace?"}>
+      <p>
+        Backup from <strong>{timestamp(preview.capturedAt)}</strong>
+      </p>
+      {preview.firstProject && (
+        <p className="backup-project">
+          Includes <strong>{preview.firstProject}</strong>
+        </p>
+      )}
+      <table className="summary" aria-label="Workspace comparison">
+        <thead>
+          <tr>
+            <th scope="col">Workspace</th>
+            <th scope="col">Projects</th>
+            <th scope="col">Tasks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {current && <SummaryRow label="Current" data={totals(current)} />}
+          <SummaryRow label="Backup" data={preview} />
+        </tbody>
+      </table>
+      {current && preview.projects === 0 && (
+        <p>
+          <strong>This backup is empty. Restoring it will remove all current projects.</strong>
+        </p>
+      )}
+      <p>
+        {current
+          ? "Agility will replace the whole workspace and keep a recovery copy in Settings. Your appearance stays the same."
+          : "Agility will use this backup to recreate the missing workspace on this computer."}
+      </p>
+      {dialog.error}
+      <footer>
+        {back && (
+          <button className="text-action" disabled={dialog.busy} onClick={back}>
+            Back to copies
+          </button>
+        )}
+        <button autoFocus className="secondary" disabled={dialog.busy} onClick={dialog.close}>
+          Cancel
+        </button>
+        <button className="primary" disabled={dialog.busy} onClick={restore}>
+          {dialog.busy ? "Working…" : current ? "Replace workspace" : "Recover workspace"}
+        </button>
+      </footer>
+    </Sheet>
+  );
+}

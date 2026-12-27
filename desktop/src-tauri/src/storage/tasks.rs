@@ -119,7 +119,13 @@ fn add(db: &Connection, project_id: Uuid, details: Details) -> Result<()> {
     )?;
     db.execute(
         "UPDATE projects SET next_task_no = ?1 WHERE id = ?2",
-        params![number.checked_add(1).ok_or(Error::Storage)?, project],
+        params![
+            number
+                .checked_add(1)
+                .filter(|v| *v < i64::MAX)
+                .ok_or(Error::Storage)?,
+            project
+        ],
     )?;
     check_size(db, &project, Stage::Backlog, position + 1)
 }

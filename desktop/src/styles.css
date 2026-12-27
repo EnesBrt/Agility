@@ -466,15 +466,74 @@ header {
   margin-top: 1.5rem;
   flex-wrap: wrap;
 }
-.summary {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  row-gap: 0.5rem;
+.recovery-list {
+  list-style: none;
   margin: 1.2rem 0;
+  padding: 0;
 }
-.summary dd {
-  font-weight: 630;
+.recovery-list li {
+  border-top: 1px solid var(--line);
+}
+.recovery-list button {
+  gap: 0.9rem;
+  text-align: left;
+  width: 100%;
+  padding: 0.95rem 0.65rem;
+}
+.recovery-list button:hover:not(:disabled) {
+  background: var(--wash);
+}
+.recovery-list button > svg {
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+.recovery-list button > span:last-child {
+  color: var(--accent);
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.recovery-list small,
+.summary small {
+  display: block;
+  margin-top: 0.25rem;
+}
+.summary {
+  width: 100%;
+  border-collapse: collapse;
   text-align: right;
+  font-variant-numeric: tabular-nums;
+  margin: 1.35rem 0;
+}
+.summary tr {
+  border-bottom: 1px solid var(--line);
+}
+.summary th,
+.summary td {
+  padding: 0.65rem 0.6rem;
+  font-weight: 600;
+}
+.summary th:first-child {
+  text-align: left;
+}
+.summary thead th {
+  color: var(--muted);
+  font-size: 1rem;
+}
+.summary tbody tr:last-child {
+  color: var(--accent);
+  background: var(--wash);
+}
+.sheet .backup-project {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  color: var(--muted);
+}
+.sheet footer .text-action:first-child {
+  margin-right: auto;
 }
 @media (max-width: 900px), (max-height: 630px) {
   .welcome {

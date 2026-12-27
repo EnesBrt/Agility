@@ -1,4 +1,6 @@
 mod backup;
+#[cfg(test)]
+mod interruptions;
 mod notes;
 mod read;
 mod tasks;
@@ -43,6 +45,7 @@ pub struct Store {
     activity: Activity,
     preview: Option<backup::Candidate>,
     missing: bool,
+    completed_restore: Option<Uuid>,
     _lock: File,
 }
 
@@ -68,6 +71,10 @@ fn write_settings(db: &Connection) -> Result<()> {
 }
 
 fn initialize(root: &Path, source: Option<&Connection>) -> Result<()> {
+    // Never let SQLite match an orphan journal to a different workspace.
+    if backup::has_sidecar(&root.join(LIVE))? {
+        return Err(Error::InvalidWorkspace);
+    }
     // Publish only the complete, validated database. Failed first runs can retry.
     let staging = NamedTempFile::new_in(root)?.into_temp_path();
     {
@@ -139,6 +146,7 @@ impl Store {
             activity: Activity::default(),
             root: root.to_owned(),
             preview: None,
+            completed_restore: None,
             _lock: lock,
         })
     }
@@ -170,7 +178,8 @@ impl Store {
             focus_id: self.activity.focus.map(|id| id.to_string()),
             version,
             appearance: Appearance::parse(&appearance)?,
-            has_recovery: self.latest_recovery()?.is_some(),
+            // A permissions error in recovery history must not break everyday writes.
+            has_recovery: self.root.join(RECOVERY).try_exists().unwrap_or(true),
         })
     }
 
@@ -233,7 +242,10 @@ impl Store {
         if revision != expected || last.as_ref() == Some(&operation) {
             return Err(Error::StaleWorkspace);
         }
-        let next = revision.checked_add(1).ok_or(Error::Storage)?;
+        let next = revision
+            .checked_add(1)
+            .filter(|v| *v < i64::MAX)
+            .ok_or(Error::Storage)?;
         let mut activity = self.activity;
         let changed = apply(&tx, next, &mut activity)?;
         if changed {
@@ -246,6 +258,7 @@ impl Store {
         self.activity = activity;
         if changed {
             self.preview = None;
+            self.completed_restore = None;
         }
         Ok(Version {
             session: self.session,

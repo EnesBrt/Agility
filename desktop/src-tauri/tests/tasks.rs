@@ -1,31 +1,17 @@
+mod common;
+use common::*;
+
 use agility::{
     domain::{
-        Change, Details, Edit, Error, Fields, Finish, Home, Kind, NoteChange, Priority,
-        ProjectInput,
+        Details, Edit, Error, Fields, Finish, Home, Kind, NoteChange, Priority,
         Stage::{self, *},
-        Task, TaskAction, Version,
+        Task, TaskAction,
     },
     storage::Store,
 };
 use rusqlite::Connection;
 use tempfile::{TempDir, tempdir};
 use uuid::Uuid;
-
-fn change(version: &Version) -> Change {
-    Change {
-        version: version.clone(),
-        operation_id: Uuid::new_v4(),
-    }
-}
-
-fn input(title: &str) -> Details {
-    Details {
-        title: title.into(),
-        description: String::new(),
-        kind: Kind::Idea,
-        priority: Priority::Normal,
-    }
-}
 
 fn fields(next: &str) -> Fields {
     Fields {
@@ -62,87 +48,10 @@ fn order(home: &Home, stage: Stage) -> Vec<Uuid> {
         .collect()
 }
 
-fn movement(
-    id: Uuid,
-    stage: Stage,
-    before: Option<Uuid>,
-    confirm_focus: Option<Uuid>,
-) -> TaskAction {
-    TaskAction::Move {
-        id,
-        stage,
-        before,
-        confirm_focus,
-    }
-}
-
 fn setup() -> (TempDir, Store) {
     let root = tempdir().unwrap();
     let store = Store::open(root.path()).unwrap();
     (root, store)
-}
-
-fn project(store: &mut Store, name: &str) -> Uuid {
-    store
-        .save_project(
-            change(&store.home().unwrap().version),
-            ProjectInput {
-                id: None,
-                name: name.into(),
-                goal: "Ship".into(),
-            },
-        )
-        .unwrap()
-        .projects[0]
-        .id
-        .parse()
-        .unwrap()
-}
-
-fn commit(store: &mut Store, action: TaskAction) -> Home {
-    store
-        .task_action(change(&store.home().unwrap().version), action)
-        .unwrap()
-}
-
-fn add(store: &mut Store, project_id: Uuid, title: &str) -> Uuid {
-    let home = commit(
-        store,
-        TaskAction::Add {
-            project_id,
-            details: input(title),
-        },
-    );
-    let key = project_id.to_string();
-    home.projects
-        .iter()
-        .find(|p| p.id == key)
-        .unwrap()
-        .tasks
-        .iter()
-        .rfind(|task| !task.archived && task.stage == Backlog)
-        .unwrap()
-        .id
-        .parse()
-        .unwrap()
-}
-
-fn editor(store: &mut Store, id: Uuid) -> Edit {
-    let token = store
-        .begin_note_edit(store.home().unwrap().version, id)
-        .unwrap();
-    Edit {
-        id,
-        token,
-        sequence: 1,
-    }
-}
-
-fn finish(store: &mut Store, id: Uuid, finish: Finish) -> Home {
-    let edit = editor(store, id);
-    store
-        .finish_note(change(&store.home().unwrap().version), edit, finish)
-        .unwrap()
 }
 
 #[test]
@@ -594,7 +503,8 @@ fn archived_work_and_context_transfer_only_after_resolving_drafts_and_restore_en
     assert_eq!(restored.archived_projects, resolved.archived_projects);
     assert_eq!(restored.focus_id, None);
     assert_ne!(restored.version.session, picked.version.session);
-    let recovery = store.preview_recovery().unwrap();
+    let id = store.list_recovery().unwrap()[0].id;
+    let recovery = store.preview_recovery(id).unwrap();
     let recovered = store.apply_restore(recovery.token).unwrap();
     assert_eq!(recovered.projects, picked.projects);
     assert_eq!(recovered.focus_id, None);
@@ -720,4 +630,134 @@ fn mixed_moves_match_an_independent_list_across_restarts() {
             assert_eq!(reopened.focus_id, None);
         }
     }
+}
+
+#[test]
+fn a_backup_must_have_valid_text_dates_positions_and_available_counters() {
+    let (root, mut store) = setup();
+    let project = project(&mut store, "Agility");
+    let id = add(&mut store, project, "Test");
+    commit(&mut store, movement(id, InProgress, None, None));
+    let home = finish(&mut store, id, note("Confirmed", true));
+    let tmp = tempdir().unwrap();
+    let path = tmp.path().join("sample.agility");
+    store.create_backup(&path).unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    for sql in [
+        "UPDATE projects SET created_at_ms = -2",
+        "UPDATE projects SET goal = CAST(x'FF' AS TEXT)",
+        "UPDATE projects SET next_task_no = 9223372036854775807",
+        "UPDATE projects SET next_task_no = 1",
+        "UPDATE projects SET last_open_rev = 999",
+        "UPDATE projects SET archived_at_ms = 253402300800000",
+        "UPDATE tasks SET created_at_ms = -1",
+        "UPDATE tasks SET last_focus_at_ms = 9223372036854775807",
+        "UPDATE tasks SET paused_at_ms = 0",
+        "UPDATE tasks SET last_focus_rev = 999",
+        "UPDATE tasks SET description = 'text' || char(0)",
+        "UPDATE tasks SET position = 4",
+        "UPDATE resume_notes SET saved_at_ms = 253402300800000",
+        "UPDATE resume_notes SET reference = 'a' || char(0) || 'b'",
+        "UPDATE resume_notes SET next_action = char(9)",
+        "UPDATE workspace_meta SET revision = 9223372036854775807",
+    ] {
+        std::fs::write(&path, &bytes).unwrap();
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch(sql).unwrap();
+        drop(db);
+        assert_eq!(
+            store.preview_restore(&path).unwrap_err(),
+            Error::InvalidBackup,
+            "{sql}"
+        );
+        assert_eq!(store.home().unwrap().version, home.version);
+    }
+    drop(store);
+    assert_eq!(
+        Store::open(root.path()).unwrap().home().unwrap().projects,
+        home.projects
+    );
+}
+
+#[test]
+fn changing_priorities_across_projects_preserves_context_and_counts_after_relaunch() {
+    let (root, mut store) = setup();
+    let work = project(&mut store, "Agility");
+    let a = add(&mut store, work, "Start here");
+    let b = add(&mut store, work, "Check it");
+    let reading = project(&mut store, "Bookmarks");
+    let c = add(&mut store, reading, "Read");
+    let d = add(&mut store, reading, "Share");
+    commit(&mut store, movement(a, InProgress, None, None));
+    finish(&mut store, a, note("Work note", false));
+    commit(&mut store, movement(c, Testing, None, Some(a)));
+    finish(&mut store, c, note("First revision", false));
+    let revised = finish(&mut store, c, note("Check the import", false));
+    let paused = finish(
+        &mut store,
+        c,
+        Finish::Save {
+            note: NoteChange::Keep,
+            pause: true,
+        },
+    );
+    assert_eq!(task(&revised, c).note, task(&paused, c).note);
+
+    // A priority edit and a rename must not reset manual ordering or recency.
+    commit(&mut store, movement(c, Backlog, Some(d), None));
+    let mut details = input("Share");
+    details.priority = Priority::High;
+    let edited = commit(&mut store, TaskAction::Edit { id: d, details });
+    assert_eq!(order(&edited, Backlog), [c, d]);
+    let renamed = store
+        .save_project(
+            change(&edited.version),
+            agility::domain::ProjectInput {
+                id: Some(work),
+                name: "Agility desktop".into(),
+                goal: "Offline first".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(renamed.resume_id, Some(a.to_string()));
+    let set_aside = commit(
+        &mut store,
+        TaskAction::Archive {
+            id: c,
+            archived: true,
+        },
+    );
+    assert_eq!(set_aside.projects[0].open_count, 1);
+    let again = commit(
+        &mut store,
+        TaskAction::Archive {
+            id: c,
+            archived: false,
+        },
+    );
+    assert_eq!(order(&again, Backlog), [d, c]);
+    let archived = store
+        .set_project_archived(change(&again.version), reading, true)
+        .unwrap();
+    let restored = store
+        .set_project_archived(change(&archived.version), reading, false)
+        .unwrap();
+    let recent = store.open_project(change(&restored.version), work).unwrap();
+    drop(store);
+
+    let home = Store::open(root.path()).unwrap().home().unwrap();
+    assert_eq!(home.projects, recent.projects);
+    assert_eq!(home.projects.len(), 2);
+    assert!(home.archived_projects.is_empty());
+    assert!(home.projects.iter().all(|p| p.open_count == 2));
+    assert_eq!(home.projects[0].name, "Agility desktop");
+    assert_eq!(home.projects[0].goal, "Offline first");
+    assert_eq!(home.projects[1].name, "Bookmarks");
+    assert_eq!(home.resume_id, Some(a.to_string()));
+    assert_eq!(
+        task(&home, a).note.as_ref().unwrap().fields,
+        fields("Work note")
+    );
+    assert_eq!(task(&home, c).note, task(&revised, c).note);
+    assert!(task(&home, b).note.is_none() && task(&home, d).note.is_none());
 }

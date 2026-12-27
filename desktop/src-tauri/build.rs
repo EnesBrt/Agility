@@ -1,3 +1,7 @@
+#[cfg(not(feature = "desktop"))]
+fn main() {}
+
+#[cfg(feature = "desktop")]
 fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
@@ -11,6 +15,7 @@ fn main() {
             "finish_note",
             "set_appearance",
             "create_backup",
+            "list_recovery",
             "preview_restore",
             "cancel_restore",
             "apply_restore",

@@ -75,9 +75,15 @@ export interface Home {
   hasRecovery: boolean;
 }
 
+export interface RecoveryCopy {
+  id: string;
+  createdAt: number;
+}
+
 export interface Preview {
   token: string;
   capturedAt: number;
+  firstProject: string | null;
   projects: number;
   tasks: number;
   archivedProjects: number;
@@ -105,7 +111,9 @@ export const workspace = {
     invoke<Home>("finish_note", { change, edit, finish }),
   appearance: (appearance: Appearance) => invoke<Home>("set_appearance", { appearance }),
   backup: () => invoke<string | null>("create_backup"),
-  preview: (recovery: boolean) => invoke<Preview | null>("preview_restore", { recovery }),
+  recovery: () => invoke<RecoveryCopy[]>("list_recovery"),
+  preview: (current: Version | null, recoveryId?: string) =>
+    invoke<Preview | null>("preview_restore", { current, recoveryId: recoveryId ?? null }),
   cancel: (token: string) => invoke<void>("cancel_restore", { token }),
   restore: (token: string) => invoke<Home>("apply_restore", { token }),
 };
@@ -127,6 +135,9 @@ const messages: Record<string, string> = {
   newerVersion: "This file needs a newer version of Agility. Update the app before opening it.",
   invalidBackup: "This backup couldn’t be verified. Choose a complete Agility backup up to 512 MB.",
   backupExists: "A file with that name already exists. Choose a new name to keep both copies.",
+  backupExtension: "Use a filename ending in .agility so you can find it when restoring.",
+  restoreUnconfirmed:
+    "The workspace may have been restored. Reopen it to check your projects before trying again.",
   pendingDraft: "Save or discard unfinished notes before transferring the workspace.",
   unavailable: "The workspace is unavailable. Close and reopen Agility.",
 };

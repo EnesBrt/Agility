@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { WarningCircle, X } from "@phosphor-icons/react";
 import { isTauri } from "@tauri-apps/api/core";
-import { ProjectDialog, RestoreDialog } from "./features/Dialog";
+import { ProjectDialog } from "./features/Dialog";
+import { RecoveryDialog, RestoreDialog } from "./features/Recovery";
 import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
 import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
@@ -17,13 +18,15 @@ import {
   type Preview,
   type Project,
   type ProjectInput,
+  type RecoveryCopy,
   type Task,
   type TaskAction,
 } from "./workspace/client";
 
 type Panel =
   | { type: "project"; project?: Project }
-  | { type: "restore"; preview: Preview }
+  | { type: "history"; copies: RecoveryCopy[] }
+  | { type: "restore"; preview: Preview; copies?: RecoveryCopy[] }
   | { type: "create"; project: Project }
   | { type: "detail" | "edit" | "move"; id: string }
   | { type: "note"; session: NoteSession; pause: boolean }
@@ -35,6 +38,7 @@ export function App() {
   const [page, setPage] = useState<Page>("Home");
   const [panel, setPanel] = useState<Panel>();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string>();
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState<{ reason: unknown; retry: () => void }>();
   const error = failure?.reason;
@@ -45,19 +49,21 @@ export function App() {
 
   // A native file picker can outlive a render. Guard against a second request
   // synchronously as well as disabling interaction while the first is pending.
-  const perform = useCallback(async function run(action: () => Promise<void>) {
+  const perform = useCallback(async function run(action: () => Promise<void>, status?: string) {
     if (working.current) return;
     working.current = true;
     setBusy(true);
+    setProgress(status);
     setFailure(undefined);
     setNotice("");
     try {
       await action();
     } catch (reason) {
-      setFailure({ reason: reason ?? "unavailable", retry: () => void run(action) });
+      setFailure({ reason: reason ?? "unavailable", retry: () => void run(action, status) });
     } finally {
       working.current = false;
       setBusy(false);
+      setProgress(undefined);
     }
   }, []);
 
@@ -188,27 +194,51 @@ export function App() {
     </div>
   );
   const dialog = { busy, error: errorView, close };
-  const restoreDialog = panel?.type === "restore" && (
-    <RestoreDialog
-      {...dialog}
-      preview={panel.preview}
-      current={home ? home.projects.length + home.archivedProjects.length : null}
-      restore={() =>
-        void perform(async () => {
-          setHome(await workspace.restore(panel.preview.token));
-          retry.current = undefined;
-          setMissing(false);
-          setPanel(undefined);
-          setPage("Home");
-          setNotice(
-            home
-              ? "Workspace restored. The previous workspace is available in Settings."
-              : "Workspace recovered.",
-          );
-        })
-      }
-    />
+  const transferStatus = !panel && progress && (
+    <div className="notice" role="status">
+      {progress}
+    </div>
   );
+  const restoreDialog =
+    panel?.type === "history" ? (
+      <RecoveryDialog {...dialog} copies={panel.copies} preview={(id) => restore(id, panel.copies)} />
+    ) : (
+      panel?.type === "restore" && (
+        <RestoreDialog
+          {...dialog}
+          preview={panel.preview}
+          current={home}
+          back={panel.copies ? () => cancelPreview(panel.preview.token, panel.copies) : undefined}
+          restore={() =>
+            void perform(async () => {
+              try {
+                setHome(await workspace.restore(panel.preview.token));
+              } catch (reason) {
+                // A committed restore may have failed during readback. Never let
+                // the user keep working from the previous workspace in that case.
+                if (reason === "restoreUnconfirmed" || typeof reason !== "string") {
+                  setHome(undefined);
+                  setPanel(undefined);
+                  setMissing(false);
+                  setPage("Home");
+                  throw "restoreUnconfirmed";
+                }
+                throw reason;
+              }
+              retry.current = undefined;
+              setMissing(false);
+              setPanel(undefined);
+              setPage("Home");
+              setNotice(
+                home
+                  ? "Workspace restored. The previous workspace is available in Settings."
+                  : "Workspace recovered.",
+              );
+            })
+          }
+        />
+      )
+    );
 
   if (!home) {
     return (
@@ -224,9 +254,13 @@ export function App() {
             <h1>Your workspace file is missing</h1>
             <p>Put the original file back and try again, or restore a verified backup.</p>
             {!panel && error !== "missingWorkspace" && errorView}
+            {transferStatus}
             <div className="actions">
               <button className="primary" disabled={busy} onClick={() => restore()}>
                 Restore backup
+              </button>
+              <button className="secondary" disabled={busy} onClick={history}>
+                Recovery history
               </button>
               <button className="secondary" disabled={busy} onClick={() => void load()}>
                 Try again
@@ -236,7 +270,9 @@ export function App() {
           </>
         ) : error !== undefined ? (
           <>
-            <h1>Couldn’t open your workspace</h1>
+            <h1>
+              {error === "restoreUnconfirmed" ? "Check your workspace" : "Couldn’t open your workspace"}
+            </h1>
             {errorView}
             <button className="primary" disabled={busy} onClick={() => void load()}>
               Try again
@@ -278,20 +314,30 @@ export function App() {
     });
   }
 
-  function restore(recovery = false) {
+  function history() {
     void perform(async () => {
-      const preview = await workspace.preview(recovery);
-      if (preview) setPanel({ type: "restore", preview });
+      setPanel({ type: "history", copies: await workspace.recovery() });
+    }, "Loading recovery history…");
+  }
+
+  function restore(recoveryId?: string, copies?: RecoveryCopy[]) {
+    void perform(async () => {
+      const preview = await workspace.preview(home?.version ?? null, recoveryId);
+      if (preview) setPanel({ type: "restore", preview, copies });
+    }, "Checking backup…");
+  }
+
+  function cancelPreview(token: string, copies?: RecoveryCopy[]) {
+    void perform(async () => {
+      await workspace.cancel(token);
+      setPanel(copies ? { type: "history", copies } : undefined);
     });
   }
 
   function close() {
     if (working.current) return;
     if (panel?.type === "restore") {
-      void perform(async () => {
-        await workspace.cancel(panel.preview.token);
-        setPanel(undefined);
-      });
+      cancelPreview(panel.preview.token);
     } else {
       show(panel?.type === "confirm" ? panel.back : undefined);
     }
@@ -467,6 +513,7 @@ export function App() {
           add={add}
         />
         {!panel && errorView}
+        {transferStatus}
         {notice && (
           <div className="notice" role="status">
             <span>{notice}</span>
@@ -481,7 +528,8 @@ export function App() {
           ) : page === "Settings" ? (
             <Settings
               home={home}
-              restore={restore}
+              restore={() => restore()}
+              recover={history}
               review={note}
               discard={discard}
               appearance={(value) => void perform(async () => setHome(await workspace.appearance(value)))}
@@ -489,7 +537,7 @@ export function App() {
                 void perform(async () => {
                   const path = await workspace.backup();
                   if (path) setNotice("Backup saved to " + path);
-                })
+                }, "Creating and checking backup…")
               }
             />
           ) : !board || !project ? (

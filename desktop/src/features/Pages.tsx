@@ -341,6 +341,7 @@ export function Settings({
   appearance,
   backup,
   restore,
+  recover,
   review,
   discard,
 }: {
@@ -349,7 +350,8 @@ export function Settings({
   home: Home;
   appearance: (value: Appearance) => void;
   backup: () => void;
-  restore: (recovery: boolean) => void;
+  restore: () => void;
+  recover: () => void;
 }) {
   const drafts = [...home.projects, ...home.archivedProjects].flatMap((project) =>
     project.tasks.filter((task) => task.draft).map((task) => ({ project, task })),
@@ -414,13 +416,13 @@ export function Settings({
             <Database />
             Create backup
           </button>
-          <button className="secondary" disabled={!!drafts.length} onClick={() => restore(false)}>
+          <button className="secondary" disabled={!!drafts.length} onClick={restore}>
             <ArrowCounterClockwise />
             Restore backup
           </button>
         </div>
         {home.hasRecovery && (
-          <button className="recover" disabled={!!drafts.length} onClick={() => restore(true)}>
+          <button className="recover" disabled={!!drafts.length} onClick={recover}>
             Recover previous workspace <ArrowRight />
           </button>
         )}

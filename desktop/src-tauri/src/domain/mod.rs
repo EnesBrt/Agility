@@ -29,6 +29,8 @@ pub enum Error {
     NewerVersion,
     InvalidBackup,
     BackupExists,
+    BackupExtension,
+    RestoreUnconfirmed,
     PendingDraft,
     Unavailable,
 }
@@ -145,9 +147,17 @@ pub struct Home {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RecoveryCopy {
+    pub id: Uuid,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Preview {
     pub token: Uuid,
     pub captured_at: i64,
+    pub first_project: Option<String>,
     pub projects: i64,
     pub tasks: i64,
     pub archived_projects: i64,

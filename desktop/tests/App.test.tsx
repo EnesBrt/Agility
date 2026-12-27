@@ -28,6 +28,7 @@ const populated = { ...empty, projects: [project], version: { ...empty.version, 
 const preview: Preview = {
   token: "4d2476f9-948b-4196-b3ce-381e1e905af4",
   capturedAt: 1_798_372_800_000,
+  firstProject: "Agility",
   projects: 1,
   tasks: 0,
   archivedProjects: 0,
@@ -147,7 +148,9 @@ test("restore requires confirmation bound to a verified preview and supports can
   });
   const user = mount(handler);
   await user.click(await screen.findByRole("button", { name: "Restore backup" }));
-  expect(await screen.findByRole("dialog")).toHaveTextContent("Projects in backup");
+  const comparison = within(await screen.findByRole("dialog")).getByRole("table");
+  expect(comparison).toHaveTextContent("Current");
+  expect(comparison).toHaveTextContent("Backup");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(handler).toHaveBeenLastCalledWith("cancel_restore", { token: preview.token });
   await user.click(await screen.findByRole("button", { name: "Restore backup" }));
@@ -178,4 +181,92 @@ test("a missing workspace can be recovered after confirming the selected copy", 
   await user.click(screen.getByRole("button", { name: "Recover workspace" }));
   expect(await screen.findByRole("heading", { name: "Agility" })).toBeVisible();
   expect(screen.getByText("Workspace recovered.")).toBeVisible();
+});
+
+const copies = [
+  { id: "32b88200-9dfe-491d-a8e6-ba990da42fd9", createdAt: preview.capturedAt + 1500 },
+  { id: "74f0640e-84cd-4d1c-8938-26eae44fa28b", createdAt: preview.capturedAt },
+];
+
+test("a bad recent copy does not block earlier history, and going back releases the staged preview", async () => {
+  const handler = vi.fn((cmd: string, payload: unknown) => {
+    if (cmd === "load_home") return { ...populated, hasRecovery: true };
+    if (cmd === "list_recovery") return copies;
+    if (cmd === "preview_restore") {
+      if ((payload as { recoveryId: string }).recoveryId === copies[0]!.id) throw "invalidBackup";
+      return {
+        ...preview,
+        projects: 2,
+        archivedProjects: 1,
+        tasks: 4,
+        archivedTasks: 2,
+        firstProject: "Bookmarks",
+      };
+    }
+    if (cmd === "cancel_restore") return;
+    throw Error(cmd);
+  });
+  const user = mount(handler);
+  await screen.findByRole("heading", { name: "Agility" });
+  await user.keyboard("{Control>},{/Control}");
+  await user.click(await screen.findByRole("button", { name: /Recover previous/ }));
+  await user.click(await screen.findByRole("button", { name: /Most recent/ }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("couldn’t be verified");
+  const older = screen.getByRole("button", { name: /Copy 1/ });
+  older.focus();
+  await user.keyboard("{Enter}");
+  const dialog = within(await screen.findByRole("dialog", { name: "Replace workspace?" }));
+  expect(dialog.getByRole("table")).toHaveTextContent("1 archived");
+  expect(dialog.getByRole("table")).toHaveTextContent("2 archived");
+  expect(dialog.getByText("Bookmarks")).toBeVisible();
+  expect(handler).toHaveBeenLastCalledWith("preview_restore", {
+    current: populated.version,
+    recoveryId: copies[1]!.id,
+  });
+  await user.click(dialog.getByRole("button", { name: "Back to copies" }));
+  expect(handler).toHaveBeenLastCalledWith("cancel_restore", { token: preview.token });
+  expect(await screen.findByRole("dialog", { name: "Recovery history" })).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(handler.mock.calls.filter(([name]) => name === "apply_restore")).toHaveLength(0);
+});
+
+test("a missing workspace can be recreated from a local copy without a file picker", async () => {
+  const handler = vi.fn((cmd: string) => {
+    if (cmd === "load_home") throw "missingWorkspace";
+    if (cmd === "list_recovery") return copies;
+    if (cmd === "preview_restore") return preview;
+    if (cmd === "apply_restore") return populated;
+    throw Error(cmd);
+  });
+  const user = mount(handler);
+  await user.click(await screen.findByRole("button", { name: "Recovery history" }));
+  await user.click(await screen.findByRole("button", { name: /Most recent/ }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent("recreate the missing workspace");
+  expect(handler).toHaveBeenLastCalledWith("preview_restore", { current: null, recoveryId: copies[0]!.id });
+  await user.click(screen.getByRole("button", { name: "Recover workspace" }));
+  expect(await screen.findByRole("heading", { name: "Agility" })).toBeVisible();
+});
+
+test("an empty backup warns before replacement, and an uncertain result checks Home without replaying restore", async () => {
+  let restored = false;
+  const handler = vi.fn((cmd: string) => {
+    if (cmd === "load_home") return restored ? empty : populated;
+    if (cmd === "preview_restore") return { ...preview, projects: 0, firstProject: null };
+    if (cmd === "apply_restore") {
+      restored = true;
+      throw "restoreUnconfirmed";
+    }
+    throw Error(cmd);
+  });
+  const user = mount(handler);
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  await user.click(screen.getByRole("button", { name: "Restore backup" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent("This backup is empty");
+  await user.click(screen.getByRole("button", { name: "Replace workspace" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("may have been restored");
+  expect(screen.queryByRole("button", { name: "Replace workspace" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("heading", { name: "Start your first project" })).toBeVisible();
+  expect(handler.mock.calls.filter(([cmd]) => cmd === "apply_restore")).toHaveLength(1);
 });

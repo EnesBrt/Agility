@@ -1,6 +1,7 @@
 // Included only by scripts/smoke.mjs in a temporary build. Exercise the
 // shipped client against the real webview, command permissions and SQLite.
 import { getIdentifier } from "@tauri-apps/api/app";
+import { fireEvent } from "@testing-library/dom";
 import { workspace, type Home, type TaskAction } from "../src/workspace/client";
 import { NoteSession } from "../src/workspace/notes";
 import { emptyFields } from "../src/workspace/view";
@@ -14,6 +15,41 @@ function check(condition: unknown, message: string): asserts condition {
 const change = (home: Home) => ({ version: home.version, operationId: crypto.randomUUID() });
 const act = (home: Home, action: TaskAction) => workspace.task(change(home), action);
 
+// Observe React commits instead of relying on animation frames in a hidden window.
+function until(ready: () => boolean, message: string) {
+  return new Promise<void>((resolve, reject) => {
+    const observer = new MutationObserver(checkPage);
+    const timer = window.setTimeout(() => {
+      observer.disconnect();
+      reject(Error(message));
+    }, 12_000);
+    function checkPage() {
+      if (!ready()) return;
+      observer.disconnect();
+      window.clearTimeout(timer);
+      resolve();
+    }
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    checkPage();
+  });
+}
+
+function button(label: string, scope = "body") {
+  return Array.from(document.querySelectorAll<HTMLButtonElement>(scope + " button")).find(
+    (item) => !item.disabled && item.textContent?.trim() === label,
+  );
+}
+
+async function click(label: string, scope?: string) {
+  await until(() => Boolean(button(label, scope)), "Missing button " + label);
+  button(label, scope)!.click();
+}
+
 async function scenario(initial: Home) {
   let home = initial;
   if (home.appearance === "system") {
@@ -21,6 +57,7 @@ async function scenario(initial: Home) {
       !home.projects.length && !home.archivedProjects.length && home.version.revision === "0",
       "expected empty workspace",
     );
+    check((await workspace.recovery()).length === 0, "unexpected recovery data");
     home = await workspace.save(change(home), { name: "Agility", goal: "Check offline recovery" });
     const projectId = home.projects[0]!.id;
     for (const title of ["Keep order", "Search", "Export"]) {
@@ -39,12 +76,7 @@ async function scenario(initial: Home) {
     const fields = { ...emptyFields, nextAction: "Check keyboard order", reference: "offline.rs" };
     home = await session.finish({ type: "save", note: { type: "replace", fields }, pause: true }, fields);
     check(home.focusId === null && home.resumeId === first.id, "pause lost its task");
-    home = await act(home, { type: "resume", id: first.id });
-    const active = home.projects[0]!.tasks.find((task) => task.id === first.id)!;
-    const editor = await NoteSession.open(home.version, active);
-    await editor.flush({ ...fields, nextAction: "Unfinished revision" });
-    // The host will terminate us with focus active and a draft on disk.
-    await workspace.appearance("dark");
+    await workspace.appearance("light");
     return;
   }
   const project = home.projects[0]!;
@@ -54,18 +86,64 @@ async function scenario(initial: Home) {
     first.note?.nextAction === "Check keyboard order" && first.note.reference === "offline.rs",
     "lost saved context",
   );
-  check(home.focusId === null && first.pausedAt === null, "invented focus or pause");
+  check(home.focusId === null, "invented focus after restart");
+  if (home.appearance === "light" && first.stage === "in_progress") {
+    check(first.pausedAt && home.resumeId === first.id, "restart lost the paused task");
+    await click("Resume task", ".hero-actions");
+    await click("Edit note", ".sheet");
+    await until(
+      () => document.querySelectorAll(".note-form textarea").length === 2,
+      "note editor did not open",
+    );
+    const field = document.querySelectorAll<HTMLTextAreaElement>(".note-form textarea")[1]!;
+    check(field.value === first.note.nextAction, "wrong editor after one-click resume");
+    const started = performance.now();
+    fireEvent.input(field, { target: { value: "Unfinished revision" } });
+    await until(
+      () => document.querySelector(".note-form [role=status]")?.textContent === "Draft saved locally",
+      "idle draft did not save",
+    );
+    const elapsed = Math.round(performance.now() - started);
+    check(elapsed <= 2000, "Draft acknowledgement took " + elapsed + " ms");
+    home = await workspace.load();
+    check(
+      home.focusId === first.id && home.projects[0]!.tasks[2]?.draft?.nextAction === "Unfinished revision",
+      "draft was not durable",
+    );
+    // The host will terminate the real editor with a draft on disk.
+    await workspace.appearance("dark");
+    return;
+  }
+  check(first.pausedAt === null, "invented pause");
   if (home.appearance === "dark") {
     check(
       home.resumeId === first.id && first.draft?.nextAction === "Unfinished revision",
       "lost draft after interruption",
     );
     check(document.body.textContent?.includes("Continue draft"), "Home did not render a separate draft");
-    const editor = await NoteSession.open(home.version, first);
-    home = await editor.finish({ type: "discard" }, emptyFields);
-    home = await act(home, { type: "resume", id: first.id });
-    home = await act(home, { type: "move", id: first.id, stage: "testing" });
-    home = await act(home, { type: "move", id: first.id, stage: "done" });
+    await click("Discard", ".draft-info");
+    await click("Discard draft", ".sheet");
+    await until(() => !document.querySelector(".draft-info"), "draft still shown");
+    await click("Resume task", ".hero-actions");
+    await click("Move to Testing", ".sheet");
+    for (const [stage, action] of [
+      ["testing", "Back to work"],
+      ["in_progress", "Move to Testing"],
+      ["testing", "Mark done"],
+    ] as const) {
+      const selector = `.board:not(.compact) [data-stage="${stage}"] [data-task="${first.id}"]`;
+      await until(
+        () => !!document.querySelector(selector) && !document.querySelector(".sheet"),
+        "missing card in " + stage,
+      );
+      document.querySelector<HTMLButtonElement>(selector)!.click();
+      await click(action, ".sheet");
+    }
+    await until(
+      () => !!document.querySelector('[data-stage="done"] .task-card'),
+      "completion was not displayed",
+    );
+    home = await workspace.load();
     check(home.projects[0]!.openCount === 2 && home.resumeId === null, "Done still eligible");
     await workspace.appearance("light");
     return;
@@ -87,17 +165,7 @@ async function run() {
     return;
   try {
     const home = await workspace.load();
-    if (!document.querySelector("main .content h1")) {
-      await new Promise<void>((resolve) => {
-        const observer = new MutationObserver(() => {
-          if (document.querySelector("main .content h1")) {
-            observer.disconnect();
-            resolve();
-          }
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-      });
-    }
+    await until(() => !!document.querySelector("main .content h1"), "Home did not load");
     await scenario(home);
   } catch (error) {
     const home = await workspace.load();

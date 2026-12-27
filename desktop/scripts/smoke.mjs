@@ -56,7 +56,13 @@ function inspect() {
 async function launch(executable, checkpoint) {
   const app = spawn(executable, [], {
     stdio: "inherit",
-    env: { ...process.env, HTTP_PROXY: "http://127.0.0.1:1", HTTPS_PROXY: "http://127.0.0.1:1" },
+    // Restrict only the app's environment. Keep the host and build tools unchanged.
+    env: {
+      ...process.env,
+      PATH: windows ? join(process.env.SystemRoot, "System32") : assets,
+      HTTP_PROXY: "http://127.0.0.1:1",
+      HTTPS_PROXY: "http://127.0.0.1:1",
+    },
   });
   const stopped = once(app, "exit");
   try {
@@ -130,7 +136,7 @@ try {
   assert(existsSync(executable), "Missing the native executable");
 
   // The webview writes these preferences only after each checkpoint succeeds.
-  for (const checkpoint of ["dark", "light", "system"]) await launch(executable, checkpoint);
+  for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 1);
@@ -147,7 +153,9 @@ try {
   } finally {
     db.close();
   }
-  console.log("Agility passed three native launches, interrupted editing, order, resume and completion.");
+  console.log(
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry and completion.",
+  );
 } finally {
   for (const folder of [assets, root]) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { X } from "@phosphor-icons/react";
-import type { Preview, Project, ProjectInput } from "../workspace/client";
+import type { Project, ProjectInput } from "../workspace/client";
 
 export interface DialogProps {
   busy: boolean;
@@ -109,64 +109,6 @@ export function ProjectDialog({
           </button>
         </footer>
       </form>
-    </Sheet>
-  );
-}
-
-export function RestoreDialog({
-  preview,
-  current,
-  restore,
-  ...dialog
-}: DialogProps & {
-  preview: Preview;
-  current: number | null;
-  restore: () => void;
-}) {
-  const date = new Date(preview.capturedAt).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-  return (
-    <Sheet {...dialog} title={current === null ? "Recover workspace?" : "Replace workspace?"}>
-      <p>
-        Backup from <strong>{date}</strong>
-      </p>
-      <dl className="summary">
-        {current !== null && (
-          <>
-            <dt>Current projects</dt>
-            <dd>{current}</dd>
-          </>
-        )}
-        <dt>Projects in backup</dt>
-        <dd>
-          {preview.projects} ({preview.archivedProjects} archived)
-        </dd>
-        <dt>Tasks in backup</dt>
-        <dd>
-          {preview.tasks} ({preview.archivedTasks} archived)
-        </dd>
-      </dl>
-      {current !== null && preview.projects === 0 && (
-        <p>
-          <strong>This backup is empty. Restoring it will remove all current projects.</strong>
-        </p>
-      )}
-      <p>
-        {current === null
-          ? "Agility will use this backup to recreate the missing workspace on this computer."
-          : "Agility will replace the whole workspace and keep a recovery copy in Settings. Your appearance stays the same."}
-      </p>
-      {dialog.error}
-      <footer>
-        <button autoFocus className="secondary" disabled={dialog.busy} onClick={dialog.close}>
-          Cancel
-        </button>
-        <button className="primary" disabled={dialog.busy} onClick={restore}>
-          {dialog.busy ? "Working…" : current === null ? "Recover workspace" : "Replace workspace"}
-        </button>
-      </footer>
     </Sheet>
   );
 }

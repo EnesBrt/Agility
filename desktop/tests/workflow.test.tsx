@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest";
 import { App } from "../src/App";
 import { NoteSession } from "../src/workspace/notes";
 import type { Home, Task } from "../src/workspace/client";
-import { emptyFields, age } from "../src/workspace/view";
+import { emptyFields, age, stageNames } from "../src/workspace/view";
 
 const now = Date.now();
 const day = 86400000;
@@ -466,3 +466,83 @@ test("holding a dragged card near the edge scrolls a tall board and canceling se
     height.mockRestore();
   }
 });
+
+test.each(["keyboard", "pointer"])(
+  "a %s can reorder Ready, retry Testing, finish and reopen the same card",
+  async (mode) => {
+    const a: Task = { ...search, stage: "ready" };
+    const b: Task = { ...other, stage: "ready", note: paused.note };
+    const steps = [
+      ["ready", "ArrowUp"],
+      ["in_progress", "ArrowRight"],
+      ["testing", "ArrowRight"],
+      ["in_progress", "ArrowLeft"],
+      ["testing", "ArrowRight"],
+      ["done", "ArrowRight"],
+      ["in_progress", "Reopen task"],
+    ] as const;
+    let next = 0;
+    const writes = vi.fn(() => {
+      const stage = steps[next++]![0];
+      const moved = { ...b, stage };
+      const focus = stage === "in_progress" || stage === "testing" ? b.id : null;
+      return snapshot(stage === "ready" ? [moved, a] : [a, moved], String(next + 1), focus, focus);
+    });
+    const user = mount(snapshot([a, b]), writes);
+    const board = await findButton("Board");
+    if (mode === "keyboard") {
+      board.focus();
+      await user.keyboard("{Enter}");
+    } else await user.click(board);
+    const exportCard = () => button(/AG-2, Export/);
+    const lanes = screen.getAllByRole("region");
+    lanes.forEach((lane, i) =>
+      vi.spyOn(lane, "getBoundingClientRect").mockReturnValue(new DOMRect(200 * i, 0, 175, 510)),
+    );
+    const first = button(/AG-1, Search/);
+    vi.spyOn(first, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 60, 175, 120));
+    if (mode === "keyboard") exportCard().focus();
+    for (const [index, [stage, key]] of steps.entries()) {
+      const lane = screen.getByRole("region", { name: stageNames[stage] });
+      const card = exportCard();
+      if (key === "Reopen task") {
+        if (mode === "keyboard") await user.keyboard("{Enter}");
+        else await user.click(card);
+        const dialog = within(await screen.findByRole("dialog"));
+        expect(dialog.getByText("Try keyboard ordering")).toBeVisible();
+        const reopen = dialog.getByRole("button", { name: key });
+        if (mode === "keyboard") {
+          reopen.focus();
+          await user.keyboard("{Enter}");
+        } else await user.click(reopen);
+      } else if (mode === "keyboard") {
+        await user.keyboard("{Alt>}{" + key + "}{/Alt}");
+      } else {
+        const start = {
+          clientX: card.closest("section")!.getBoundingClientRect().left + 60,
+          clientY: 240,
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+        };
+        const end = { ...start, clientX: lane.getBoundingClientRect().left + 55, clientY: 80 };
+        fireEvent.pointerDown(card, start);
+        fireEvent.pointerMove(card, end);
+        fireEvent.pointerUp(card, end);
+      }
+      await waitFor(() => expect(writes).toHaveBeenCalledTimes(index + 1));
+      expect(writes).toHaveBeenLastCalledWith(
+        "task_action",
+        expect.objectContaining({
+          action: { type: "move", id: b.id, stage, before: index === 0 ? a.id : undefined },
+        }),
+      );
+      await waitFor(() => expect(within(lane).getAllByRole("button")[0]).toHaveFocus());
+      expect(screen.getAllByRole("button", { name: /AG-2, Export/ })).toHaveLength(1);
+      expect(
+        screen.getByText("AG-2 · " + stageNames[stage] + " · 1 of " + (index === 0 ? "2" : "1")),
+      ).toBeVisible();
+    }
+  },
+);

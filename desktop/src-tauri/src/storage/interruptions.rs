@@ -1,0 +1,205 @@
+//! Stop a real SQLite writer without unwinding its transaction. The hook and
+//! subprocess driver only exist in the test binary.
+use std::{
+    env,
+    path::Path,
+    process::{self, Command},
+};
+
+use rusqlite::hooks::Action;
+use tempfile::tempdir;
+use uuid::Uuid;
+
+use super::Store;
+use crate::domain::{Change, Details, Error, Kind, Priority, ProjectInput, Stage, TaskAction};
+
+fn change(store: &Store) -> Change {
+    Change {
+        version: store.home().unwrap().version,
+        operation_id: Uuid::new_v4(),
+    }
+}
+
+fn project(store: &mut Store, name: &str, goal: String) {
+    store
+        .save_project(
+            change(store),
+            ProjectInput {
+                id: None,
+                name: name.into(),
+                goal,
+            },
+        )
+        .unwrap();
+}
+
+fn move_last(store: &mut Store) {
+    let home = store.home().unwrap();
+    let tasks = &home.projects[0].tasks;
+    store
+        .task_action(
+            change(store),
+            TaskAction::Move {
+                id: tasks.last().unwrap().id.parse().unwrap(),
+                stage: Stage::Backlog,
+                before: Some(tasks[0].id.parse().unwrap()),
+                confirm_focus: None,
+            },
+        )
+        .unwrap();
+}
+
+const CRASH: i32 = 86;
+
+fn simulate_exit(folder: &Path, phase: &str) -> ! {
+    let mut store = Store::open(&folder.join("live")).unwrap();
+    // Force page spills so reopening must handle a hot rollback journal.
+    store
+        .db
+        .execute_batch("PRAGMA cache_size = 2; PRAGMA cache_spill = ON;")
+        .unwrap();
+    if phase == "restore" {
+        let token = store
+            .preview_restore(&folder.join("incoming.agility"))
+            .unwrap()
+            .token;
+        store
+            .db
+            .update_hook(Some(|event: Action, _: &str, table: &str, _: i64| {
+                if event == Action::SQLITE_INSERT && table == "workspace_meta" {
+                    process::exit(CRASH);
+                }
+            }))
+            .unwrap();
+        store.apply_restore(token).unwrap();
+        panic!("restore interruption did not fire");
+    }
+    if phase == "move" {
+        let mut changes = 0;
+        store
+            .db
+            .update_hook(Some(move |_: Action, _: &str, table: &str, _: i64| {
+                if table == "tasks" {
+                    changes += 1;
+                    if changes == 12 {
+                        process::exit(CRASH);
+                    }
+                }
+            }))
+            .unwrap();
+    }
+    move_last(&mut store);
+    assert_eq!(phase, "committed", "move interruption did not fire");
+    process::exit(CRASH)
+}
+
+#[test]
+fn interrupted_writes_reopen_as_one_complete_board() {
+    const CHILD: &str = "AGILITY_INTERRUPTION_PHASE";
+    if let Ok(phase) = env::var(CHILD) {
+        let folder = env::current_dir().unwrap();
+        assert!(folder.join("disposable-test").is_file());
+        simulate_exit(&folder, &phase);
+    }
+    let tmp = tempdir().unwrap();
+    let folder = tmp.path();
+    let live = folder.join("live");
+    std::fs::File::create_new(folder.join("disposable-test")).unwrap();
+    let mut store = Store::open(&live).unwrap();
+    store
+        .create_backup(&folder.join("incoming.agility"))
+        .unwrap();
+    project(&mut store, "Keep me", String::new());
+    let project_id = store.home().unwrap().projects[0].id.parse().unwrap();
+    for number in 1..=24 {
+        store
+            .task_action(
+                change(&store),
+                TaskAction::Add {
+                    project_id,
+                    details: Details {
+                        title: format!("Card {number}"),
+                        description: "x".repeat(4096),
+                        kind: Kind::Idea,
+                        priority: Priority::Normal,
+                    },
+                },
+            )
+            .unwrap();
+    }
+    let initial = store.home().unwrap();
+    drop(store);
+
+    for phase in ["move", "restore", "committed"] {
+        let result = Command::new(env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "storage::interruptions::interrupted_writes_reopen_as_one_complete_board",
+            ])
+            .current_dir(folder)
+            .env(CHILD, phase)
+            .env("TEMP", folder)
+            .env("TMP", folder)
+            .env("TMPDIR", folder)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(CRASH), "{phase}: {result:?}");
+        if phase != "committed" {
+            assert!(live.join("workspace.sqlite3-journal").is_file());
+        }
+        let reopened = Store::open(&live).unwrap().home().unwrap();
+        if phase == "committed" {
+            let mut expected = initial.projects[0].tasks.iter().collect::<Vec<_>>();
+            expected.rotate_right(1);
+            assert_eq!(
+                reopened.projects[0].tasks.iter().collect::<Vec<_>>(),
+                expected
+            );
+            assert_eq!(reopened.version.revision, "26");
+        } else {
+            assert_eq!(reopened.projects, initial.projects);
+            assert_eq!(reopened.version.revision, initial.version.revision);
+        }
+    }
+}
+
+#[test]
+fn full_database_rolls_back_restore_and_allows_the_same_preview_to_retry() {
+    let tmp = tempdir().unwrap();
+    let file = tmp.path().join("large.agility");
+    let live = tmp.path().join("target");
+    let mut source = Store::open(&tmp.path().join("source")).unwrap();
+    project(&mut source, "Incoming", "large".repeat(30_000));
+    source.create_backup(&file).unwrap();
+
+    let mut store = Store::open(&live).unwrap();
+    project(&mut store, "Original", String::new());
+    let before = store.home().unwrap();
+    let token = store.preview_restore(&file).unwrap().token;
+    let pages: i64 = store
+        .db
+        .query_row("PRAGMA page_count", [], |r| r.get(0))
+        .unwrap();
+    store
+        .db
+        .pragma_update(None, "max_page_count", pages)
+        .unwrap();
+    assert_eq!(store.apply_restore(token).unwrap_err(), Error::Full);
+    let unchanged = store.home().unwrap();
+    assert_eq!(before.projects, unchanged.projects);
+    assert_eq!(before.version, unchanged.version);
+    store
+        .db
+        .pragma_update(None, "max_page_count", pages + 500)
+        .unwrap();
+    let result = store.apply_restore(token).unwrap();
+    assert_eq!(source.home().unwrap().projects, result.projects);
+    drop(store);
+    let mut reopened = Store::open(&live).unwrap();
+    let prior = reopened.list_recovery().unwrap()[0].id;
+    let token = reopened.preview_recovery(prior).unwrap().token;
+    assert_eq!(
+        reopened.apply_restore(token).unwrap().projects,
+        before.projects
+    );
+}

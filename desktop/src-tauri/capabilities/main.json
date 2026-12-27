@@ -14,6 +14,7 @@
     "allow-finish-note",
     "allow-set-appearance",
     "allow-create-backup",
+    "allow-list-recovery",
     "allow-preview-restore",
     "allow-cancel-restore",
     "allow-apply-restore"

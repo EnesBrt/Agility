@@ -7,7 +7,10 @@ use tauri_plugin_dialog::DialogExt;
 use time::{OffsetDateTime, macros::format_description};
 use uuid::Uuid;
 
-use crate::domain::{Appearance, Change, Error, Home, Preview, ProjectInput, Result, TaskAction};
+use crate::domain::{
+    Appearance, Change, Error, Home, Preview, ProjectInput, RecoveryCopy, Result, TaskAction,
+    Version,
+};
 use crate::workspace::Workspace;
 
 #[tauri::command]
@@ -122,21 +125,33 @@ pub async fn create_backup(
 }
 
 #[tauri::command]
+pub async fn list_recovery(workspace: State<'_, Workspace>) -> Result<Vec<RecoveryCopy>> {
+    workspace.run(|store| store.list_recovery()).await
+}
+
+#[tauri::command]
 pub async fn preview_restore(
     window: WebviewWindow,
     workspace: State<'_, Workspace>,
-    recovery: bool,
+    recovery_id: Option<Uuid>,
+    current: Option<Version>,
 ) -> Result<Option<Preview>> {
-    if recovery {
+    if let Some(id) = recovery_id {
         return workspace
-            .run(|store| store.preview_recovery().map(Some))
+            .run(move |store| {
+                store.check_restore_base(current.as_ref())?;
+                store.preview_recovery(id).map(Some)
+            })
             .await;
     }
     let Some(path) = choose_file(window, false).await? else {
         return Ok(None);
     };
     workspace
-        .run(move |store| store.preview_restore(&path).map(Some))
+        .run(move |store| {
+            store.check_restore_base(current.as_ref())?;
+            store.preview_restore(&path).map(Some)
+        })
         .await
 }
 

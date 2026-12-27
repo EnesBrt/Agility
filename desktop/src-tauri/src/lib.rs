@@ -1,10 +1,14 @@
+#[cfg(feature = "desktop")]
 mod commands;
 pub mod domain;
 pub mod storage;
+#[cfg(feature = "desktop")]
 mod workspace;
 
+#[cfg(feature = "desktop")]
 use tauri::Manager;
 
+#[cfg(feature = "desktop")]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -35,6 +39,7 @@ pub fn run() {
             commands::editor::finish_note,
             commands::set_appearance,
             commands::create_backup,
+            commands::list_recovery,
             commands::preview_restore,
             commands::cancel_restore,
             commands::apply_restore,

@@ -6,22 +6,36 @@ edition = "2024"
 rust-version = "1.94"
 publish = false
 
+[[bin]]
+name = "agility"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+# The portability checks run the same store on hosts without a graphical runtime.
+default = ["desktop"]
+desktop = [
+    "dep:tauri-build", "dep:tauri", "dep:tauri-plugin-dialog",
+    "dep:tauri-plugin-single-instance", "dep:time", "dep:tokio",
+]
+
 [build-dependencies]
-tauri-build = { version = "2.8", features = [] }
+tauri-build = { version = "2.8", optional = true , features = [] }
 
 [dependencies]
 rusqlite = { version = "0.43", features = ["bundled", "backup", "limits"] }
 rusqlite_migration = "2.9"
 serde = { version = "1", features = ["derive"] }
-tauri = { version = "2.13", features = [] }
-tauri-plugin-dialog = "2.9"
-tauri-plugin-single-instance = "2.5"
+tauri = { version = "2.13", optional = true , features = [] }
+tauri-plugin-dialog = { version = "2.9", optional = true }
+tauri-plugin-single-instance = { version = "2.5", optional = true }
 tempfile = "3"
-time = { version = "0.3", features = ["formatting", "macros"] }
-tokio = { version = "1", features = ["sync"] }
+time = { version = "0.3", optional = true, features = ["formatting", "macros"] }
+tokio = { version = "1", optional = true, features = ["sync"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
 [dev-dependencies]
+rusqlite = { version = "0.43", features = ["hooks"] }
 serde_json = "1"
 
 [profile.dev]

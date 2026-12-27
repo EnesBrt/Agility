@@ -2,10 +2,12 @@ use rusqlite::Connection;
 use uuid::Uuid;
 
 use super::MIGRATIONS;
-use crate::domain::{Error, Result};
+use crate::domain::{Error, Fields, Result};
 
 const APPLICATION_ID: i64 = 0x41474C59;
 const VERSION: i64 = 1;
+// UTC millisecond timestamps through the end of year 9999.
+pub(super) const MAX_TIME: i64 = 253_402_300_799_999;
 
 fn schema(db: &Connection) -> rusqlite::Result<Vec<(String, String, String, String)>> {
     db.prepare(
@@ -63,7 +65,7 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<()> {
     let settings: i64 = db.query_row("SELECT count(*) FROM device_settings", [], |r| r.get(0))?;
     if portable {
         verify(
-            capture.is_some_and(|t| (1..=253_402_300_799_999).contains(&t))
+            capture.is_some_and(|t| (1..=MAX_TIME).contains(&t))
                 && last.is_none()
                 && settings == 0
                 && !db.prepare("SELECT 1 FROM note_drafts")?.exists([])?,
@@ -73,7 +75,7 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<()> {
     }
     verify(
         !db.prepare(
-            "SELECT 1 FROM projects p WHERE p.last_open_rev > ?1
+            "SELECT 1 FROM projects p WHERE p.last_open_rev > ?1 OR p.next_task_no = 9223372036854775807
          OR p.next_task_no <= (SELECT coalesce(max(number),0) FROM tasks WHERE project_id = p.id)
          UNION ALL SELECT 1 FROM tasks WHERE last_focus_rev > ?1
          UNION ALL SELECT 1 FROM tasks WHERE archived_at_ms IS NULL
@@ -82,19 +84,52 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<()> {
         .exists([revision])?,
     )?;
 
-    let mut records =
-        db.prepare("SELECT id, name FROM projects UNION ALL SELECT id, title FROM tasks")?;
+    // Wall clocks can move backwards. Validate each date on its own.
+    verify(
+        !db.prepare(
+            "SELECT 1 FROM projects WHERE created_at_ms NOT BETWEEN 1 AND ?1
+                OR archived_at_ms NOT BETWEEN 1 AND ?1
+             UNION ALL SELECT 1 FROM tasks WHERE created_at_ms NOT BETWEEN 1 AND ?1
+                OR archived_at_ms NOT BETWEEN 1 AND ?1 OR last_focus_at_ms NOT BETWEEN 1 AND ?1
+                OR paused_at_ms NOT BETWEEN 1 AND ?1
+             UNION ALL SELECT 1 FROM resume_notes WHERE saved_at_ms NOT BETWEEN 1 AND ?1
+             UNION ALL SELECT 1 FROM note_drafts WHERE drafted_at_ms NOT BETWEEN 1 AND ?1",
+        )?
+        .exists([MAX_TIME])?,
+    )?;
+
+    // Decode every free-text column as UTF-8 before a preview can be confirmed.
+    // SQLite's TEXT type and length checks alone permit embedded NULs.
+    let mut records = db.prepare(
+        "SELECT id, name, goal, code FROM projects
+         UNION ALL SELECT id, title, description, '' FROM tasks",
+    )?;
     let mut rows = records.query([])?;
     while let Some(r) = rows.next()? {
         let id: String = r.get(0)?;
         let name: String = r.get(1)?;
-        verify(valid_id(&id) && !name.trim().is_empty() && !name.contains(['\0', '\r', '\n']))?;
+        let description: String = r.get(2)?;
+        let code: String = r.get(3)?;
+        verify(
+            valid_id(&id)
+                && !name.trim().is_empty()
+                && !name.contains(['\0', '\r', '\n'])
+                && !description.contains('\0')
+                && !code.contains('\0'),
+        )?;
     }
-    let mut notes = db.prepare("SELECT last_result, next_action, reference FROM resume_notes")?;
+    let mut notes = db.prepare(
+        "SELECT last_result, next_action, reference, 0 FROM resume_notes
+         UNION ALL SELECT last_result, next_action, reference, 1 FROM note_drafts",
+    )?;
     let mut rows = notes.query([])?;
     while let Some(r) = rows.next()? {
-        let fields: [String; 3] = [r.get(0)?, r.get(1)?, r.get(2)?];
-        verify(fields.iter().any(|field| !field.trim().is_empty()))?;
+        let fields = Fields {
+            last_result: r.get(0)?,
+            next_action: r.get(1)?,
+            reference: r.get(2)?,
+        };
+        verify(fields.validate(r.get(3)?).is_ok())?;
     }
     Ok(())
 }

@@ -15,15 +15,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  fixtures:
+    name: Example backup / ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26-intel, os: macos }
+          - { runner: windows-latest, os: windows }
+          - { runner: ubuntu-24.04, os: linux }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Generate fictional projects with the production SQLite store
+        working-directory: desktop
+        env:
+          AGILITY_EXPORT_DIR: ${{ runner.temp }}/transfer
+        run: cargo test --locked --no-default-features --manifest-path src-tauri/Cargo.toml --test portability -- --nocapture
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: transfer-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/transfer/transfer.agility
+            ${{ runner.temp }}/transfer/receipt.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
   desktop:
+    needs: fixtures
     name: Agility / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         # Test on a native Intel host and verify both architectures in the signed bundle.
-        os: [macos-26-intel, windows-latest, ubuntu-24.04]
+        include:
+          - { os: macos-26-intel, from: linux }
+          - { os: windows-latest, from: macos }
+          - { os: ubuntu-24.04, from: windows }
     defaults:
       run:
         working-directory: desktop
@@ -47,6 +81,17 @@ jobs:
         run: npm ci
       - name: Check React, TypeScript, Rust and SQLite
         run: npm run check
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: transfer-${{ matrix.from }}
+          path: ${{ runner.temp }}/incoming
+      - name: Restore a real backup from ${{ matrix.from }} and recover prior data
+        env:
+          AGILITY_IMPORT_DIR: ${{ runner.temp }}/incoming
+          AGILITY_FROM: ${{ matrix.from }}
+        run: |
+          node -p "require('node:os').version()"
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --test portability -- --nocapture
       - name: Launch the embedded desktop build
         if: runner.os != 'Linux'
         run: npm run smoke
@@ -62,3 +107,26 @@ jobs:
           lipo -archs "$bundle/Contents/MacOS/agility" | grep -w arm64
           lipo -archs "$bundle/Contents/MacOS/agility" | grep -w x86_64
           codesign --verify --strict --deep --verbose=2 "$bundle"
+          hdiutil verify src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      - name: Build and inspect the Debian package
+        if: runner.os == 'Linux'
+        run: |
+          npm run package:linux
+          dpkg-deb --info src-tauri/target/release/bundle/deb/*.deb
+          dpkg-deb --extract src-tauri/target/release/bundle/deb/*.deb "$RUNNER_TEMP/deb"
+          test -x "$RUNNER_TEMP/deb/usr/bin/agility"
+          cmp "$RUNNER_TEMP/deb/usr/bin/agility" src-tauri/target/release/agility
+      - name: Build and install the Windows package on the runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm run package:windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
+          $folder = Join-Path $env:RUNNER_TEMP 'AgilityCheck'
+          $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$folder" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
+          $installed = Get-FileHash (Join-Path $folder 'agility.exe')
+          $built = Get-FileHash 'src-tauri/target/release/agility.exe'
+          if ($installed.Hash -ne $built.Hash) { throw 'Installed executable differs from build' }
+          Write-Output "Verified installed executable $($installed.Path)"

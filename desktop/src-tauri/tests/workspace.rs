@@ -199,7 +199,8 @@ fn verified_restore_is_pinned_to_the_preview_and_preserves_device_preferences() 
     drop(store);
 
     let mut store = Store::open(&target).unwrap();
-    let recovery = store.preview_recovery().unwrap();
+    let id = store.list_recovery().unwrap()[0].id;
+    let recovery = store.preview_recovery(id).unwrap();
     let recovered = store.apply_restore(recovery.token).unwrap();
     assert_eq!(recovered.projects, prior.projects);
     assert_eq!(recovered.appearance, Appearance::Light);
@@ -341,4 +342,170 @@ fn missing_workspace_only_returns_after_a_confirmed_verified_restore() {
         Store::open(&root).unwrap().home().unwrap().projects,
         before.projects
     );
+}
+
+#[test]
+fn older_recovery_survives_a_damaged_latest_copy_and_a_missing_workspace() {
+    let tmp = tempdir().unwrap();
+    let target = tmp.path().join("live");
+    let mut store = Store::open(&target).unwrap();
+    let empty = tmp.path().join("empty.agility");
+    store.create_backup(&empty).unwrap();
+    let mut copies = Vec::new();
+    for name in ["First", "Second", "Third"] {
+        store
+            .save_project(change(&store.home().unwrap()), input(name))
+            .unwrap();
+        let preview = store.preview_restore(&empty).unwrap();
+        assert_eq!(preview.first_project, None);
+        let replaced = store.apply_restore(preview.token).unwrap();
+        let replay = store.apply_restore(preview.token).unwrap();
+        assert_eq!(replay.version, replaced.version);
+        let history = store.list_recovery().unwrap();
+        assert_eq!(history.len(), copies.len() + 1);
+        copies.push(history[0].id);
+    }
+
+    let dir = target.join("recovery");
+    let latest = store.list_recovery().unwrap().remove(0);
+    fs::write(
+        dir.join(format!("{:020}-{}.agility", latest.created_at, latest.id)),
+        b"damaged",
+    )
+    .unwrap();
+    fs::write(dir.join("unrelated.agility"), b"leave this alone").unwrap();
+    assert_eq!(store.list_recovery().unwrap().len(), 3);
+    let prior = store.preview_recovery(copies[1]).unwrap();
+    assert_eq!(prior.first_project.as_deref(), Some("Second"));
+    assert_eq!(
+        store.preview_recovery(Uuid::new_v4()).unwrap_err(),
+        Error::InvalidBackup
+    );
+    assert_eq!(
+        store.apply_restore(prior.token).unwrap_err(),
+        Error::StaleWorkspace
+    );
+    assert_eq!(
+        store.preview_recovery(copies[2]).unwrap_err(),
+        Error::InvalidBackup
+    );
+    assert!(store.home().unwrap().projects.is_empty());
+    drop(store);
+
+    let live = target.join("workspace.sqlite3");
+    fs::remove_file(&live).unwrap();
+    let mut store = Store::open(&target).unwrap();
+    assert_eq!(store.home().unwrap_err(), Error::MissingWorkspace);
+    let history = store.list_recovery().unwrap();
+    assert!(
+        history
+            .windows(2)
+            .all(|w| w[0].created_at > w[1].created_at)
+    );
+    let pending = store.preview_recovery(copies[0]).unwrap();
+    store.cancel_restore(pending.token);
+    assert!(!live.exists());
+    let pending = store.preview_recovery(copies[0]).unwrap();
+    assert_eq!(
+        store.apply_restore(pending.token).unwrap().projects[0].name,
+        "First"
+    );
+    assert_eq!(store.list_recovery().unwrap().len(), 3);
+}
+
+#[test]
+fn invalid_destinations_and_unavailable_history_never_replace_live_work() {
+    let tmp = tempdir().unwrap();
+    let path = tmp.path().join("live");
+    let mut store = Store::open(&path).unwrap();
+    let snapshot = tmp.path().join("snapshot.agility");
+    store.create_backup(&snapshot).unwrap();
+    assert_eq!(
+        store
+            .create_backup(&path.join("unsafe.agility"))
+            .unwrap_err(),
+        Error::Storage
+    );
+    assert_eq!(
+        store
+            .create_backup(&tmp.path().join("wrong.txt"))
+            .unwrap_err(),
+        Error::BackupExtension
+    );
+    for suffix in ["-journal", "-wal", "-shm"] {
+        let sidecar = tmp.path().join(format!("snapshot.agility{suffix}"));
+        fs::write(&sidecar, b"left over").unwrap();
+        assert_eq!(
+            store.preview_restore(&snapshot).unwrap_err(),
+            Error::InvalidBackup
+        );
+        fs::remove_file(&sidecar).unwrap();
+    }
+    let orphan = tmp.path().join("orphan.agility");
+    fs::write(tmp.path().join("orphan.agility-journal"), b"incomplete").unwrap();
+    assert_eq!(
+        store.create_backup(&orphan).unwrap_err(),
+        Error::BackupExists
+    );
+    assert!(!orphan.exists());
+
+    // A regular file in place of the private directory blocks restore, not Home.
+    fs::write(path.join("recovery"), b"obstruction").unwrap();
+    let before = store
+        .save_project(change(&store.home().unwrap()), input("Still here"))
+        .unwrap();
+    let pending = store.preview_restore(&snapshot).unwrap();
+    assert!(store.apply_restore(pending.token).is_err());
+    assert_eq!(store.home().unwrap().projects, before.projects);
+    assert_eq!(store.home().unwrap().version, before.version);
+    assert_eq!(fs::read(path.join("recovery")).unwrap(), b"obstruction");
+    fs::remove_file(path.join("recovery")).unwrap();
+    let after = store.apply_restore(pending.token).unwrap();
+    assert!(after.projects.is_empty());
+    assert_eq!(store.list_recovery().unwrap().len(), 1);
+}
+
+#[test]
+fn returning_workspace_and_orphan_journals_require_a_fresh_recovery_decision() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path().join("live");
+    let file = tmp.path().join("sample.agility");
+    let db = root.join("workspace.sqlite3");
+    let parked = tmp.path().join("parked");
+    let journal = root.join("workspace.sqlite3-journal");
+    let mut store = Store::open(&root).unwrap();
+    let start = store.home().unwrap();
+    store.check_restore_base(Some(&start.version)).unwrap();
+    store.save_project(change(&start), input("Keep")).unwrap();
+    assert_eq!(
+        store.check_restore_base(Some(&start.version)).unwrap_err(),
+        Error::StaleWorkspace
+    );
+    store.create_backup(&file).unwrap();
+    drop(store);
+
+    fs::rename(&db, &parked).unwrap();
+    let mut store = Store::open(&root).unwrap();
+    store.check_restore_base(None).unwrap();
+    let token = store.preview_restore(&file).unwrap().token;
+    fs::write(&journal, b"interrupted").unwrap();
+    assert_eq!(
+        store.apply_restore(token).unwrap_err(),
+        Error::InvalidWorkspace
+    );
+    assert!(!db.exists());
+    assert_eq!(fs::read(&journal).unwrap(), b"interrupted");
+    fs::remove_file(&journal).unwrap();
+    fs::rename(parked, &db).unwrap();
+    assert_eq!(
+        store.check_restore_base(None).unwrap_err(),
+        Error::StaleWorkspace
+    );
+    drop(store);
+    let reopened = Store::open(&root).unwrap();
+    assert_eq!(
+        reopened.check_restore_base(None).unwrap_err(),
+        Error::StaleWorkspace
+    );
+    assert_eq!(reopened.home().unwrap().projects[0].name, "Keep");
 }
