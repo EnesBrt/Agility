@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-24.04]
+        # Test on a native Intel host and verify both architectures in the signed bundle.
+        os: [macos-26-intel, windows-latest, ubuntu-24.04]
     defaults:
       run:
         working-directory: desktop
@@ -52,3 +53,12 @@ jobs:
       - name: Launch the embedded desktop build under Xvfb
         if: runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a npm run smoke
+      - name: Verify the universal macOS app
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npm run package:mac
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle/macos/Agility.app
+          lipo -archs "$bundle/Contents/MacOS/agility" | grep -w arm64
+          lipo -archs "$bundle/Contents/MacOS/agility" | grep -w x86_64
+          codesign --verify --strict --deep --verbose=2 "$bundle"

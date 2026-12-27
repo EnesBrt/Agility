@@ -12,6 +12,7 @@
     "tauri": "tauri",
     "start": "tauri dev",
     "package": "tauri build",
+    "package:mac": "tauri build --target universal-apple-darwin --bundles app --ci -- --locked",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml",
