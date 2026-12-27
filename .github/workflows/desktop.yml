@@ -115,7 +115,7 @@ jobs:
           dpkg-deb --info src-tauri/target/release/bundle/deb/*.deb
           dpkg-deb --extract src-tauri/target/release/bundle/deb/*.deb "$RUNNER_TEMP/deb"
           test -x "$RUNNER_TEMP/deb/usr/bin/agility"
-          cmp "$RUNNER_TEMP/deb/usr/bin/agility" src-tauri/target/release/agility
+          node scripts/verify-package.mjs deb src-tauri/target/release/agility "$RUNNER_TEMP/deb/usr/bin/agility"
       - name: Build and install the Windows package on the runner
         if: runner.os == 'Windows'
         shell: pwsh
@@ -126,7 +126,5 @@ jobs:
           $folder = Join-Path $env:RUNNER_TEMP 'AgilityCheck'
           $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$folder" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
-          $installed = Get-FileHash (Join-Path $folder 'agility.exe')
-          $built = Get-FileHash 'src-tauri/target/release/agility.exe'
-          if ($installed.Hash -ne $built.Hash) { throw 'Installed executable differs from build' }
-          Write-Output "Verified installed executable $($installed.Path)"
+          $installed = Join-Path $folder 'agility.exe'
+          node scripts/verify-package.mjs nsis src-tauri/target/release/agility.exe "$installed"
