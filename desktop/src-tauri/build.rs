@@ -1,0 +1,15 @@
+fn main() {
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "load_home",
+            "save_project",
+            "open_project",
+            "set_appearance",
+            "create_backup",
+            "preview_restore",
+            "cancel_restore",
+            "apply_restore",
+        ]),
+    ))
+    .expect("Failed to build the Agility desktop manifest");
+}

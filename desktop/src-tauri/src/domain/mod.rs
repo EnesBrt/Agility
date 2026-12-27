@@ -1,0 +1,179 @@
+use std::collections::HashSet;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Only stable, actionable codes cross the webview boundary.
+#[derive(Debug, PartialEq, Eq, Serialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum Error {
+    InvalidProject,
+    StaleWorkspace,
+    Busy,
+    Full,
+    Storage,
+    MissingWorkspace,
+    InvalidWorkspace,
+    NewerVersion,
+    InvalidBackup,
+    BackupExists,
+    PendingDraft,
+    Unavailable,
+}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        match error.kind() {
+            std::io::ErrorKind::StorageFull => Self::Full,
+            std::io::ErrorKind::AlreadyExists => Self::BackupExists,
+            _ => Self::Storage,
+        }
+    }
+}
+
+impl From<rusqlite::Error> for Error {
+    fn from(error: rusqlite::Error) -> Self {
+        use rusqlite::ErrorCode::*;
+        match error.sqlite_error_code() {
+            Some(DatabaseBusy | DatabaseLocked) => Self::Busy,
+            Some(DiskFull) => Self::Full,
+            Some(DatabaseCorrupt | NotADatabase) => Self::InvalidWorkspace,
+            _ => Self::Storage,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    System,
+    Light,
+    Dark,
+}
+
+impl Appearance {
+    pub fn value(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    pub fn parse(value: &str) -> Result<Self> {
+        match value {
+            "system" => Ok(Self::System),
+            "light" => Ok(Self::Light),
+            "dark" => Ok(Self::Dark),
+            _ => Err(Error::InvalidWorkspace),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Version {
+    pub session: Uuid,
+    pub revision: String,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Change {
+    pub version: Version,
+    pub operation_id: Uuid,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProjectInput {
+    pub id: Option<Uuid>,
+    pub name: String,
+    pub goal: String,
+}
+
+impl ProjectInput {
+    pub fn normalize(self) -> Result<Self> {
+        let name = self.name.trim();
+        let goal = self.goal.trim();
+        if name.is_empty() || name.contains(['\0', '\n', '\r']) || goal.contains('\0') {
+            return Err(Error::InvalidProject);
+        }
+        Ok(Self {
+            id: self.id,
+            name: name.to_owned(),
+            goal: goal.to_owned(),
+        })
+    }
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub id: String,
+    pub code: String,
+    pub name: String,
+    pub goal: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Home {
+    pub version: Version,
+    pub appearance: Appearance,
+    pub projects: Vec<Project>,
+    pub has_recovery: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    pub token: Uuid,
+    pub captured_at: i64,
+    pub projects: i64,
+    pub tasks: i64,
+    pub archived_projects: i64,
+    pub archived_tasks: i64,
+}
+
+pub fn now_ms() -> Result<i64> {
+    let elapsed = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| Error::Storage)?;
+    i64::try_from(elapsed.as_millis()).map_err(|_| Error::Storage)
+}
+
+pub fn project_code(name: &str, taken: &HashSet<String>) -> String {
+    let mut base: String = name
+        .to_uppercase()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(2)
+        .collect();
+    if base.is_empty() {
+        base.push('P');
+    }
+    let mut code = base.clone();
+    let mut suffix = 2;
+    while taken.contains(&code) {
+        code = format!("{base}{suffix}");
+        suffix += 1;
+    }
+    code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prefixes_are_unique_even_for_non_latin_project_names() {
+        let taken = HashSet::from(["AG".into(), "AG2".into(), "P".into()]);
+        assert_eq!(project_code("Agility", &taken), "AG3");
+        assert_eq!(project_code("🌙", &taken), "P2");
+        assert_eq!(project_code("Été 25", &taken), "T2");
+    }
+}

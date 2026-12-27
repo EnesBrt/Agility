@@ -1,0 +1,35 @@
+mod commands;
+pub mod domain;
+pub mod storage;
+mod workspace;
+
+use tauri::Manager;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let root = app.path().app_local_data_dir()?;
+            app.manage(workspace::Workspace::start(root)?);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::load_home,
+            commands::save_project,
+            commands::open_project,
+            commands::set_appearance,
+            commands::create_backup,
+            commands::preview_restore,
+            commands::cancel_restore,
+            commands::apply_restore,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Could not start Agility");
+}

@@ -1,0 +1,47 @@
+{
+  "name": "agility-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "tauri": "tauri",
+    "start": "tauri dev",
+    "package": "tauri build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml",
+    "format": "prettier --write src tests scripts vite.config.ts",
+    "format:check": "prettier --check src tests scripts vite.config.ts",
+    "check": "npm run format:check && npm run test && npm run build && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && npm run test:native",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/roboto": "6.0.1",
+    "@fontsource-variable/source-serif-4": "6.0.1",
+    "@phosphor-icons/react": "2.1.10",
+    "@tauri-apps/api": "2.13.0",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "29.1.1",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "4.1.12"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The local Agility window can request workspace operations. Rust owns file selection and storage.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-load-home",
+    "allow-save-project",
+    "allow-open-project",
+    "allow-set-appearance",
+    "allow-create-backup",
+    "allow-preview-restore",
+    "allow-cancel-restore",
+    "allow-apply-restore"
+  ]
+}
