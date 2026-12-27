@@ -1,0 +1,11 @@
+# Local configuration and build products
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+target/
+*.tsbuildinfo
+*.log
