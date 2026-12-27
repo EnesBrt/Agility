@@ -15,6 +15,10 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .manage(commands::editor::CloseGuard::default())
+        .on_page_load(|webview, _| {
+            webview.state::<commands::editor::CloseGuard>().reset();
+        })
         .setup(|app| {
             let root = app.path().app_local_data_dir()?;
             app.manage(workspace::Workspace::start(root)?);
@@ -24,12 +28,18 @@ pub fn run() {
             commands::load_home,
             commands::save_project,
             commands::open_project,
+            commands::task_action,
+            commands::set_project_archived,
+            commands::editor::begin_note_edit,
+            commands::editor::save_draft,
+            commands::editor::finish_note,
             commands::set_appearance,
             commands::create_backup,
             commands::preview_restore,
             commands::cancel_restore,
             commands::apply_restore,
         ])
-        .run(tauri::generate_context!())
-        .expect("Could not start Agility");
+        .build(tauri::generate_context!())
+        .expect("Could not start Agility")
+        .run(commands::editor::handle_close);
 }

@@ -220,6 +220,7 @@ impl Store {
             self.missing = false;
             self.preview = None;
             self.session = Uuid::new_v4();
+            self.activity = Default::default();
             return self.home();
         }
         self.require_resolved_drafts()?;
@@ -247,6 +248,7 @@ impl Store {
         tx.commit()?;
         self.preview = None;
         self.session = Uuid::new_v4();
+        self.activity = Default::default();
         self.home()
     }
 }

@@ -4,13 +4,18 @@ import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { X } from "@phosphor-icons/react";
 import type { Preview, Project, ProjectInput } from "../workspace/client";
 
-interface DialogProps {
+export interface DialogProps {
   busy: boolean;
   error: ReactNode;
   close: () => void;
 }
 
-function Sheet({ title, close, busy, children }: DialogProps & { title: string; children: ReactNode }) {
+export function Sheet({
+  title,
+  close,
+  busy,
+  children,
+}: DialogProps & { title: string; children: ReactNode }) {
   return (
     <ModalOverlay
       className="overlay"

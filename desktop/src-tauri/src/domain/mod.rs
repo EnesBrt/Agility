@@ -1,3 +1,7 @@
+mod tasks;
+
+pub use tasks::*;
+
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -11,6 +15,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[serde(rename_all = "camelCase")]
 pub enum Error {
     InvalidProject,
+    InvalidTask,
+    InvalidMove,
+    InvalidNote,
+    FocusConflict,
+    ExpiredEditor,
     StaleWorkspace,
     Busy,
     Full,
@@ -117,6 +126,9 @@ pub struct Project {
     pub code: String,
     pub name: String,
     pub goal: String,
+    pub open_count: usize,
+    pub resume_id: Option<String>,
+    pub tasks: Vec<Task>,
 }
 
 #[derive(Debug, Serialize)]
@@ -125,6 +137,9 @@ pub struct Home {
     pub version: Version,
     pub appearance: Appearance,
     pub projects: Vec<Project>,
+    pub archived_projects: Vec<Project>,
+    pub resume_id: Option<String>,
+    pub focus_id: Option<String>,
     pub has_recovery: bool,
 }
 

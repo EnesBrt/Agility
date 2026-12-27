@@ -1,4 +1,7 @@
 mod backup;
+mod notes;
+mod read;
+mod tasks;
 mod validate;
 
 use std::collections::HashSet;
@@ -12,7 +15,7 @@ use tempfile::NamedTempFile;
 use uuid::Uuid;
 
 use crate::domain::{
-    Appearance, Change, Error, Home, Project, ProjectInput, Result, Version, now_ms, project_code,
+    Appearance, Change, Edit, Error, Home, ProjectInput, Result, Version, now_ms, project_code,
 };
 
 static STEPS: &[M<'static>] = &[M::up(include_str!("../../migrations/001_workspace.sql"))];
@@ -23,11 +26,21 @@ const LIVE: &str = "workspace.sqlite3";
 const MARKER: &str = "initialized";
 const RECOVERY: &str = "recovery";
 
+// Session-only state is staged alongside database changes. It is published
+// only after commit and is never restored from a backup or inferred on launch.
+#[derive(Clone, Copy, Default)]
+struct Activity {
+    focus: Option<Uuid>,
+    editor: Option<Edit>,
+    dismissed: Option<Uuid>,
+}
+
 /// Exactly one worker owns this connection and its lifetime lock.
 pub struct Store {
     db: Connection,
     root: PathBuf,
     session: Uuid,
+    activity: Activity,
     preview: Option<backup::Candidate>,
     missing: bool,
     _lock: File,
@@ -123,6 +136,7 @@ impl Store {
             db,
             missing,
             session: Uuid::new_v4(),
+            activity: Activity::default(),
             root: root.to_owned(),
             preview: None,
             _lock: lock,
@@ -147,23 +161,13 @@ impl Store {
         let appearance: String =
             tx.query_row("SELECT appearance FROM device_settings", [], |r| r.get(0))?;
         let version = self.version(&tx)?;
-        let projects = tx
-            .prepare(
-                "SELECT id, code, name, goal FROM projects
-             WHERE archived_at_ms IS NULL ORDER BY last_open_rev DESC, id",
-            )?
-            .query_map([], |row| {
-                Ok(Project {
-                    id: row.get(0)?,
-                    code: row.get(1)?,
-                    name: row.get(2)?,
-                    goal: row.get(3)?,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let data = read::projects(&tx)?;
         tx.commit()?;
         Ok(Home {
-            projects,
+            projects: data.active,
+            archived_projects: data.archived,
+            resume_id: data.resume_id,
+            focus_id: self.activity.focus.map(|id| id.to_string()),
             version,
             appearance: Appearance::parse(&appearance)?,
             has_recovery: self.latest_recovery()?.is_some(),
@@ -190,6 +194,19 @@ impl Store {
         change: Change,
         apply: impl FnOnce(&Connection, i64) -> Result<()>,
     ) -> Result<Home> {
+        self.mutate(change, |tx, next, _| {
+            apply(tx, next)?;
+            Ok(true)
+        })?;
+        self.home()
+    }
+
+    /// Returning false leaves the durable revision untouched (e.g. a no-op move).
+    fn mutate(
+        &mut self,
+        change: Change,
+        apply: impl FnOnce(&Connection, i64, &mut Activity) -> Result<bool>,
+    ) -> Result<Version> {
         self.require_live()?;
         if change.version.session != self.session {
             return Err(Error::StaleWorkspace);
@@ -211,20 +228,29 @@ impl Store {
         if last.as_ref() == Some(&operation) && revision.checked_sub(1) == Some(expected) {
             // A committed reply can be lost. Re-read without running the operation twice.
             tx.rollback()?;
-            return self.home();
+            return self.version(&self.db);
         }
         if revision != expected || last.as_ref() == Some(&operation) {
             return Err(Error::StaleWorkspace);
         }
         let next = revision.checked_add(1).ok_or(Error::Storage)?;
-        apply(&tx, next)?;
-        tx.execute(
-            "UPDATE workspace_meta SET revision = ?1, last_write_id = ?2",
-            params![next, operation],
-        )?;
+        let mut activity = self.activity;
+        let changed = apply(&tx, next, &mut activity)?;
+        if changed {
+            tx.execute(
+                "UPDATE workspace_meta SET revision = ?1, last_write_id = ?2",
+                params![next, operation],
+            )?;
+        }
         tx.commit()?;
-        self.preview = None;
-        self.home()
+        self.activity = activity;
+        if changed {
+            self.preview = None;
+        }
+        Ok(Version {
+            session: self.session,
+            revision: if changed { next } else { revision }.to_string(),
+        })
     }
 
     pub fn save_project(&mut self, change: Change, input: ProjectInput) -> Result<Home> {

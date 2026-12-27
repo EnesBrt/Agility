@@ -1,12 +1,63 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 export type Appearance = "system" | "light" | "dark";
+
+export const stages = ["backlog", "ready", "in_progress", "testing", "done"] as const;
+export type Stage = (typeof stages)[number];
+export const kinds = ["idea", "feature", "bug"] as const;
+export const priorities = ["low", "normal", "high"] as const;
+
+export interface Details {
+  title: string;
+  description: string;
+  kind: (typeof kinds)[number];
+  priority: (typeof priorities)[number];
+}
+
+export interface Fields {
+  lastResult: string;
+  nextAction: string;
+  reference: string;
+}
+export type Note = Fields & { at: number };
+
+export interface Task extends Details {
+  id: string;
+  code: string;
+  stage: Stage;
+  archived: boolean;
+  lastActiveAt: number | null;
+  pausedAt: number | null;
+  note: Note | null;
+  draft: Note | null;
+}
+
+export type TaskAction =
+  | { type: "add"; projectId: string; details: Details }
+  | { type: "edit"; id: string; details: Details }
+  | { type: "archive"; id: string; archived: boolean }
+  | { type: "discardDraft"; id: string }
+  | { type: "move"; id: string; stage: Stage; before?: string; confirmFocus?: string }
+  | { type: "resume"; id: string; confirmFocus?: string };
+
+export interface Edit {
+  id: string;
+  token: string;
+  sequence: number;
+}
+
+export type NoteChange = { type: "keep" } | { type: "clear" } | { type: "replace"; fields: Fields };
+export type Finish =
+  { type: "leave" } | { type: "discard" } | { type: "save"; note: NoteChange; pause: boolean };
 
 export interface Project {
   id: string;
   code: string;
   name: string;
   goal: string;
+  openCount: number;
+  resumeId: string | null;
+  tasks: Task[];
 }
 
 export interface Version {
@@ -18,6 +69,9 @@ export interface Home {
   version: Version;
   appearance: Appearance;
   projects: Project[];
+  archivedProjects: Project[];
+  resumeId: string | null;
+  focusId: string | null;
   hasRecovery: boolean;
 }
 
@@ -30,13 +84,25 @@ export interface Preview {
   archivedTasks: number;
 }
 
-export type ProjectInput = Omit<Project, "code" | "id"> & { id?: string };
+export type ProjectInput = Pick<Project, "name" | "goal"> & { id?: string };
 export type Change = { version: Version; operationId: string };
 
 export const workspace = {
   load: () => invoke<Home>("load_home"),
   save: (change: Change, project: ProjectInput) => invoke<Home>("save_project", { change, project }),
   open: (change: Change, id: string) => invoke<Home>("open_project", { change, id }),
+  archiveProject: (change: Change, id: string, archived: boolean) =>
+    invoke<Home>("set_project_archived", { change, id, archived }),
+  task: (change: Change, action: TaskAction) => invoke<Home>("task_action", { change, action }),
+  beginNote: (version: Version, id: string, close: () => void) => {
+    const onClose = new Channel<null>();
+    onClose.onmessage = close;
+    return invoke<string>("begin_note_edit", { version, id, onClose });
+  },
+  draft: (change: Change, edit: Edit, fields: Fields) =>
+    invoke<Version>("save_draft", { change, edit, fields }),
+  finish: (change: Change, edit: Edit, finish: Finish) =>
+    invoke<Home>("finish_note", { change, edit, finish }),
   appearance: (appearance: Appearance) => invoke<Home>("set_appearance", { appearance }),
   backup: () => invoke<string | null>("create_backup"),
   preview: (recovery: boolean) => invoke<Preview | null>("preview_restore", { recovery }),
@@ -46,6 +112,10 @@ export const workspace = {
 
 const messages: Record<string, string> = {
   invalidProject: "Enter a project name on a single line.",
+  invalidTask: "Check that the task has a title and belongs to an active project.",
+  invalidMove: "That position is no longer available. Choose another position.",
+  invalidNote: "Add some text, or choose Clear note to remove the saved note.",
+  expiredEditor: "This editor is out of date. Copy your changes before reopening the note.",
   staleWorkspace: "Your workspace changed. Reload it before trying again.",
   busy: "Your workspace is in use. Close any other copy of Agility and try again.",
   storage: "Agility couldn’t access the file. Check the folder permissions and available space.",

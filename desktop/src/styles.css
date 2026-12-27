@@ -9,6 +9,9 @@
   --rule: #c8beb5;
   --line: #e4ded7;
   --card: #fefcf9;
+  --board: #f1eee9;
+  --active: #005ce8;
+  --gutter: 2.25rem;
   --serif: "Source Serif 4 Variable", Georgia, serif;
   font:
     450 clamp(14px, 1.1vw, 18px)/1.45 "Roboto Variable",
@@ -35,6 +38,8 @@
     --success: light-dark(#3c7b3d, #88ce94);
     --line: light-dark(#e4ded7, #363d49);
     --rule: light-dark(#c8beb5, #56606e);
+    --board: light-dark(#f1eee9, #12151a);
+    --active: light-dark(#005ce8, #76adff);
     --card: light-dark(#fefcf9, #252a33);
   }
 }
@@ -44,6 +49,8 @@
 body,
 h1,
 h2,
+h3,
+h4,
 p,
 dl,
 dd,
@@ -81,11 +88,13 @@ small {
 }
 button,
 input,
+select,
 textarea {
   color: inherit;
   font: inherit;
 }
 button {
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -101,7 +110,7 @@ button {
   font-size: 1.15rem;
 }
 button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.65;
 }
 button:hover:not(:disabled),
@@ -110,6 +119,7 @@ button[aria-current] {
 }
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 textarea:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
@@ -214,7 +224,7 @@ header {
   font-weight: 790;
   letter-spacing: -0.035em;
 }
-.topbar span {
+.topbar .section-name {
   border-left: 1.5px solid var(--rule);
   padding-left: 1.6rem;
   font-size: 1.45rem;
@@ -226,7 +236,7 @@ header {
   align-items: center;
   gap: 0.45rem;
 }
-.topbar svg {
+.topbar small svg {
   color: var(--success);
 }
 .content {
@@ -262,32 +272,6 @@ header {
 .startup {
   justify-content: center;
   min-height: 100dvh;
-}
-.hero {
-  margin: 0 1.5rem;
-  padding: 3.8rem 0.75rem;
-  min-height: 26rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 26%;
-  align-items: center;
-  gap: 2rem;
-  border-bottom: 1px solid var(--rule);
-}
-.hero:only-child {
-  margin-block: auto;
-  padding-bottom: 7rem;
-  border-bottom: 0;
-}
-.hero img {
-  width: 100%;
-}
-.hero h1 {
-  font-size: 4.55rem;
-  margin: 1.1rem 0;
-}
-.hero .actions {
-  margin-top: 2.3rem;
-  gap: 1.6rem;
 }
 .eyebrow {
   display: flex;
@@ -330,6 +314,8 @@ header {
   align-items: center;
 }
 .project-link {
+  display: flex;
+  align-items: center;
   flex: 1;
   min-width: 0;
   padding: 1.45rem 0;
@@ -407,6 +393,10 @@ header {
 }
 .modal {
   width: min(100%, 38rem);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 6rem;
   margin: auto;
   background: var(--paper);
   border-radius: 1.1rem;
@@ -414,7 +404,7 @@ header {
 }
 .sheet {
   outline: none;
-  padding: 1.85rem 2rem;
+  padding: 1.85rem 2rem 0;
   font-size: 1.12rem;
 }
 .sheet header {
@@ -440,7 +430,9 @@ header {
   margin: 1.05rem 0;
 }
 .sheet input,
+.sheet select,
 .sheet textarea {
+  min-width: 0;
   width: 100%;
   padding: 0.7rem 0.8rem;
   font-weight: 430;
@@ -451,7 +443,7 @@ header {
 }
 .sheet textarea {
   resize: vertical;
-  min-height: 5rem;
+  min-height: 4rem;
 }
 .sheet input::placeholder,
 .sheet textarea::placeholder {
@@ -462,6 +454,10 @@ header {
   margin: 1rem 0;
 }
 .sheet footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding-bottom: 1.5rem;
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
@@ -490,14 +486,6 @@ header {
   h1 {
     font-size: 3rem;
   }
-  .hero h1 {
-    font-size: 3.6rem;
-  }
-  .hero,
-  .hero:only-child {
-    padding-block: 2rem;
-    gap: 0.85rem;
-  }
 }
 @media (max-width: 770px) {
   .workspace {
@@ -506,13 +494,155 @@ header {
   .topbar {
     gap: 1rem;
   }
-  .topbar span {
+  .topbar .section-name {
     padding-left: 1rem;
   }
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
+}
+
+.project-trigger {
+  min-width: 0;
+  gap: 1rem;
+}
+.project-trigger strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.project-trigger svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.add-task {
+  margin-left: auto;
+  flex: none;
+  font-size: 1.35rem;
+}
+.add-task svg {
+  width: 1.5em;
+  height: 1.5em;
+}
+.save-state:not(.full) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.popover {
+  min-width: min(20rem, 90vw);
+  max-width: min(32rem, 90vw);
+  overflow: auto;
+  background: var(--card);
+  padding: 0.55rem;
+  border-radius: 0.85rem;
+  box-shadow: 0 8px 32px #13100922;
+  border: 1px solid var(--line);
+}
+.popover [role="dialog"] {
+  outline: 0;
+}
+.popover button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding: 0.7rem 0.9rem;
+  min-height: 42px;
+  font-size: max(1.18rem, 16px);
+}
+.popover button:last-child {
+  justify-content: start;
+  color: var(--accent);
+}
+.popover button:hover {
+  background: var(--wash);
+}
+
+.popover button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.notice,
+.workspace main > .alert {
+  position: fixed;
+  bottom: 1.3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  width: max-content;
+  max-width: min(90vw, 44rem);
+  margin: 0;
+  box-shadow: 0 6px 24px #14131220;
+  border: 1px solid var(--line);
+}
+.notice {
+  background: var(--ink);
+  color: var(--paper);
+  gap: 0.4rem;
+  padding: 0.2rem 0.35rem 0.2rem 1.15rem;
+}
+.notice .icon:hover:not(:disabled) {
+  color: var(--paper);
+  background: transparent;
+  opacity: 0.8;
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
+}
+.text-action {
+  color: var(--accent);
+}
+.subtle {
+  color: var(--muted);
+}
+.text-action,
+.subtle {
+  font-size: 1.07rem;
+}
+.text-action:hover:not(:disabled),
+.subtle:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.sheet .info,
+.settings .info {
+  padding: 0.85rem 1rem;
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 1.02rem;
+  border-radius: 0.5rem;
+}
+.sheet .hint {
+  color: var(--muted);
+  font-weight: 500;
+}
+.note-form .row-actions small {
+  margin-right: auto;
+}
+.draft-row {
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.draft-row div {
+  flex: 1;
+}
+.focus-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-height: 600px) {
+  .rail {
+    padding-block: 0.75rem;
+    gap: 0.5rem;
   }
-  .hero img {
-    display: none;
+  .rail button {
+    min-height: 4rem;
+  }
+  .mark {
+    width: 3.4rem;
   }
 }

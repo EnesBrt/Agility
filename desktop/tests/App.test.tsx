@@ -10,6 +10,9 @@ const empty: Home = {
   appearance: "system",
   version: { session: "afc559bd-0506-4830-b66b-e59e34029805", revision: "0" },
   projects: [],
+  archivedProjects: [],
+  resumeId: null,
+  focusId: null,
   hasRecovery: false,
 };
 const project = {
@@ -17,6 +20,9 @@ const project = {
   code: "AG",
   name: "Agility",
   goal: "Ship the app",
+  openCount: 0,
+  tasks: [],
+  resumeId: null,
 };
 const populated = { ...empty, projects: [project], version: { ...empty.version, revision: "1" } };
 const preview: Preview = {

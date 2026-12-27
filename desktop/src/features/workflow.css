@@ -1,0 +1,683 @@
+/* Returning to work */
+.hero {
+  position: relative;
+  margin: 0 1.35rem 0 1.5rem;
+  padding: 2.35rem 0.75rem 2.5rem;
+  border-bottom: 1.5px solid var(--rule);
+  display: flex;
+  align-items: center;
+  min-height: 25rem;
+}
+.hero-copy {
+  width: 73.8%;
+  min-width: 0;
+}
+.bird {
+  position: absolute;
+  width: 25.8%;
+  right: 1.25%;
+  top: 50%;
+  transform: translateY(-49%);
+  pointer-events: none;
+}
+.context,
+.stage,
+.hero-actions {
+  display: flex;
+  align-items: center;
+}
+.context {
+  gap: 1.15rem;
+  min-height: 2.62rem;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  flex-wrap: wrap;
+}
+.context > span:not(.stage) {
+  color: var(--muted);
+}
+.context > span:not(.stage)::before {
+  content: "·";
+  font-weight: 800;
+  margin-right: 1.15rem;
+}
+.stage {
+  font-weight: 735;
+  gap: 0.78rem;
+}
+.stage svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.stage .working {
+  color: var(--active);
+  transform: rotate(180deg);
+  width: 1.5em;
+  height: 1.5em;
+}
+.context .stage .working {
+  width: 1.79em;
+  height: 1.79em;
+  margin-left: -0.15em;
+}
+.done {
+  color: var(--success);
+}
+.hero h1 {
+  font-size: clamp(34px, 4.55vw, 5rem);
+  line-height: 1.074;
+  margin-block: 1.25rem 1.8rem;
+  font-weight: 590;
+  letter-spacing: -0.029em;
+}
+.note-lines {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.78rem 1.35rem;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  letter-spacing: -0.011em;
+}
+.note-lines dt {
+  font-weight: 735;
+}
+.note-lines dd,
+.description {
+  white-space: pre-wrap;
+}
+.hero-actions {
+  margin-top: 2.6rem;
+  gap: 2.4rem;
+  flex-wrap: wrap;
+}
+.hero-actions button {
+  font-size: 1.42rem;
+  gap: 1rem;
+  line-height: 1.2;
+  min-height: 3.82rem;
+  white-space: nowrap;
+}
+.hero-actions .primary {
+  font-weight: 700;
+  padding: 0.75rem 2.05rem;
+  background: #0f52ba;
+}
+.hero-actions .primary:hover {
+  background: #07469f;
+}
+.hero-actions .plain {
+  font-weight: 520;
+}
+.hero-actions svg {
+  width: 1.27em;
+  height: 1.27em;
+}
+.missing {
+  font-size: 1.45rem;
+  color: var(--muted);
+  max-width: 35em;
+}
+.draft-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.4rem;
+  color: var(--muted);
+  font-size: max(1.1rem, 15px);
+}
+.draft-info + .hero-actions {
+  margin-top: 1.25rem;
+}
+.board-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 6.125rem;
+  padding: 0 1.375rem 0 1.75rem;
+}
+.board-title button {
+  min-height: 2.75rem;
+  font-size: 1.42rem;
+  gap: 0.4rem;
+  letter-spacing: -0.018em;
+}
+.board-title svg {
+  width: 1.18em;
+  height: 1.18em;
+}
+
+/* Shared Kanban board */
+.board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  flex: 1;
+  padding: 1rem 1.82rem 3rem var(--gutter);
+  gap: 1.3rem;
+  background: var(--board);
+}
+.board.compact {
+  min-height: 18rem;
+}
+.lane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 14rem;
+  gap: 1rem;
+  border-radius: 0.7rem;
+}
+.lane h3,
+.list-group h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.26rem;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+.lane h3 {
+  padding: 0 0.2rem;
+  min-height: 2.35rem;
+  margin-bottom: 0.32rem;
+}
+.lane h3 small {
+  font-weight: 500;
+}
+.task-card {
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  min-height: 5.9rem;
+  text-align: left;
+  padding: 0.9rem 1rem 1.03rem;
+  border-radius: 0.72rem;
+  gap: 0.38rem;
+  background: var(--card);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: 1.23rem;
+  letter-spacing: -0.012em;
+}
+.task-card:active {
+  cursor: grabbing;
+}
+.task-card:hover:not(:disabled) {
+  color: var(--ink);
+  box-shadow:
+    0 3px 12px #10090012,
+    inset 0 0 0 1px var(--rule);
+}
+.task-card.selected,
+.task-card.selected:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--active);
+}
+.task-card strong {
+  display: block;
+  font-weight: 710;
+  line-height: 1.12;
+}
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.12rem;
+  letter-spacing: 0;
+  color: var(--muted);
+  line-height: 1.18;
+  min-height: 1.36rem;
+}
+.card-meta > .done {
+  width: 1.65rem;
+  height: 1.65rem;
+  margin: -0.15rem -0.1rem;
+}
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  color: var(--line);
+}
+.priority svg {
+  width: 0.5rem;
+  height: 1.16rem;
+  transform: scale(6, 2.05);
+}
+.priority .marked {
+  color: var(--active);
+}
+.priority.low .marked {
+  color: var(--muted);
+}
+.priority.high .marked:last-child {
+  opacity: 0.72;
+}
+.priority.low svg {
+  transform: scale(4.8, 1.77);
+}
+.card-details {
+  font-size: max(0.94rem, 13px);
+  line-height: 1.3;
+  margin-top: 0.65rem;
+  color: var(--muted);
+}
+.lane.receiving {
+  background: var(--wash);
+}
+.task-card.dragging {
+  opacity: 0.88;
+  position: relative;
+  z-index: 3;
+  cursor: grabbing;
+  box-shadow: 0 9px 20px #15182d27;
+}
+.task-card > * {
+  pointer-events: none;
+}
+.task-card.drop-before {
+  border-top: 3px solid var(--accent);
+  margin-top: -3px;
+}
+.drop-end {
+  border-top: 3px solid var(--accent);
+}
+.empty-lane,
+.add-to-lane {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--muted);
+  min-height: 4rem;
+  font-size: max(1rem, 14px);
+}
+.add-to-lane {
+  border: 1px dashed var(--rule);
+}
+.board-head {
+  padding: 2.4rem var(--gutter) 0;
+}
+.board-head span {
+  color: var(--muted);
+}
+.board-tools {
+  display: flex;
+  gap: 0.5rem 1.5rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  padding: 1rem var(--gutter) 2.2rem;
+  font-size: max(1rem, 14px);
+}
+kbd {
+  font-size: 0.93em;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: 0.1em 0.37em;
+  border-radius: 0.3em;
+}
+/* Backlog */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+.page-head h1 {
+  font-size: 3.55rem;
+}
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  border-bottom: 1px solid var(--rule);
+  margin-top: 1.45rem;
+}
+.tabs button {
+  font-size: max(1.13rem, 15px);
+  font-weight: 580;
+  padding: 0.9rem 0.2rem;
+  margin-bottom: -1px;
+  color: var(--muted);
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+.tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  background: var(--card);
+  border-radius: 0.55rem;
+  border: 1px solid var(--rule);
+}
+.search input {
+  background: none;
+  width: min(15rem, 50vw);
+  padding: 0;
+  outline: none;
+  border: none;
+}
+.search:focus-within {
+  outline: 2px solid var(--accent);
+}
+.search input:focus-visible {
+  outline: none;
+}
+.list-group {
+  margin-top: 2rem;
+}
+.list-group h3 {
+  justify-content: flex-start;
+  gap: 1rem;
+  font-size: max(1.28rem, 17px);
+  padding: 0.72rem 1rem;
+  border-radius: 0.55rem;
+  background: var(--board);
+}
+.list-group h3 small {
+  font-weight: 500;
+}
+.list-row {
+  padding: 0.22rem 1rem;
+  gap: 1rem;
+}
+.row-title {
+  display: grid;
+  flex: 1;
+  text-align: left;
+  padding: 0.94rem 0.1rem;
+  gap: 1rem;
+  grid-template-columns: minmax(5.8rem, 0.6fr) minmax(0, 4fr) 1fr 1fr;
+  min-width: 0;
+}
+.row-title span {
+  color: var(--muted);
+  font-size: max(1rem, 14px);
+}
+.row-title strong {
+  font-weight: 620;
+}
+.list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.empty {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.3rem;
+  padding: 4rem 1rem;
+}
+.empty h2 {
+  font-size: 1.65rem;
+}
+.project-list + .empty-list,
+.tabs + .empty-list {
+  margin-top: 2rem;
+}
+.board-head h1 {
+  font-size: 3.5rem;
+}
+.board-head span {
+  font-size: 1.2rem;
+}
+/* Task forms and detail */
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.field-row label {
+  margin: 0;
+}
+.metadata {
+  display: flex;
+  gap: 0.8rem 1.2rem;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: max(1.03rem, 14px);
+}
+.metadata .stage + span,
+.description {
+  color: var(--muted);
+}
+.detail h3 {
+  font: 610 max(2.35rem, 27px)/1.1 var(--serif);
+  margin: 1.1rem 0 0.85rem;
+  letter-spacing: -0.024em;
+}
+.detail-note {
+  padding: 1.15rem 1.25rem 0.6rem;
+  margin-block: 1.35rem;
+  background: var(--board);
+  border-radius: 0.75rem;
+}
+.detail-note header {
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+.detail-note .note-lines {
+  grid-template-columns: 6.3em minmax(0, 1fr);
+  gap: 0.6em 0.85em;
+  font-size: max(1.06rem, 15px);
+  line-height: 1.4;
+}
+.detail-note .text-action {
+  margin-top: 0.45rem;
+}
+.detail .row-actions {
+  margin-top: 1.3rem;
+  gap: 0.5rem 1.3rem;
+}
+.detail footer button {
+  padding-inline: 0.8rem;
+  font-size: max(1rem, 14px);
+}
+.detail footer button svg {
+  width: 1.1em;
+}
+.detail-note .row-actions {
+  margin-top: 0.5rem;
+}
+@media (max-width: 1100px) {
+  :root {
+    --gutter: 1.55rem;
+  }
+  .board {
+    gap: 0.85rem;
+    padding-inline: var(--gutter);
+  }
+  .lane h3 {
+    font-size: 1.13rem;
+  }
+  .lane h3 .stage {
+    gap: 0.45rem;
+  }
+  .task-card {
+    padding: 0.9rem;
+    font-size: 1.15rem;
+  }
+  .hero-actions {
+    gap: 1.4rem;
+    margin-top: 2rem;
+  }
+}
+@media (max-width: 960px) {
+  .board {
+    gap: 0.75rem;
+    padding-inline: 1.05rem;
+  }
+  .lane h3 {
+    font-size: 1.07rem;
+    padding-inline: 0.15rem;
+  }
+  .lane h3 .stage {
+    gap: 0.32rem;
+  }
+  .lane h3 small {
+    font-size: 0.95rem;
+  }
+  .task-card {
+    font-size: 1.1rem;
+    padding-inline: 0.65rem;
+  }
+  .hero {
+    min-height: 22rem;
+    padding-block: 1.85rem;
+  }
+  .hero .note-lines {
+    grid-template-columns: 7.4rem minmax(0, 1fr);
+    gap: 0.65rem 1rem;
+    font-size: 1.2rem;
+  }
+  .hero-actions button {
+    font-size: 1.25rem;
+  }
+  .hero-actions .primary {
+    padding-inline: 1.35rem;
+  }
+  .hero-copy {
+    width: 76%;
+  }
+  .bird {
+    width: 23%;
+  }
+  .context {
+    font-size: 1.08rem;
+    gap: 0.65rem;
+  }
+  .context > span:not(.stage)::before {
+    margin-right: 0.65rem;
+  }
+  .row-title {
+    grid-template-columns: 5rem minmax(0, 1fr) 5rem 5rem;
+  }
+}
+@media (max-width: 840px) {
+  .lane h3 {
+    min-height: 3.1rem;
+  }
+  .priority {
+    gap: 0;
+  }
+  .card-meta {
+    font-size: 0.96rem;
+  }
+  .task-card {
+    font-size: 1rem;
+  }
+  .hero-copy {
+    width: 80%;
+  }
+  .bird {
+    width: 20%;
+    right: 0;
+  }
+}
+@media (max-height: 680px) {
+  .hero {
+    min-height: 0;
+    padding-block: 1.5rem;
+  }
+  .hero h1 {
+    margin-block: 1rem;
+    font-size: clamp(34px, 4vw, 50px);
+  }
+  .hero-actions {
+    margin-top: 1.5rem;
+  }
+  .board-title {
+    min-height: 4.8rem;
+  }
+  .bird {
+    width: 21%;
+  }
+}
+
+@media (max-height: 650px) {
+  .topbar {
+    min-height: 4.7rem;
+  }
+  .topbar strong {
+    font-size: 2.1rem;
+  }
+  .board-head {
+    padding-top: 1.3rem;
+  }
+  .board-head h1 {
+    font-size: 2.7rem;
+  }
+  .board-tools {
+    padding-block: 0.8rem 1.3rem;
+  }
+  .overlay {
+    padding-block: 0.65rem;
+  }
+  .sheet {
+    padding: 1rem 1.35rem 0;
+  }
+  .sheet header {
+    margin-bottom: 0.65rem;
+  }
+  .sheet header h2 {
+    font-size: 1.55rem;
+  }
+  .sheet label {
+    margin: 0.65rem 0;
+    gap: 0.3rem;
+  }
+  .sheet input,
+  .sheet select,
+  .sheet textarea {
+    padding: 0.5rem 0.65rem;
+  }
+  .sheet textarea {
+    min-height: 3.4rem;
+  }
+  .note-form textarea {
+    line-height: 1.3;
+    padding-block: 0.4rem;
+  }
+  .note-form label {
+    margin-block: 0.5rem;
+  }
+  .sheet .subtle,
+  .sheet .text-action {
+    min-height: 2.4rem;
+    padding-block: 0.3rem;
+  }
+  .sheet footer {
+    margin-top: 0.75rem;
+    padding-block: 0.75rem;
+  }
+  .detail h3 {
+    margin-block: 0.55rem;
+    font-size: 1.85rem;
+  }
+  .detail-note {
+    margin-block: 0.75rem;
+    padding: 0.7rem 1rem 0.45rem;
+  }
+  .detail-note header {
+    margin-bottom: 0.55rem;
+  }
+  .detail-note .note-lines {
+    row-gap: 0.4rem;
+  }
+  .detail-note .text-action {
+    margin: 0;
+  }
+  .detail .row-actions {
+    margin-top: 0.65rem;
+  }
+}

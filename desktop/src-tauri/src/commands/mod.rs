@@ -1,3 +1,5 @@
+pub mod editor;
+
 use std::path::PathBuf;
 
 use tauri::{State, WebviewWindow};
@@ -5,7 +7,7 @@ use tauri_plugin_dialog::DialogExt;
 use time::{OffsetDateTime, macros::format_description};
 use uuid::Uuid;
 
-use crate::domain::{Appearance, Change, Error, Home, Preview, ProjectInput, Result};
+use crate::domain::{Appearance, Change, Error, Home, Preview, ProjectInput, Result, TaskAction};
 use crate::workspace::Workspace;
 
 #[tauri::command]
@@ -32,6 +34,29 @@ pub async fn open_project(
 ) -> Result<Home> {
     workspace
         .run(move |store| store.open_project(change, id))
+        .await
+}
+
+#[tauri::command]
+pub async fn task_action(
+    workspace: State<'_, Workspace>,
+    change: Change,
+    action: TaskAction,
+) -> Result<Home> {
+    workspace
+        .run(move |store| store.task_action(change, action))
+        .await
+}
+
+#[tauri::command]
+pub async fn set_project_archived(
+    workspace: State<'_, Workspace>,
+    change: Change,
+    id: Uuid,
+    archived: bool,
+) -> Result<Home> {
+    workspace
+        .run(move |store| store.set_project_archived(change, id, archived))
         .await
 }
 

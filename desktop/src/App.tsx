@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle, FolderSimple, GearSix, House, WarningCircle, X } from "@phosphor-icons/react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { WarningCircle, X } from "@phosphor-icons/react";
 import { isTauri } from "@tauri-apps/api/core";
 import { ProjectDialog, RestoreDialog } from "./features/Dialog";
 import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
+import { Backlog, Board, type BoardProps } from "./features/Board";
+import { Navigation, Toolbar, type Page } from "./features/Navigation";
+import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from "./features/TaskDialogs";
+import { NoteDialog } from "./features/NoteDialog";
+import { NoteSession } from "./workspace/notes";
+import { column, countLabel, locate, stageNames } from "./workspace/view";
 import {
   messageFor,
   workspace,
@@ -11,15 +17,17 @@ import {
   type Preview,
   type Project,
   type ProjectInput,
+  type Task,
+  type TaskAction,
 } from "./workspace/client";
 
-const pages = [
-  ["Home", House],
-  ["Projects", FolderSimple],
-  ["Settings", GearSix],
-] as const;
-type Page = (typeof pages)[number][0];
-type Panel = { type: "project"; project?: Project } | { type: "restore"; preview: Preview };
+type Panel =
+  | { type: "project"; project?: Project }
+  | { type: "restore"; preview: Preview }
+  | { type: "create"; project: Project }
+  | { type: "detail" | "edit" | "move"; id: string }
+  | { type: "note"; session: NoteSession; pause: boolean }
+  | { type: "confirm"; confirm: Confirmation; back?: Panel };
 
 export function App() {
   const [home, setHome] = useState<Home>();
@@ -28,23 +36,25 @@ export function App() {
   const [panel, setPanel] = useState<Panel>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState<unknown>();
+  const [failure, setFailure] = useState<{ reason: unknown; retry: () => void }>();
+  const error = failure?.reason;
+  const [focus, setFocus] = useState<{ id: string; index: number }>();
   const working = useRef(false);
   const retry = useRef<{ key: string; request: Change } | undefined>(undefined);
   const content = useRef<HTMLElement>(null);
 
   // A native file picker can outlive a render. Guard against a second request
   // synchronously as well as disabling interaction while the first is pending.
-  const perform = useCallback(async (action: () => Promise<void>) => {
+  const perform = useCallback(async function run(action: () => Promise<void>) {
     if (working.current) return;
     working.current = true;
     setBusy(true);
-    setError(undefined);
+    setFailure(undefined);
     setNotice("");
     try {
       await action();
     } catch (reason) {
-      setError(reason ?? "unavailable");
+      setFailure({ reason: reason ?? "unavailable", retry: () => void run(action) });
     } finally {
       working.current = false;
       setBusy(false);
@@ -74,59 +84,119 @@ export function App() {
     document.documentElement.dataset.theme = home?.appearance ?? "system";
   }, [home?.appearance]);
 
-  function navigate(target: Page) {
-    setPage(target);
+  const recent = home && locate(home, home.resumeId);
+  const project = page === "Home" && recent ? recent.project : home?.projects[0];
+  const selected = home && panel && "id" in panel ? locate(home, panel.id) : undefined;
+
+  function show(next?: Panel) {
     setNotice("");
-    setError(undefined);
-    content.current?.focus();
+    setFailure(undefined);
+    setPanel(next);
   }
 
-  function edit(project?: Project) {
-    setPanel({ type: "project", project });
-    setNotice("");
-    setError(undefined);
+  function navigate(target: Page) {
+    show();
+    setPage(target);
+    content.current?.focus({ preventScroll: true });
+    document.documentElement.scrollTop = 0;
   }
+
+  function go(target: Page) {
+    if ((target === "Backlog" || target === "Board") && project && project.id !== home?.projects[0]?.id) {
+      open(project, target);
+    } else navigate(target);
+  }
+
+  function edit(existing?: Project) {
+    show({ type: "project", project: existing });
+  }
+  function add() {
+    if (project) show({ type: "create", project });
+    else edit();
+  }
+  function inspect(task: Task) {
+    show({ type: "detail", id: task.id });
+  }
+
+  const shortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!home || working.current || panel || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+    if (event.key.toLowerCase() === "n") {
+      event.preventDefault();
+      if (event.shiftKey || !project || page === "Projects" || page === "Settings") edit();
+      else add();
+    } else if (!event.shiftKey && (event.key === "," || event.code === "Comma")) {
+      event.preventDefault();
+      go("Settings");
+    }
+  });
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => shortcut(event);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (
-        !home ||
-        working.current ||
-        panel ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.ctrlKey || event.metaKey)
-      )
-        return;
-      if (event.key.toLowerCase() === "n") {
-        event.preventDefault();
-        edit();
-      } else if (event.key === "," || event.code === "Comma") {
-        event.preventDefault();
-        navigate("Settings");
-      }
-    }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, [home, panel]);
+    if (!notice || notice.startsWith("Backup saved")) return;
+    const timer = window.setTimeout(() => setNotice(""), 4200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
-  const errorView = error !== undefined && (
+  // A move can reparent the card or remove it from a filtered list entirely.
+  // Wait for the dialog's focus restoration, then focus the card or its neighbor.
+  useEffect(() => {
+    if (!focus || busy || panel) return;
+    let interrupted = false;
+    const interrupt = () => {
+      interrupted = true;
+    };
+    window.addEventListener("pointerdown", interrupt, true);
+    window.addEventListener("keydown", interrupt, true);
+    const frame = requestAnimationFrame(() => {
+      const cards = document.querySelectorAll<HTMLElement>(".task-card, .row-title");
+      const target =
+        document.getElementById("task-" + focus.id) ??
+        cards[Math.min(focus.index, cards.length - 1)] ??
+        document.getElementById("backlog-title") ??
+        content.current;
+      if (!interrupted && !document.activeElement?.matches("input, textarea, select")) target?.focus();
+      setFocus(undefined);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointerdown", interrupt, true);
+      window.removeEventListener("keydown", interrupt, true);
+    };
+  }, [focus, busy, panel]);
+
+  const errorView = failure && (
     <div className="alert" role="alert">
       <WarningCircle />
       <span>{messageFor(error)}</span>
-      {error === "staleWorkspace" && <button onClick={() => void load()}>Reload</button>}
+      {error === "staleWorkspace" ? (
+        <button type="button" onClick={() => void load()}>
+          Reload
+        </button>
+      ) : panel && ["project", "create", "edit", "move"].includes(panel.type) ? (
+        <button type="submit">Retry</button>
+      ) : (
+        home && (
+          <button type="button" onClick={failure.retry}>
+            Retry
+          </button>
+        )
+      )}
     </div>
   );
-
   const dialog = { busy, error: errorView, close };
   const restoreDialog = panel?.type === "restore" && (
     <RestoreDialog
       {...dialog}
       preview={panel.preview}
-      current={home?.projects.length ?? null}
+      current={home ? home.projects.length + home.archivedProjects.length : null}
       restore={() =>
         void perform(async () => {
           setHome(await workspace.restore(panel.preview.token));
+          retry.current = undefined;
           setMissing(false);
           setPanel(undefined);
           setPage("Home");
@@ -191,19 +261,20 @@ export function App() {
 
   function save(input: ProjectInput) {
     void perform(async () => {
-      setHome(await workspace.save(change(input), input));
+      const updated = await workspace.save(change(input), input);
+      setHome(updated);
       retry.current = undefined;
-      setPanel(undefined);
-      if (!input.id) setPage("Home");
+      if (!input.id) navigate(updated.resumeId ? "Board" : "Home");
+      else setPanel(undefined);
       setNotice(input.id ? "Project updated." : "Project created.");
     });
   }
 
-  function open(project: Project) {
+  function open(item: Project, target: Page = "Board") {
     void perform(async () => {
-      setHome(await workspace.open(change(project.id), project.id));
+      setHome(await workspace.open(change(item.id), item.id));
       retry.current = undefined;
-      navigate("Home");
+      navigate(target);
     });
   }
 
@@ -222,37 +293,179 @@ export function App() {
         setPanel(undefined);
       });
     } else {
-      setPanel(undefined);
-      setError(undefined);
+      show(panel?.type === "confirm" ? panel.back : undefined);
     }
   }
 
-  const projectProps = { projects: home.projects, create: () => edit(), edit, open };
+  function confirm(details: Confirmation) {
+    show({ type: "confirm", confirm: details, back: panel });
+  }
+
+  function archiveProject(item: Project, archived: boolean) {
+    const apply = () =>
+      void perform(async () => {
+        setHome(await workspace.archiveProject(change({ project: item.id, archived }), item.id, archived));
+        retry.current = undefined;
+        setPanel(undefined);
+        setNotice(archived ? "Project archived." : "Project restored.");
+      });
+    if (!archived) return apply();
+    confirm({
+      title: "Archive project?",
+      message: (
+        <>
+          Move <strong>{item.name}</strong> to Archived? All tasks, positions and notes will stay with the
+          project.
+        </>
+      ),
+      button: "Archive project",
+      accept: apply,
+    });
+  }
+
+  function archiveTask(task: Task) {
+    const apply = () => submit({ type: "archive", id: task.id, archived: !task.archived });
+    if (task.archived) return apply();
+    confirm({
+      title: "Archive task?",
+      message: (
+        <>
+          <strong>{task.title}</strong> will leave the board. You can restore it from the backlog.
+        </>
+      ),
+      button: "Archive task",
+      accept: apply,
+    });
+  }
+
+  function discard(task: Task) {
+    confirm({
+      title: "Discard draft?",
+      message: (
+        <>
+          Remove the unfinished changes to{" "}
+          <strong>
+            {task.code} · {task.title}
+          </strong>
+          ? The last saved note will stay as it is.
+        </>
+      ),
+      button: "Discard draft",
+      accept: () => submit({ type: "discardDraft", id: task.id }),
+    });
+  }
+
+  function note(task: Task, pause = false) {
+    void perform(async () => {
+      const session = await NoteSession.open(current.version, task);
+      show({ type: "note", session, pause });
+    });
+  }
+
+  function submit(action: TaskAction) {
+    const id = "id" in action ? action.id : "";
+    const index = Array.from(document.querySelectorAll(".task-card,.row-title")).findIndex(
+      (card) => card.id === "task-" + id,
+    );
+    void perform(async () => {
+      let updated: Home;
+      try {
+        updated = await workspace.task(change(action), action);
+      } catch (reason) {
+        if (reason === "focusConflict" && (action.type === "move" || action.type === "resume")) {
+          const from = locate(current, current.focusId)?.task;
+          const to = locate(current, action.id)?.task;
+          if (!from || !to) throw "staleWorkspace";
+          confirm({
+            title: "Switch tasks?",
+            button: "Switch tasks",
+            cancelLabel: "Stay here",
+            message: (
+              <>
+                Pause{" "}
+                <strong>
+                  {from.code} · {from.title}
+                </strong>{" "}
+                and focus on{" "}
+                <strong>
+                  {to.code} · {to.title}
+                </strong>
+                ? The current task will keep its column and notes.
+              </>
+            ),
+            accept: () => submit({ ...action, confirmFocus: from.id }),
+          });
+          return;
+        }
+        throw reason;
+      }
+      retry.current = undefined;
+      setHome(updated);
+      setPanel(undefined);
+      switch (action.type) {
+        case "add": {
+          const saved = updated.projects.find((p) => p.id === action.projectId);
+          const task = saved && column(saved, "backlog").at(-1);
+          if (task) {
+            setNotice(task.code + " added to Backlog.");
+            setFocus({ id: task.id, index: 0 });
+          }
+          break;
+        }
+        case "move": {
+          const moved = locate(updated, action.id);
+          if (moved) {
+            const group = column(moved.project, action.stage);
+            const position = group.findIndex((item) => item.id === action.id) + 1;
+            setNotice(
+              [moved.task.code, stageNames[action.stage], position + " of " + group.length].join(" · "),
+            );
+            setFocus({ id: action.id, index: Math.max(0, index) });
+          }
+          break;
+        }
+        case "resume":
+          navigate("Board");
+          setPanel({ type: "detail", id: action.id });
+          break;
+        case "edit":
+          setNotice("Task updated.");
+          setFocus({ id, index: Math.max(0, index) });
+          break;
+        case "archive":
+          setNotice(action.archived ? "Task archived." : "Task restored to Backlog.");
+          setFocus({ id, index: Math.max(0, index) });
+          break;
+        case "discardDraft":
+          setNotice("Draft discarded.");
+      }
+    });
+  }
+
+  const projectProps = { home, create: () => edit(), edit, open, archive: archiveProject };
+  const board: (BoardProps & { onAdd: () => void }) | undefined = project && {
+    project,
+    selected: project.resumeId ?? undefined,
+    onOpen: inspect,
+    onAdd: add,
+    onMove: (task, stage, before) => submit({ type: "move", id: task.id, stage, before }),
+    onMoveDialog: (task) => show({ type: "move", id: task.id }),
+  };
+
   return (
     <div className="workspace">
-      <nav className="rail" aria-label="Workspace" inert={busy}>
-        <img className="mark" src="/sapphire-bird.png" alt="" draggable={false} />
-        {pages.map(([label, Icon]) => (
-          <button
-            key={label}
-            aria-current={page === label ? "page" : undefined}
-            aria-keyshortcuts={label === "Settings" ? "Meta+, Control+," : undefined}
-            onClick={() => navigate(label)}
-          >
-            <Icon />
-            {label}
-          </button>
-        ))}
-      </nav>
+      <Navigation page={page} go={go} busy={busy} />
       <main ref={content} tabIndex={-1} aria-busy={busy}>
-        <header className="topbar">
-          <strong>Agility</strong>
-          <span>{page}</span>
-          <small role="status">
-            {!busy && error === undefined && <CheckCircle weight="fill" />}
-            {busy ? "Working…" : error !== undefined ? "Check workspace" : "Saved locally"}
-          </small>
-        </header>
+        <Toolbar
+          page={page}
+          project={project}
+          projects={home.projects}
+          busy={busy}
+          failed={!!failure}
+          create={() => edit()}
+          open={open}
+          add={add}
+        />
         {!panel && errorView}
         {notice && (
           <div className="notice" role="status">
@@ -263,29 +476,107 @@ export function App() {
           </div>
         )}
         <div className="content" inert={busy && !panel}>
-          {page === "Home" &&
-            (home.projects.length === 0 ? (
-              <Welcome create={projectProps.create} restore={() => restore()} />
-            ) : (
-              <ProjectHome {...projectProps} showAll={() => navigate("Projects")} />
-            ))}
-          {page === "Projects" && <Projects {...projectProps} />}
-          {page === "Settings" && (
+          {page === "Projects" ? (
+            <Projects {...projectProps} />
+          ) : page === "Settings" ? (
             <Settings
               home={home}
               restore={restore}
+              review={note}
+              discard={discard}
               appearance={(value) => void perform(async () => setHome(await workspace.appearance(value)))}
               backup={() =>
                 void perform(async () => {
                   const path = await workspace.backup();
-                  if (path) setNotice(`Backup saved to ${path}`);
+                  if (path) setNotice("Backup saved to " + path);
                 })
               }
             />
+          ) : !board || !project ? (
+            <Welcome
+              create={projectProps.create}
+              restore={() => restore()}
+              archived={home.archivedProjects.length ? () => go("Projects") : undefined}
+            />
+          ) : page === "Backlog" ? (
+            <Backlog key={project.id + "-" + project.tasks.length} {...board} onRestore={archiveTask} />
+          ) : page === "Board" ? (
+            <>
+              <header className="page-head board-head">
+                <h1>Project board</h1>
+                <span>{countLabel(project.openCount)}</span>
+              </header>
+              <div className="board-tools">
+                <span>
+                  Drag a card or press <kbd>M</kbd> to move it.
+                </span>
+                <span>
+                  Use <kbd>{/Mac/.test(navigator.platform) ? "Option" : "Alt"}</kbd> + arrow keys to reorder
+                  or change columns.
+                </span>
+              </div>
+              <Board {...board} />
+            </>
+          ) : (
+            <ProjectHome
+              {...projectProps}
+              current={project}
+              task={recent?.task}
+              add={add}
+              openBoard={() => go("Board")}
+              openBacklog={() => go("Backlog")}
+              showAll={() => go("Projects")}
+              inspect={inspect}
+              resume={(task) => submit({ type: "resume", id: task.id })}
+              note={note}
+              discard={discard}
+            >
+              <Board {...board} compact />
+            </ProjectHome>
           )}
         </div>
       </main>
       {panel?.type === "project" && <ProjectDialog {...dialog} project={panel.project} save={save} />}
+      {panel?.type === "confirm" && <ConfirmDialog {...dialog} confirm={panel.confirm} />}
+      {panel?.type === "create" && <TaskForm {...dialog} project={panel.project} submit={submit} />}
+      {panel?.type === "edit" && selected && <TaskForm {...dialog} {...selected} submit={submit} />}
+      {panel?.type === "move" && selected && <MoveForm {...dialog} {...selected} submit={submit} />}
+      {panel?.type === "detail" && selected && (
+        <TaskDetail
+          {...dialog}
+          {...selected}
+          submit={submit}
+          focused={selected.task.id === home.focusId}
+          open={(type) => show({ type, id: selected.task.id })}
+          archive={() => archiveTask(selected.task)}
+          note={(pause) => note(selected.task, pause)}
+          discard={() => discard(selected.task)}
+        />
+      )}
+      {panel?.type === "note" && (
+        <NoteDialog
+          session={panel.session}
+          pause={panel.pause}
+          done={(updated, intent) => {
+            setHome(updated);
+            retry.current = undefined;
+            setPanel(undefined);
+            if (intent.type === "save") {
+              if (intent.pause) navigate("Home");
+              setNotice(
+                intent.pause
+                  ? "Task paused."
+                  : intent.note.type === "clear"
+                    ? "Note cleared."
+                    : intent.note.type === "replace"
+                      ? "Note saved."
+                      : "Note unchanged.",
+              );
+            } else if (intent.type === "discard") setNotice("Draft discarded.");
+            else if (locate(updated, panel.session.task.id)?.task.draft) setNotice("Draft kept locally.");
+          }}
+        />
+      )}
       {restoreDialog}
     </div>
   );

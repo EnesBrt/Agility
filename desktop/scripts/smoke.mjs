@@ -6,9 +6,11 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { resolve, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
+
+import { build } from "vite";
 
 const windows = process.platform === "win32";
 const id = "io.github.enesbrt.agility.smoke" + randomUUID().replaceAll("-", "");
@@ -21,69 +23,131 @@ assert(appData, "Could not determine the local application directory");
 const root = join(appData, id);
 assert(!existsSync(root), "Refusing to use an existing workspace");
 
+// Keep the test entry and extra permission out of the standard bundle.
+const assets = resolve("src-tauri", "target", id);
 const config = {
   identifier: id,
   productName: "Agility Smoke",
-  app: { windows: [{ label: "main", title: "Agility Smoke", visible: false }] },
+  build: { frontendDist: "target/" + id, beforeBuildCommand: null },
+  app: {
+    windows: [{ label: "main", title: "Agility Smoke", visible: false }],
+    security: {
+      capabilities: [
+        "main",
+        { identifier: "smoke", windows: ["main"], permissions: ["core:app:allow-identifier"] },
+      ],
+    },
+  },
 };
-execFileSync(
-  process.execPath,
-  [
-    "node_modules/@tauri-apps/cli/tauri.js",
-    "build",
-    "--debug",
-    "--no-bundle",
-    "--ci",
-    "--config",
-    JSON.stringify(config),
-    "--",
-    "--locked",
-  ],
-  { stdio: "inherit" },
-);
-const metadata = JSON.parse(
-  execFileSync(
-    "cargo",
-    ["metadata", "--format-version", "1", "--locked", "--no-deps", "--manifest-path", "src-tauri/Cargo.toml"],
-    { encoding: "utf8" },
-  ),
-);
-const executable = join(metadata.target_directory, "debug", windows ? "agility.exe" : "agility");
-assert(existsSync(executable), "Missing the native executable");
-const app = spawn(executable, [], {
-  stdio: "inherit",
-  env: { ...process.env, HTTP_PROXY: "http://127.0.0.1:1", HTTPS_PROXY: "http://127.0.0.1:1" },
-});
-const stopped = once(app, "exit");
-try {
-  const started = Date.now();
-  while (!existsSync(join(root, "initialized"))) {
-    assert.equal(app.exitCode, null, "The app exited before opening its workspace");
-    assert.equal(app.signalCode, null, "The app terminated unexpectedly");
-    assert(Date.now() - started < 60_000, "Timed out waiting for the webview to load Home");
-    await delay(200);
+
+function inspect() {
+  const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
+  try {
+    db.exec("PRAGMA busy_timeout=1500");
+    const error = db.prepare("SELECT goal FROM projects WHERE name='Smoke failure'").get();
+    assert(!error, "Native bridge failed: " + error?.goal);
+    const { appearance } = db.prepare("SELECT appearance FROM device_settings").get();
+    return appearance;
+  } finally {
+    db.close();
   }
+}
+
+async function launch(executable, checkpoint) {
+  const app = spawn(executable, [], {
+    stdio: "inherit",
+    env: { ...process.env, HTTP_PROXY: "http://127.0.0.1:1", HTTPS_PROXY: "http://127.0.0.1:1" },
+  });
+  const stopped = once(app, "exit");
+  try {
+    const started = Date.now();
+    while (true) {
+      assert.equal(app.exitCode, null, "The app exited before completing its checks");
+      assert.equal(app.signalCode, null, "The app terminated unexpectedly");
+      assert(Date.now() - started < 60_000, "Timed out at native checkpoint " + checkpoint);
+      if (existsSync(join(root, "initialized")) && inspect() === checkpoint) break;
+      await delay(200);
+    }
+  } finally {
+    if (app.exitCode === null && app.signalCode === null) {
+      app.kill(checkpoint === "dark" ? "SIGKILL" : "SIGTERM");
+      const force = setTimeout(() => app.kill("SIGKILL"), 5000);
+      try {
+        await stopped;
+      } finally {
+        clearTimeout(force);
+      }
+    }
+  }
+}
+
+try {
+  await build({
+    define: { SMOKE_ID: JSON.stringify(id) },
+    build: { outDir: assets },
+    plugins: [
+      {
+        name: "agility-native-smoke",
+        transformIndexHtml: {
+          order: "pre",
+          handler: (html) =>
+            html.replace("</body>", '<script type="module" src="/tests/bridge-smoke.ts"></script></body>'),
+        },
+      },
+    ],
+  });
+  execFileSync(
+    process.execPath,
+    [
+      "node_modules/@tauri-apps/cli/tauri.js",
+      "build",
+      "--debug",
+      "--no-bundle",
+      "--ci",
+      "--config",
+      JSON.stringify(config),
+      "--",
+      "--locked",
+    ],
+    { stdio: "inherit" },
+  );
+  const metadata = JSON.parse(
+    execFileSync(
+      "cargo",
+      [
+        "metadata",
+        "--format-version",
+        "1",
+        "--locked",
+        "--no-deps",
+        "--manifest-path",
+        "src-tauri/Cargo.toml",
+      ],
+      { encoding: "utf8" },
+    ),
+  );
+  const executable = join(metadata.target_directory, "debug", windows ? "agility.exe" : "agility");
+  assert(existsSync(executable), "Missing the native executable");
+
+  // The webview writes these preferences only after each checkpoint succeeds.
+  for (const checkpoint of ["dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 1);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM projects").get().n, 0);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM tasks").get().n, 0);
-    assert.equal(db.prepare("SELECT appearance FROM device_settings").get().appearance, "system");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM projects").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM tasks").get().n, 3);
+    assert.equal(db.prepare("SELECT stage FROM tasks WHERE number=1").get().stage, "done");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM note_drafts").get().n, 0);
+    assert.equal(
+      db.prepare("SELECT next_action FROM resume_notes").get().next_action,
+      "Check keyboard order",
+    );
     assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally {
     db.close();
   }
-  console.log("Agility launched with an empty local workspace through the native command bridge.");
+  console.log("Agility passed three native launches, interrupted editing, order, resume and completion.");
 } finally {
-  if (app.exitCode === null && app.signalCode === null) {
-    app.kill();
-    const force = setTimeout(() => app.kill("SIGKILL"), 5000);
-    try {
-      await stopped;
-    } finally {
-      clearTimeout(force);
-    }
-  }
-  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  for (const folder of [assets, root]) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 }

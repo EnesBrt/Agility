@@ -1,0 +1,375 @@
+import { useState, type ReactNode } from "react";
+import {
+  Archive,
+  ArrowCounterClockwise,
+  ArrowRight,
+  ArrowsDownUp,
+  Check,
+  NotePencil,
+  Pause,
+  PencilSimple,
+  Play,
+} from "@phosphor-icons/react";
+import {
+  kinds,
+  priorities,
+  stages,
+  type Details,
+  type Project,
+  type Stage,
+  type Task,
+  type TaskAction,
+} from "../workspace/client";
+import { column, label, stageNames } from "../workspace/view";
+import { Sheet, type DialogProps } from "./Dialog";
+import { StageLabel } from "./Board";
+import { NoteLines, When } from "./NoteLines";
+
+type Submit = (action: TaskAction) => void;
+
+export interface Confirmation {
+  title: string;
+  message: ReactNode;
+  button: string;
+  cancelLabel?: string;
+  accept: () => void;
+}
+
+export function ConfirmDialog({ confirm, ...dialog }: DialogProps & { confirm: Confirmation }) {
+  return (
+    <Sheet {...dialog} title={confirm.title}>
+      <p>{confirm.message}</p>
+      {dialog.error}
+      <footer>
+        <button className="secondary" autoFocus disabled={dialog.busy} onClick={dialog.close}>
+          {confirm.cancelLabel ?? "Cancel"}
+        </button>
+        <button className="primary" disabled={dialog.busy} onClick={confirm.accept}>
+          {confirm.button}
+        </button>
+      </footer>
+    </Sheet>
+  );
+}
+
+export function TaskForm({
+  task,
+  project,
+  submit,
+  ...dialog
+}: DialogProps & {
+  task?: Task;
+  project: Project;
+  submit: Submit;
+}) {
+  const [details, setDetails] = useState<Details>({
+    title: task?.title ?? "",
+    description: task?.description ?? "",
+    kind: task?.kind ?? "idea",
+    priority: task?.priority ?? "normal",
+  });
+  const update = (part: Partial<Details>) => setDetails({ ...details, ...part });
+  const [invalid, setInvalid] = useState(false);
+  return (
+    <Sheet {...dialog} title={task ? "Edit task" : "New task"}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!details.title.trim()) {
+            setInvalid(true);
+            event.currentTarget.querySelector("input")?.focus();
+            return;
+          }
+          const input = { ...details, title: details.title.trim() };
+          submit(
+            task
+              ? { type: "edit", id: task.id, details: input }
+              : { type: "add", projectId: project.id, details: input },
+          );
+        }}
+      >
+        <p className="hint">
+          {project.name} · {stageNames[task?.stage ?? "backlog"]}
+        </p>
+        <label>
+          Title
+          <input
+            autoFocus
+            required
+            value={details.title}
+            placeholder="What needs doing?"
+            aria-invalid={invalid}
+            aria-describedby={invalid ? "invalid-task" : undefined}
+            disabled={dialog.busy}
+            onChange={(event) => {
+              setInvalid(false);
+              update({ title: event.target.value });
+            }}
+          />
+        </label>
+        {invalid && (
+          <p role="alert" id="invalid-task">
+            Enter a task title.
+          </p>
+        )}
+        <label>
+          Description (optional)
+          <textarea
+            rows={3}
+            value={details.description}
+            disabled={dialog.busy}
+            placeholder="Add context or a way to check the result."
+            onChange={(e) => update({ description: e.target.value })}
+          />
+        </label>
+        <div className="field-row">
+          <label>
+            Type
+            <select
+              value={details.kind}
+              disabled={dialog.busy}
+              onChange={(e) => update({ kind: e.target.value as Details["kind"] })}
+            >
+              {kinds.map((kind) => (
+                <option key={kind} value={kind}>
+                  {label(kind)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Priority
+            <select
+              value={details.priority}
+              disabled={dialog.busy}
+              onChange={(e) => update({ priority: e.target.value as Details["priority"] })}
+            >
+              {priorities.map((priority) => (
+                <option key={priority} value={priority}>
+                  {label(priority)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {dialog.error}
+        <footer>
+          <button type="button" disabled={dialog.busy} className="secondary" onClick={dialog.close}>
+            Cancel
+          </button>
+          <button type="submit" disabled={dialog.busy} className="primary">
+            {task ? "Save changes" : "Create task"}
+          </button>
+        </footer>
+      </form>
+    </Sheet>
+  );
+}
+
+export function MoveForm({
+  task,
+  project,
+  submit,
+  ...dialog
+}: DialogProps & { task: Task; project: Project; submit: Submit }) {
+  const [stage, setStage] = useState(task.stage);
+  const [before, setBefore] = useState(() => {
+    const group = column(project, task.stage);
+    return group[group.findIndex((item) => item.id === task.id) + 1]?.id ?? "";
+  });
+  const others = column(project, stage).filter((item) => item.id !== task.id);
+  return (
+    <Sheet {...dialog} title="Move task">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit({ type: "move", id: task.id, stage, before: before || undefined });
+        }}
+      >
+        <p className="hint">
+          {task.code} · {task.title}
+        </p>
+        <label>
+          Column
+          <select
+            autoFocus
+            value={stage}
+            disabled={dialog.busy}
+            onChange={(e) => {
+              setStage(e.target.value as Stage);
+              setBefore("");
+            }}
+          >
+            {stages.map((value) => (
+              <option key={value} value={value}>
+                {stageNames[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Position
+          <select value={before} disabled={dialog.busy} onChange={(e) => setBefore(e.target.value)}>
+            {others.map((item, index) => (
+              <option key={item.id} value={item.id}>
+                {index + 1}. Before {item.code} · {item.title}
+              </option>
+            ))}
+            <option value="">
+              {others.length + 1}. {others.length ? "At the end" : "First in column"}
+            </option>
+          </select>
+        </label>
+        {dialog.error}
+        <footer>
+          <button type="button" disabled={dialog.busy} className="secondary" onClick={dialog.close}>
+            Cancel
+          </button>
+          <button type="submit" disabled={dialog.busy} className="primary">
+            Move task
+          </button>
+        </footer>
+      </form>
+    </Sheet>
+  );
+}
+
+export function TaskDetail({
+  task,
+  project,
+  focused,
+  submit,
+  open,
+  archive,
+  note,
+  discard,
+  ...dialog
+}: DialogProps & {
+  task: Task;
+  project: Project;
+  focused: boolean;
+  submit: Submit;
+  open: (view: "edit" | "move") => void;
+  archive: () => void;
+  note: (pause?: boolean) => void;
+  discard: () => void;
+}) {
+  const move = (stage: Stage) => submit({ type: "move", id: task.id, stage });
+  const working = task.stage === "in_progress" || task.stage === "testing";
+  const testing = task.stage === "testing";
+  return (
+    <Sheet {...dialog} title={task.code + " · " + project.name}>
+      <div className="detail" inert={dialog.busy}>
+        <div className="metadata">
+          {task.archived ? <strong>Archived</strong> : <StageLabel stage={task.stage} />}
+          <span>
+            {label(task.kind)} · {label(task.priority)} priority
+          </span>
+          {focused && <span className="focus-label">In focus</span>}
+        </div>
+        <h3>{task.title}</h3>
+        {task.description && <p className="description">{task.description}</p>}
+        {(working || task.note || task.draft) && (
+          <section className="detail-note">
+            <header>
+              <h4>Resume note</h4>
+              {task.note && (
+                <small>
+                  Saved <When time={task.note.at} />
+                </small>
+              )}
+            </header>
+            {task.note ? <NoteLines note={task.note} /> : <p>No next step saved yet.</p>}
+            {(!task.archived || task.draft) && (
+              <div className="row-actions">
+                <button className="text-action" onClick={() => note()}>
+                  <NotePencil />
+                  {task.draft ? "Continue draft" : task.note ? "Edit note" : "Add note"}
+                </button>
+                {task.draft && (
+                  <button className="subtle" onClick={discard}>
+                    Discard draft
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+        {!task.archived && (
+          <div className="row-actions">
+            <button className="subtle" onClick={() => open("edit")}>
+              <PencilSimple />
+              Edit task
+            </button>
+            <button className="subtle" onClick={() => open("move")}>
+              <ArrowsDownUp />
+              Move
+            </button>
+            <button className="subtle" onClick={archive}>
+              <Archive />
+              Archive
+            </button>
+          </div>
+        )}
+        {dialog.error}
+        <footer>
+          {task.archived ? (
+            <button className="primary" onClick={archive}>
+              <ArrowCounterClockwise />
+              Restore to Backlog
+            </button>
+          ) : task.stage === "done" ? (
+            <button className="primary" onClick={() => move("in_progress")}>
+              <ArrowCounterClockwise />
+              Reopen task
+            </button>
+          ) : (
+            <>
+              {task.stage === "backlog" && (
+                <button className="secondary" onClick={() => move("ready")}>
+                  Mark ready
+                </button>
+              )}
+              {task.stage === "in_progress" && (
+                <button className="secondary" onClick={() => move("testing")}>
+                  Move to Testing
+                  <ArrowRight />
+                </button>
+              )}
+              {testing && (
+                <button className="secondary" onClick={() => move("in_progress")}>
+                  Back to work
+                </button>
+              )}
+              {focused ? (
+                <button className={testing ? "secondary" : "primary"} onClick={() => note(true)}>
+                  <Pause weight="fill" />
+                  Pause task
+                </button>
+              ) : working ? (
+                <button
+                  className={testing ? "secondary" : "primary"}
+                  onClick={() => submit({ type: "resume", id: task.id })}
+                >
+                  <Play weight="fill" />
+                  Resume task
+                </button>
+              ) : (
+                <button className="primary" onClick={() => move("in_progress")}>
+                  <Play weight="fill" />
+                  Start task
+                </button>
+              )}
+              {testing && (
+                <button className="primary" onClick={() => move("done")}>
+                  <Check />
+                  Mark done
+                </button>
+              )}
+            </>
+          )}
+        </footer>
+      </div>
+    </Sheet>
+  );
+}
