@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { X } from "@phosphor-icons/react";
 import type { Project, ProjectInput } from "../workspace/client";
+
+const starter = ["Run the tests", "Try the change manually", "Review the diff"];
 
 export interface DialogProps {
   busy: boolean;
@@ -52,6 +54,9 @@ export function ProjectDialog({
   const [name, setName] = useState(project?.name ?? "");
   const [goal, setGoal] = useState(project?.goal ?? "");
   const [invalid, setInvalid] = useState(false);
+  const definitionField = useRef<HTMLTextAreaElement>(null);
+  const [checks, setChecks] = useState(project?.definition.join("\n") ?? "");
+  const [duplicate, setDuplicate] = useState(false);
   const label = project ? "Save changes" : "Create project";
   return (
     <Sheet {...dialog} title={project ? "Edit project" : "New project"}>
@@ -63,7 +68,21 @@ export function ProjectDialog({
             event.currentTarget.querySelector("input")?.focus();
             return;
           }
-          save({ id: project?.id, name: name.trim(), goal: goal.trim() });
+          const definition = checks
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean);
+          if (new Set(definition).size !== definition.length) {
+            setDuplicate(true);
+            definitionField.current?.focus();
+            return;
+          }
+          save({
+            id: project?.id,
+            name: name.trim(),
+            goal: goal.trim(),
+            ...(definition.length || project?.definition.length ? { definition } : {}),
+          });
         }}
       >
         <label>
@@ -99,6 +118,49 @@ export function ProjectDialog({
             onChange={(event) => setGoal(event.target.value)}
           />
         </label>
+        <div className="definition-field">
+          <div>
+            <label htmlFor="definition">
+              Definition of Done <small>(optional)</small>
+            </label>
+            {!checks.trim() && (
+              <button
+                type="button"
+                className="text-action"
+                disabled={dialog.busy}
+                onClick={() => {
+                  setChecks(starter.join("\n"));
+                  definitionField.current?.focus();
+                }}
+              >
+                Use starter checks
+              </button>
+            )}
+          </div>
+          <textarea
+            id="definition"
+            ref={definitionField}
+            rows={3}
+            value={checks}
+            disabled={dialog.busy}
+            placeholder="One check per line"
+            aria-invalid={duplicate}
+            aria-describedby={duplicate ? "duplicate-check" : "definition-hint"}
+            onChange={(event) => {
+              setDuplicate(false);
+              setChecks(event.target.value);
+            }}
+          />
+          {duplicate ? (
+            <p role="alert" id="duplicate-check">
+              Give each check a different name.
+            </p>
+          ) : (
+            <p className="hint" id="definition-hint">
+              Enter one check per line. Tasks keep the list they started with.
+            </p>
+          )}
+        </div>
         {dialog.error}
         <footer>
           <button type="button" className="secondary" disabled={dialog.busy} onClick={dialog.close}>

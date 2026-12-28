@@ -34,6 +34,7 @@ pub fn movement(
         stage,
         before,
         confirm_focus,
+        skip_pending: false,
     }
 }
 
@@ -45,6 +46,7 @@ pub fn project(store: &mut Store, name: &str) -> Uuid {
                 id: None,
                 name: name.into(),
                 goal: "Ship".into(),
+                definition: None,
             },
         )
         .unwrap()

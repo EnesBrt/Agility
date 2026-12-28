@@ -1,11 +1,10 @@
 use rusqlite::Connection;
 use uuid::Uuid;
 
-use super::MIGRATIONS;
-use crate::domain::{Error, Fields, Result};
+use super::{MIGRATIONS, STEPS};
+use crate::domain::{Error, Fields, Result, check_label};
 
 const APPLICATION_ID: i64 = 0x41474C59;
-const VERSION: i64 = 1;
 // UTC millisecond timestamps through the end of year 9999.
 pub(super) const MAX_TIME: i64 = 253_402_300_799_999;
 
@@ -35,17 +34,18 @@ fn verify(condition: bool) -> Result<()> {
 }
 
 /// Compare definitions with our embedded schema. Never execute definitions from a backup.
-pub(super) fn database(db: &Connection, portable: bool) -> Result<()> {
+pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     let app: i64 = db.query_row("PRAGMA application_id", [], |row| row.get(0))?;
     verify(app == APPLICATION_ID)?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    if version > VERSION {
+    let version = usize::try_from(version).map_err(|_| Error::InvalidWorkspace)?;
+    if version > STEPS.len() {
         return Err(Error::NewerVersion);
     }
-    verify(version == VERSION)?;
+    verify(version > 0)?;
     let mut reference = Connection::open_in_memory()?;
     MIGRATIONS
-        .to_latest(&mut reference)
+        .to_version(&mut reference, version)
         .map_err(|_| Error::Storage)?;
     verify(schema(db)? == schema(&reference)?)?;
     let integrity: String = db.query_row("PRAGMA integrity_check(1)", [], |row| row.get(0))?;
@@ -130,6 +130,37 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<()> {
             reference: r.get(2)?,
         };
         verify(fields.validate(r.get(3)?).is_ok())?;
+    }
+    if version >= 2 {
+        checklists(db)?;
+    }
+    Ok(version)
+}
+
+fn checklists(db: &Connection) -> Result<()> {
+    verify(
+        !db.prepare(
+            "SELECT 1 FROM project_checks GROUP BY project_id
+             HAVING min(position) <> 0 OR max(position) <> count(*) - 1
+         UNION ALL SELECT 1 FROM tasks WHERE checks_started = 0
+             AND (last_focus_rev IS NOT NULL OR stage = 'done')
+         UNION ALL SELECT 1 FROM task_checks WHERE from_project = 1 GROUP BY task_id
+             HAVING min(position) <> 0 OR max(position) <> count(*) - 1
+         UNION ALL SELECT 1 FROM task_checks c JOIN tasks t ON c.task_id = t.id
+             WHERE (c.from_project AND NOT t.checks_started)
+                OR (t.stage = 'done' AND c.status = 'pending')
+                OR c.position = 9223372036854775807",
+        )?
+        .exists([])?,
+    )?;
+    let mut labels = db.prepare(
+        "SELECT NULL, label FROM project_checks UNION ALL SELECT id, label FROM task_checks",
+    )?;
+    let mut rows = labels.query([])?;
+    while let Some(row) = rows.next()? {
+        let id: Option<String> = row.get(0)?;
+        let label: String = row.get(1)?;
+        verify(id.as_deref().is_none_or(valid_id) && check_label(&label) == Ok(label.as_str()))?;
     }
     Ok(())
 }

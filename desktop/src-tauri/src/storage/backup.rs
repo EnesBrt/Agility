@@ -42,16 +42,28 @@ pub(super) struct Candidate {
     version: Version,
 }
 
-fn read_verified(path: &Path) -> Result<Connection> {
-    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+fn open_portable(path: &Path, flags: OpenFlags) -> Result<Connection> {
+    let db = Connection::open_with_flags(path, flags)?;
     configure(&db)?;
     db.set_limit(Limit::SQLITE_LIMIT_LENGTH, 16 * 1024 * 1024)?;
     db.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)?;
-    validate::database(&db, true).map_err(|err| match err {
+    Ok(db)
+}
+
+fn read_verified(path: &Path) -> Result<(Connection, usize)> {
+    let db = open_portable(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let version = validate::database(&db, true).map_err(|err| match err {
         Error::NewerVersion => err,
         _ => Error::InvalidBackup,
     })?;
-    Ok(db)
+    Ok((db, version))
+}
+
+pub(super) fn copy_database(source: &Connection, target: &mut Connection) -> Result<()> {
+    if Backup::new(source, target)?.step(-1)? != StepResult::Done {
+        return Err(Error::Busy);
+    }
+    Ok(())
 }
 
 pub(super) fn has_sidecar(path: &Path) -> Result<bool> {
@@ -86,13 +98,16 @@ fn count(db: &Connection, sql: &str) -> Result<i64> {
 // Bind the typed SQLite values into the live database, never attach a selected file.
 pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> {
     target.execute_batch(
-        "DELETE FROM note_drafts; DELETE FROM resume_notes; DELETE FROM tasks;
-                          DELETE FROM projects; DELETE FROM workspace_meta;",
+        "DELETE FROM note_drafts; DELETE FROM resume_notes;
+         DELETE FROM task_checks; DELETE FROM project_checks;
+         DELETE FROM tasks; DELETE FROM projects; DELETE FROM workspace_meta;",
     )?;
     for (table, columns) in [
         ("workspace_meta", 5),
         ("projects", 8),
-        ("tasks", 14),
+        ("tasks", 15),
+        ("project_checks", 3),
+        ("task_checks", 6),
         ("resume_notes", 5),
     ] {
         let mut read = source.prepare(&format!("SELECT * FROM {table}"))?;
@@ -140,9 +155,7 @@ impl Store {
             let stage = NamedTempFile::new()?.into_temp_path();
             let mut db = Connection::open(&stage)?;
             configure(&db)?;
-            if Backup::new(&self.db, &mut db)?.step(-1)? != StepResult::Done {
-                return Err(Error::Busy);
-            }
+            copy_database(&self.db, &mut db)?;
             let tx = db.transaction()?;
             tx.execute("DELETE FROM device_settings", [])?;
             tx.execute(
@@ -194,7 +207,15 @@ impl Store {
         self.preview = None;
         self.require_resolved_drafts()?;
         let copy = stage_file(path)?;
-        let source = read_verified(&copy)?;
+        let (mut source, version) = read_verified(&copy)?;
+        if version < super::STEPS.len() {
+            // Only migrate the already validated, private staging file.
+            drop(source);
+            let mut staging = open_portable(&copy, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+            super::upgrade(&mut staging, true).map_err(|_| Error::InvalidBackup)?;
+            drop(staging);
+            source = read_verified(&copy)?.0;
+        }
         let token = Uuid::new_v4();
         let preview = Preview {
             token,

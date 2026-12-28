@@ -25,6 +25,8 @@ const search: Task = {
   pausedAt: null,
   note: null,
   draft: null,
+  checksStarted: false,
+  checks: [],
 };
 const other: Task = { ...search, id: "d480bf93-5068-4cf9-8fa9-6d184fc68c9f", code: "AG-2", title: "Export" };
 const third: Task = {
@@ -35,6 +37,7 @@ const third: Task = {
 };
 const paused: Task = {
   ...search,
+  checksStarted: true,
   stage: "in_progress",
   lastActiveAt: now - 7 * day,
   pausedAt: now - day,
@@ -65,6 +68,7 @@ function snapshot(
         name: "Agility",
         code: "AG",
         goal: "Ship it",
+        definition: [],
         tasks,
         resumeId,
         openCount: tasks.filter((t) => !t.archived && t.stage !== "done").length,
@@ -546,3 +550,169 @@ test.each(["keyboard", "pointer"])(
     }
   },
 );
+
+const testsCheck = {
+  id: "8bbfe71b-2fc8-4598-bf4e-7877d3406850",
+  label: "Run tests",
+  status: "pending" as const,
+  fromProject: true,
+};
+const personal = {
+  id: "3ba262ab-ea79-42ba-b665-4a45802f8f08",
+  label: "Test the keyboard",
+  status: "pending" as const,
+  fromProject: false,
+};
+const checking: Task = { ...focused, stage: "testing", checks: [testsCheck] };
+
+test("the last check can be ticked by keyboard without completing the task or closing its details", async () => {
+  const passed: Task = { ...checking, checks: [{ ...testsCheck, status: "passed" }] };
+  const writes = vi
+    .fn()
+    .mockResolvedValueOnce(snapshot([passed], "2", passed.id, passed.id))
+    .mockResolvedValueOnce(snapshot([{ ...passed, stage: "done" }], "3"));
+  const user = mount(snapshot([checking], "1", checking.id, checking.id), writes);
+  await user.click(await findButton("0 of 1 check passed"));
+  const box = await screen.findByRole("checkbox", { name: testsCheck.label });
+  box.focus();
+  await user.keyboard(" ");
+  await waitFor(() => expect(box).toBeChecked());
+  expect(box).toHaveFocus();
+  expect(within(screen.getByRole("dialog")).getByText("1 of 1 check passed")).toBeVisible();
+  expect(writes).toHaveBeenCalledTimes(1);
+  expect(writes.mock.calls[0]?.[1]).toMatchObject({
+    action: { type: "setCheck", id: checking.id, checkId: testsCheck.id, status: "passed" },
+  });
+  await user.click(button("Mark done"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await user.click(button(/AG-1, Search, Normal priority, Done, 1 of 1 check passed/));
+  expect(await screen.findByRole("checkbox", { name: testsCheck.label })).toBeDisabled();
+  expect(screen.queryByText("Add check")).not.toBeInTheDocument();
+  expect(button("Reopen task")).toBeEnabled();
+});
+
+test("skips are reversible and never increase the number passed", async () => {
+  const skipped: Task = { ...checking, checks: [{ ...testsCheck, status: "skipped" }] };
+  const writes = vi
+    .fn()
+    .mockResolvedValueOnce(snapshot([skipped], "2"))
+    .mockResolvedValueOnce(snapshot([checking], "3"));
+  const user = mount(snapshot([checking]), writes);
+  await user.click(await findButton(/AG-1, Search/));
+  await user.click(button("Skip Run tests"));
+  expect(await screen.findByText("0 of 1 check passed · 1 skipped")).toBeVisible();
+  expect(screen.getByRole("checkbox", { name: "Run tests" })).not.toBeChecked();
+  await user.click(button("Undo skip for Run tests"));
+  expect(await screen.findByText("0 of 1 check passed")).toBeVisible();
+  expect(writes.mock.calls.map((call) => call[1].action.status)).toEqual(["skipped", "pending"]);
+});
+
+test("add and edit keep text through failure, reject duplicates and require confirmation for removal", async () => {
+  const added = { ...checking, checks: [testsCheck, personal] };
+  const writes = vi
+    .fn()
+    .mockRejectedValueOnce("full")
+    .mockResolvedValueOnce(snapshot([added], "2"))
+    .mockResolvedValueOnce(snapshot([checking], "3"));
+  const user = mount(snapshot([checking]), writes);
+  await user.click(await findButton(/AG-1, Search/));
+  await user.click(button("Add check"));
+  const field = screen.getByRole("textbox", { name: "New check" });
+  expect(field).toHaveFocus();
+  await user.type(field, " Run tests ");
+  expect(button("Save check")).toBeDisabled();
+  expect(screen.getByRole("alert")).toHaveTextContent("already");
+  await user.clear(field);
+  await user.type(field, personal.label + "{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("disk is full");
+  expect(field).toHaveValue(personal.label);
+  await user.click(button("Retry"));
+  expect(await screen.findByRole("checkbox", { name: personal.label })).toBeVisible();
+  expect(writes.mock.calls[0]?.[1]).toEqual(writes.mock.calls[1]?.[1]);
+  expect(button("Add check")).toHaveFocus();
+  await user.click(button("Edit check " + personal.label));
+  await user.keyboard("{Escape}");
+  expect(button("Edit check " + personal.label)).toHaveFocus();
+  await user.click(button("Edit check " + personal.label));
+  await user.click(button("Remove…"));
+  expect(button("Keep check")).toHaveFocus();
+  expect(writes).toHaveBeenCalledTimes(2);
+  await user.click(button("Remove check"));
+  await waitFor(() =>
+    expect(screen.queryByRole("checkbox", { name: personal.label })).not.toBeInTheDocument(),
+  );
+  expect(writes.mock.calls[2]?.[1]).toMatchObject({
+    action: { type: "removeCheck", id: checking.id, checkId: personal.id },
+  });
+  expect(button("Add check")).toHaveFocus();
+});
+
+test("an older task can explicitly take the new project list and keep the same resume note", async () => {
+  const initial = snapshot([focused], "1", focused.id, focused.id);
+  initial.projects[0]!.definition = [testsCheck.label];
+  const writes = vi.fn(() => snapshot([{ ...focused, checks: [testsCheck] }], "2", focused.id, focused.id));
+  const user = mount(initial, writes);
+  await user.click(await findButton(/AG-1, Search/));
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  await user.click(button("Use project checks"));
+  expect(await screen.findByRole("checkbox", { name: testsCheck.label })).not.toBeChecked();
+  expect(within(screen.getByRole("dialog")).getByText("Try keyboard ordering")).toBeVisible();
+  expect(writes).toHaveBeenCalledWith(
+    "task_action",
+    expect.objectContaining({ action: { type: "applyDefinition", id: focused.id } }),
+  );
+  expect(screen.queryByText("Use project checks")).not.toBeInTheDocument();
+});
+
+test("a direct move lists only unresolved checks and confirmation preserves the insertion anchor", async () => {
+  const early: Task = { ...search, checks: [{ ...personal, status: "passed" }] };
+  const done: Task = { ...other, stage: "done", checksStarted: true };
+  const initial = snapshot([early, done]);
+  initial.projects[0]!.definition = [personal.label, testsCheck.label];
+  const writes = vi
+    .fn()
+    .mockRejectedValueOnce("pendingChecks")
+    .mockRejectedValueOnce("pendingChecks")
+    .mockResolvedValueOnce(
+      snapshot(
+        [
+          {
+            ...early,
+            stage: "done",
+            checksStarted: true,
+            checks: [
+              { ...personal, status: "passed", fromProject: true },
+              { ...testsCheck, status: "skipped" },
+            ],
+          },
+          done,
+        ],
+        "2",
+      ),
+    );
+  const user = mount(initial, writes);
+  await user.click(await findButton("Board"));
+  button(/AG-1, Search/).focus();
+  await user.keyboard("m");
+  async function tryDone() {
+    await user.selectOptions(await screen.findByLabelText("Column"), "done");
+    await user.selectOptions(screen.getByLabelText("Position"), done.id);
+    await user.click(button("Move task"));
+    const dialog = within(await screen.findByRole("dialog", { name: "Finish with open checks?" }));
+    expect(dialog.getByText("Run tests")).toBeVisible();
+    expect(dialog.queryByText(personal.label)).not.toBeInTheDocument();
+    expect(button("Go back")).toHaveFocus();
+  }
+  await tryDone();
+  await user.keyboard("{Escape}");
+  expect(writes).toHaveBeenCalledTimes(1);
+  expect(writes.mock.calls[0]?.[1].action.skipPending).toBeUndefined();
+  await tryDone();
+  await user.click(button("Skip remaining and mark done"));
+  expect(
+    await findButton(/AG-1, Search, Normal priority, Done, 1 of 2 checks passed · 1 skipped/),
+  ).toBeVisible();
+  expect(writes.mock.calls[2]?.[1]).toMatchObject({
+    action: { type: "move", id: early.id, stage: "done", before: done.id, skipPending: true },
+  });
+});

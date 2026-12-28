@@ -16,6 +16,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     InvalidProject,
     InvalidTask,
+    InvalidCheck,
+    DuplicateCheck,
+    PendingChecks,
+    UpgradeFailed,
     InvalidMove,
     InvalidNote,
     FocusConflict,
@@ -104,6 +108,8 @@ pub struct ProjectInput {
     pub id: Option<Uuid>,
     pub name: String,
     pub goal: String,
+    // Omitted on a rename by a caller that isn't editing the definition.
+    pub definition: Option<Vec<String>>,
 }
 
 impl ProjectInput {
@@ -113,10 +119,12 @@ impl ProjectInput {
         if name.is_empty() || name.contains(['\0', '\n', '\r']) || goal.contains('\0') {
             return Err(Error::InvalidProject);
         }
+        let definition = self.definition.map(normalize_definition).transpose()?;
         Ok(Self {
             id: self.id,
             name: name.to_owned(),
             goal: goal.to_owned(),
+            definition,
         })
     }
 }
@@ -128,6 +136,7 @@ pub struct Project {
     pub code: String,
     pub name: String,
     pub goal: String,
+    pub definition: Vec<String>,
     pub open_count: usize,
     pub resume_id: Option<String>,
     pub tasks: Vec<Task>,

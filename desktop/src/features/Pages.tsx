@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { countLabel } from "../workspace/view";
+import { checkProgress, countLabel } from "../workspace/view";
 import { StageLabel } from "./Board";
 import { NoteLines, When } from "./NoteLines";
 import {
@@ -207,6 +207,11 @@ export function ProjectHome({
                   <span>
                     Saved <When time={task.note.at} />
                   </span>
+                )}
+                {task.checks.length > 0 && (
+                  <button className="text-action" onClick={() => inspect(task)}>
+                    {checkProgress(task).text}
+                  </button>
                 )}
               </div>
               <h1>{task.title}</h1>

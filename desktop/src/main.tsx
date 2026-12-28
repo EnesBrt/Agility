@@ -5,6 +5,7 @@ import "@fontsource-variable/source-serif-4/standard.css";
 import { App } from "./App";
 import "./styles.css";
 import "./features/workflow.css";
+import "./features/checks.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

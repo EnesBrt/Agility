@@ -4,6 +4,7 @@ use std::{
     env,
     path::Path,
     process::{self, Command},
+    sync::Mutex,
 };
 
 use rusqlite::hooks::Action;
@@ -28,6 +29,7 @@ fn project(store: &mut Store, name: &str, goal: String) {
                 id: None,
                 name: name.into(),
                 goal,
+                definition: Some(vec!["Run tests".into(), "Review the diff".into()]),
             },
         )
         .unwrap();
@@ -44,12 +46,17 @@ fn move_last(store: &mut Store) {
                 stage: Stage::Backlog,
                 before: Some(tasks[0].id.parse().unwrap()),
                 confirm_focus: None,
+                skip_pending: false,
             },
         )
         .unwrap();
 }
 
 const CRASH: i32 = 86;
+
+// Keep the child process launch separate from other tests that close and
+// immediately reacquire a file lock. A fork can briefly share an open lock.
+static INTERRUPTION_TEST: Mutex<()> = Mutex::new(());
 
 fn simulate_exit(folder: &Path, phase: &str) -> ! {
     let mut store = Store::open(&folder.join("live")).unwrap();
@@ -88,6 +95,33 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
             }))
             .unwrap();
     }
+    if phase == "checklist" {
+        let id = store.home().unwrap().projects[0].tasks[0]
+            .id
+            .parse()
+            .unwrap();
+        store
+            .db
+            .update_hook(Some(|event: Action, _: &str, table: &str, _: i64| {
+                if table == "task_checks" && event == Action::SQLITE_INSERT {
+                    process::exit(CRASH);
+                }
+            }))
+            .unwrap();
+        store
+            .task_action(
+                change(&store),
+                TaskAction::Move {
+                    id,
+                    stage: Stage::Testing,
+                    before: None,
+                    confirm_focus: None,
+                    skip_pending: false,
+                },
+            )
+            .unwrap();
+        panic!("checklist interruption did not fire");
+    }
     move_last(&mut store);
     assert_eq!(phase, "committed", "move interruption did not fire");
     process::exit(CRASH)
@@ -95,6 +129,7 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
 
 #[test]
 fn interrupted_writes_reopen_as_one_complete_board() {
+    let _guard = INTERRUPTION_TEST.lock().unwrap();
     const CHILD: &str = "AGILITY_INTERRUPTION_PHASE";
     if let Ok(phase) = env::var(CHILD) {
         let folder = env::current_dir().unwrap();
@@ -130,7 +165,7 @@ fn interrupted_writes_reopen_as_one_complete_board() {
     let initial = store.home().unwrap();
     drop(store);
 
-    for phase in ["move", "restore", "committed"] {
+    for phase in ["move", "checklist", "restore", "committed"] {
         let result = Command::new(env::current_exe().unwrap())
             .args([
                 "--exact",
@@ -164,7 +199,39 @@ fn interrupted_writes_reopen_as_one_complete_board() {
 }
 
 #[test]
+fn full_database_rolls_back_the_whole_upgrade_and_can_reopen() {
+    let _guard = INTERRUPTION_TEST.lock().unwrap();
+    let root = tempdir().unwrap();
+    let mut db = rusqlite::Connection::open(root.path().join(super::LIVE)).unwrap();
+    super::configure(&db).unwrap();
+    super::write_settings(&db).unwrap();
+    super::MIGRATIONS.to_version(&mut db, 1).unwrap();
+    db.execute(
+        "INSERT INTO workspace_meta (singleton, workspace_id, revision) VALUES (1, ?1, 0)",
+        [Uuid::new_v4().to_string()],
+    )
+    .unwrap();
+    db.execute("INSERT INTO device_settings VALUES (1, 'light')", [])
+        .unwrap();
+    let pages: i64 = db.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap();
+    db.pragma_update(None, "max_page_count", pages).unwrap();
+    assert_eq!(
+        super::upgrade_workspace(root.path(), &mut db),
+        Err(Error::UpgradeFailed)
+    );
+    assert_eq!(super::validate::database(&db, false).unwrap(), 1);
+    drop(db);
+    let reopened = Store::open(root.path()).unwrap();
+    assert_eq!(super::validate::database(&reopened.db, false).unwrap(), 2);
+    assert_eq!(
+        reopened.home().unwrap().appearance,
+        crate::domain::Appearance::Light
+    );
+}
+
+#[test]
 fn full_database_rolls_back_restore_and_allows_the_same_preview_to_retry() {
+    let _guard = INTERRUPTION_TEST.lock().unwrap();
     let tmp = tempdir().unwrap();
     let file = tmp.path().join("large.agility");
     let live = tmp.path().join("target");

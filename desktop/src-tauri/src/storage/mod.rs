@@ -1,4 +1,5 @@
 mod backup;
+mod checks;
 #[cfg(test)]
 mod interruptions;
 mod notes;
@@ -20,7 +21,10 @@ use crate::domain::{
     Appearance, Change, Edit, Error, Home, ProjectInput, Result, Version, now_ms, project_code,
 };
 
-static STEPS: &[M<'static>] = &[M::up(include_str!("../../migrations/001_workspace.sql"))];
+static STEPS: &[M<'static>] = &[
+    M::up(include_str!("../../migrations/001_workspace.sql")),
+    M::up(include_str!("../../migrations/002_checklists.sql")),
+];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);
 
@@ -100,11 +104,51 @@ fn initialize(root: &Path, source: Option<&Connection>) -> Result<()> {
     Ok(())
 }
 
+fn upgrade(db: &mut Connection, portable: bool) -> Result<()> {
+    MIGRATIONS.to_latest(db).map_err(|_| Error::UpgradeFailed)?;
+    validate::database(db, portable)?;
+    Ok(())
+}
+
+fn upgrade_workspace(root: &Path, db: &mut Connection) -> Result<()> {
+    // Rehearse first and release the temporary space before saving the original.
+    {
+        let staging = NamedTempFile::new_in(root)?.into_temp_path();
+        let mut copy = Connection::open(&staging)?;
+        configure(&copy)?;
+        backup::copy_database(db, &mut copy)?;
+        upgrade(&mut copy, false)?;
+    }
+
+    // Preserve private rows (including unsaved drafts) outside portable history.
+    let original = NamedTempFile::new_in(root)?.into_temp_path();
+    {
+        let mut copy = Connection::open(&original)?;
+        configure(&copy)?;
+        backup::copy_database(db, &mut copy)?;
+        validate::database(&copy, false)?;
+    }
+    File::options().write(true).open(&original)?.sync_all()?;
+    original
+        .persist_noclobber(root.join(format!(
+            "before-v{}-{}.sqlite3",
+            STEPS.len(),
+            Uuid::new_v4()
+        )))
+        .map_err(|e| Error::from(e.error))?;
+
+    // The migration library applies the schema and version in one transaction.
+    upgrade(db, false)
+}
+
 fn open_existing(root: &Path) -> Result<Connection> {
-    let db = Connection::open_with_flags(root.join(LIVE), OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let mut db = Connection::open_with_flags(root.join(LIVE), OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     configure(&db)?;
-    validate::database(&db, false)?;
+    let version = validate::database(&db, false)?;
     write_settings(&db)?;
+    if version < STEPS.len() {
+        upgrade_workspace(root, &mut db).map_err(|_| Error::UpgradeFailed)?;
+    }
     let marker = root.join(MARKER);
     if !marker.try_exists()? {
         File::create_new(marker)?.sync_all()?;
@@ -269,7 +313,8 @@ impl Store {
     pub fn save_project(&mut self, change: Change, input: ProjectInput) -> Result<Home> {
         let input = input.normalize()?;
         self.change(change, |tx, next| {
-            if let Some(id) = input.id {
+            let id = input.id.unwrap_or_else(Uuid::new_v4);
+            if input.id.is_some() {
                 let count = tx.execute(
                     "UPDATE projects SET name = ?1, goal = ?2 WHERE id = ?3 AND archived_at_ms IS NULL",
                     params![input.name, input.goal, id.to_string()],
@@ -283,9 +328,12 @@ impl Store {
                 tx.execute(
                     "INSERT INTO projects (id, code, name, goal, last_open_rev, created_at_ms)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![Uuid::new_v4().to_string(), project_code(&input.name, &taken),
+                    params![id.to_string(), project_code(&input.name, &taken),
                             input.name, input.goal, next, now_ms()?],
                 )?;
+            }
+            if let Some(labels) = input.definition {
+                checks::set_definition(tx, id, &labels)?;
             }
             Ok(())
         })

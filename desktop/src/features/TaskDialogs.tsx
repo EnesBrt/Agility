@@ -19,17 +19,20 @@ import {
   type Stage,
   type Task,
   type TaskAction,
+  type TaskCheck,
 } from "../workspace/client";
 import { column, label, stageNames } from "../workspace/view";
 import { Sheet, type DialogProps } from "./Dialog";
 import { StageLabel } from "./Board";
 import { NoteLines, When } from "./NoteLines";
+import { TaskChecks } from "./Checks";
 
-type Submit = (action: TaskAction) => void;
+type Submit = (action: TaskAction, onSaved?: () => void) => void;
 
 export interface Confirmation {
   title: string;
   message: ReactNode;
+  items?: string[];
   button: string;
   cancelLabel?: string;
   accept: () => void;
@@ -39,6 +42,13 @@ export function ConfirmDialog({ confirm, ...dialog }: DialogProps & { confirm: C
   return (
     <Sheet {...dialog} title={confirm.title}>
       <p>{confirm.message}</p>
+      {confirm.items && (
+        <ul className="pending-checks">
+          {confirm.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )}
       {dialog.error}
       <footer>
         <button className="secondary" autoFocus disabled={dialog.busy} onClick={dialog.close}>
@@ -243,6 +253,7 @@ export function TaskDetail({
   archive,
   note,
   discard,
+  clearError,
   ...dialog
 }: DialogProps & {
   task: Task;
@@ -253,13 +264,23 @@ export function TaskDetail({
   archive: () => void;
   note: (pause?: boolean) => void;
   discard: () => void;
+  clearError: () => void;
 }) {
+  const [editing, setEditing] = useState<TaskCheck | "new">();
+  const editCheck = (check?: TaskCheck | "new") => {
+    clearError();
+    setEditing(check);
+  };
   const move = (stage: Stage) => submit({ type: "move", id: task.id, stage });
   const working = task.stage === "in_progress" || task.stage === "testing";
   const testing = task.stage === "testing";
   return (
-    <Sheet {...dialog} title={task.code + " · " + project.name}>
-      <div className="detail" inert={dialog.busy}>
+    <Sheet
+      {...dialog}
+      close={editing ? () => editCheck() : dialog.close}
+      title={task.code + " · " + project.name}
+    >
+      <div className="detail" aria-busy={dialog.busy}>
         <div className="metadata">
           {task.archived ? <strong>Archived</strong> : <StageLabel stage={task.stage} />}
           <span>
@@ -269,106 +290,117 @@ export function TaskDetail({
         </div>
         <h3>{task.title}</h3>
         {task.description && <p className="description">{task.description}</p>}
-        {(working || task.note || task.draft) && (
-          <section className="detail-note">
-            <header>
-              <h4>Resume note</h4>
-              {task.note && (
-                <small>
-                  Saved <When time={task.note.at} />
-                </small>
+        <TaskChecks
+          task={task}
+          project={project}
+          busy={dialog.busy}
+          editing={editing}
+          edit={editCheck}
+          submit={submit}
+          clearError={clearError}
+        />
+        {dialog.error}
+        <div inert={dialog.busy || !!editing}>
+          {(working || task.note || task.draft) && (
+            <section className="detail-note">
+              <header>
+                <h4>Resume note</h4>
+                {task.note && (
+                  <small>
+                    Saved <When time={task.note.at} />
+                  </small>
+                )}
+              </header>
+              {task.note ? <NoteLines note={task.note} /> : <p>No next step saved yet.</p>}
+              {(!task.archived || task.draft) && (
+                <div className="row-actions">
+                  <button className="text-action" onClick={() => note()}>
+                    <NotePencil />
+                    {task.draft ? "Continue draft" : task.note ? "Edit note" : "Add note"}
+                  </button>
+                  {task.draft && (
+                    <button className="subtle" onClick={discard}>
+                      Discard draft
+                    </button>
+                  )}
+                </div>
               )}
-            </header>
-            {task.note ? <NoteLines note={task.note} /> : <p>No next step saved yet.</p>}
-            {(!task.archived || task.draft) && (
-              <div className="row-actions">
-                <button className="text-action" onClick={() => note()}>
-                  <NotePencil />
-                  {task.draft ? "Continue draft" : task.note ? "Edit note" : "Add note"}
-                </button>
-                {task.draft && (
-                  <button className="subtle" onClick={discard}>
-                    Discard draft
+            </section>
+          )}
+          {!task.archived && (
+            <div className="row-actions">
+              <button className="subtle" onClick={() => open("edit")}>
+                <PencilSimple />
+                Edit task
+              </button>
+              <button className="subtle" onClick={() => open("move")}>
+                <ArrowsDownUp />
+                Move
+              </button>
+              <button className="subtle" onClick={archive}>
+                <Archive />
+                Archive
+              </button>
+            </div>
+          )}
+          <footer>
+            {task.archived ? (
+              <button className="primary" onClick={archive}>
+                <ArrowCounterClockwise />
+                Restore to Backlog
+              </button>
+            ) : task.stage === "done" ? (
+              <button className="primary" onClick={() => move("in_progress")}>
+                <ArrowCounterClockwise />
+                Reopen task
+              </button>
+            ) : (
+              <>
+                {task.stage === "backlog" && (
+                  <button className="secondary" onClick={() => move("ready")}>
+                    Mark ready
                   </button>
                 )}
-              </div>
+                {task.stage === "in_progress" && (
+                  <button className="secondary" onClick={() => move("testing")}>
+                    Move to Testing
+                    <ArrowRight />
+                  </button>
+                )}
+                {testing && (
+                  <button className="secondary" onClick={() => move("in_progress")}>
+                    Back to work
+                  </button>
+                )}
+                {focused ? (
+                  <button className={testing ? "secondary" : "primary"} onClick={() => note(true)}>
+                    <Pause weight="fill" />
+                    Pause task
+                  </button>
+                ) : working ? (
+                  <button
+                    className={testing ? "secondary" : "primary"}
+                    onClick={() => submit({ type: "resume", id: task.id })}
+                  >
+                    <Play weight="fill" />
+                    Resume task
+                  </button>
+                ) : (
+                  <button className="primary" onClick={() => move("in_progress")}>
+                    <Play weight="fill" />
+                    Start task
+                  </button>
+                )}
+                {testing && (
+                  <button className="primary" onClick={() => move("done")}>
+                    <Check />
+                    Mark done
+                  </button>
+                )}
+              </>
             )}
-          </section>
-        )}
-        {!task.archived && (
-          <div className="row-actions">
-            <button className="subtle" onClick={() => open("edit")}>
-              <PencilSimple />
-              Edit task
-            </button>
-            <button className="subtle" onClick={() => open("move")}>
-              <ArrowsDownUp />
-              Move
-            </button>
-            <button className="subtle" onClick={archive}>
-              <Archive />
-              Archive
-            </button>
-          </div>
-        )}
-        {dialog.error}
-        <footer>
-          {task.archived ? (
-            <button className="primary" onClick={archive}>
-              <ArrowCounterClockwise />
-              Restore to Backlog
-            </button>
-          ) : task.stage === "done" ? (
-            <button className="primary" onClick={() => move("in_progress")}>
-              <ArrowCounterClockwise />
-              Reopen task
-            </button>
-          ) : (
-            <>
-              {task.stage === "backlog" && (
-                <button className="secondary" onClick={() => move("ready")}>
-                  Mark ready
-                </button>
-              )}
-              {task.stage === "in_progress" && (
-                <button className="secondary" onClick={() => move("testing")}>
-                  Move to Testing
-                  <ArrowRight />
-                </button>
-              )}
-              {testing && (
-                <button className="secondary" onClick={() => move("in_progress")}>
-                  Back to work
-                </button>
-              )}
-              {focused ? (
-                <button className={testing ? "secondary" : "primary"} onClick={() => note(true)}>
-                  <Pause weight="fill" />
-                  Pause task
-                </button>
-              ) : working ? (
-                <button
-                  className={testing ? "secondary" : "primary"}
-                  onClick={() => submit({ type: "resume", id: task.id })}
-                >
-                  <Play weight="fill" />
-                  Resume task
-                </button>
-              ) : (
-                <button className="primary" onClick={() => move("in_progress")}>
-                  <Play weight="fill" />
-                  Start task
-                </button>
-              )}
-              {testing && (
-                <button className="primary" onClick={() => move("done")}>
-                  <Check />
-                  Mark done
-                </button>
-              )}
-            </>
-          )}
-        </footer>
+          </footer>
+        </div>
       </div>
     </Sheet>
   );

@@ -20,6 +20,7 @@ fn input(name: &str) -> ProjectInput {
         id: None,
         name: name.into(),
         goal: "Ship the first version".into(),
+        definition: None,
     }
 }
 
@@ -87,6 +88,7 @@ fn project_validation_retry_and_recency_are_atomic() {
         id: Some(id),
         name: "Water".into(),
         goal: "Keep it\nsimple".into(),
+        definition: None,
     };
     let updated = store.save_project(change(&second), edit).unwrap();
     assert_eq!(updated.projects[1].name, "Water");
@@ -255,8 +257,8 @@ fn state_and_notes_survive_transfer_while_a_draft_blocks_it() {
     let db = Connection::open(path.join("workspace.sqlite3")).unwrap();
     db.execute("UPDATE projects SET next_task_no = 2", [])
         .unwrap();
-    db.execute("INSERT INTO tasks(id,project_id,number,title,stage,position,last_focus_rev,last_focus_at_ms,created_at_ms)
-                 VALUES (?1,?2,1,'Search','in_progress',0,1,12,10)", params![t, project.projects[0].id]).unwrap();
+    db.execute("INSERT INTO tasks(id,project_id,number,title,stage,position,last_focus_rev,last_focus_at_ms,created_at_ms,checks_started)
+                 VALUES (?1,?2,1,'Search','in_progress',0,1,12,10,1)", params![t, project.projects[0].id]).unwrap();
     db.execute(
         "INSERT INTO resume_notes VALUES (?1,'Tested','Resume here','Z:\\missing.txt',14)",
         [&t],

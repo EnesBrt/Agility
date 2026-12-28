@@ -1,13 +1,13 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
-use super::{Activity, Store};
+use super::{Activity, Store, checks};
 use crate::domain::{
     Change, Details, Error, Home, Result, Stage, TaskAction, insert_before, now_ms,
 };
 
 pub(super) struct Location {
-    project: String,
+    pub(super) project: String,
     pub stage: Stage,
     pub archived: bool,
     pub project_archived: bool,
@@ -249,8 +249,17 @@ impl Store {
                     archive(db, id, archived)?;
                     activity.release(id);
                 }
-                TaskAction::Move {id,stage,before,confirm_focus} =>
-                    return activity.move_card(db, next, id, stage, before, confirm_focus),
+                TaskAction::Move {id,stage,before,confirm_focus,skip_pending} => {
+                    if skip_pending && stage != Stage::Done { return Err(Error::InvalidMove); }
+                    if !activity.move_card(db, next, id, stage, before, confirm_focus)? {
+                        return Ok(false);
+                    }
+                    checks::on_move(db, id, stage, skip_pending)?;
+                }
+                TaskAction::SaveCheck {id, check_id, label} => checks::save(db, id, check_id, &label)?,
+                TaskAction::RemoveCheck {id, check_id} => checks::remove(db, id, check_id)?,
+                TaskAction::SetCheck {id, check_id, status} => checks::set_status(db, id, check_id, status)?,
+                TaskAction::ApplyDefinition {id} => checks::apply_definition(db, id)?,
                 TaskAction::Resume {id, confirm_focus} => {
                     let card = locate(db,id)?;
                     card.require_open()?;

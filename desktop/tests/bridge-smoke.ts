@@ -58,7 +58,11 @@ async function scenario(initial: Home) {
       "expected empty workspace",
     );
     check((await workspace.recovery()).length === 0, "unexpected recovery data");
-    home = await workspace.save(change(home), { name: "Agility", goal: "Check offline recovery" });
+    home = await workspace.save(change(home), {
+      name: "Agility",
+      goal: "Check offline recovery",
+      definition: ["Try the keyboard", "Review the diff"],
+    });
     const projectId = home.projects[0]!.id;
     for (const title of ["Keep order", "Search", "Export"]) {
       home = await act(home, {
@@ -87,6 +91,11 @@ async function scenario(initial: Home) {
     "lost saved context",
   );
   check(home.focusId === null, "invented focus after restart");
+  check(
+    project.definition.length === 2 && first.checks.length === 2 && first.checksStarted,
+    "lost project checks",
+  );
+  check(!second.checksStarted && second.checks.length === 0, "started a backlog task");
   if (home.appearance === "light" && first.stage === "in_progress") {
     check(first.pausedAt && home.resumeId === first.id, "restart lost the paused task");
     await click("Resume task", ".hero-actions");
@@ -137,7 +146,25 @@ async function scenario(initial: Home) {
         "missing card in " + stage,
       );
       document.querySelector<HTMLButtonElement>(selector)!.click();
+      if (action === "Mark done") {
+        await click("Try the keyboard", ".sheet");
+        await until(
+          () => !!document.querySelector('.sheet [role="checkbox"][aria-checked="true"]'),
+          "check did not update in the open task",
+        );
+        await click("Mark done", ".sheet");
+        await click("Go back", ".sheet");
+        await until(() => Boolean(button("Mark done", ".sheet")), "cancel did not return to the task");
+        const current = (await workspace.load()).projects[0]!.tasks[2]!;
+        check(
+          current.stage === "testing" &&
+            current.checks[0]?.status === "passed" &&
+            current.checks[1]?.status === "pending",
+          "cancel changed the task or lost a result",
+        );
+      }
       await click(action, ".sheet");
+      if (action === "Mark done") await click("Skip remaining and mark done", ".sheet");
     }
     await until(
       () => !!document.querySelector('[data-stage="done"] .task-card'),
@@ -153,6 +180,10 @@ async function scenario(initial: Home) {
     "incorrect completed task",
   );
   check(!document.body.textContent?.includes("Resume task"), "Home offered completed task");
+  check(
+    first.checks[0]?.status === "passed" && first.checks[1]?.status === "skipped",
+    "lost individual check results",
+  );
   await workspace.appearance("system");
 }
 

@@ -1,6 +1,6 @@
 # Agility desktop
 
-Agility is a local desktop workspace for solo development. A new installation starts empty. Projects, task order, notes and drafts live in SQLite on this device. The [design prototype](../prototype) has separate sample data.
+Agility is a local desktop workspace for solo development. A new installation starts empty. Projects, task order, checklists, notes and drafts live in SQLite on this device. The [design prototype](../prototype) has separate sample data.
 
 ## Use the workspace
 
@@ -22,13 +22,27 @@ Drafts save after 500 ms of idle time and when leaving a field. An abrupt stop c
 
 Use **Projects → Archived** to restore a project with its tasks intact. Use **Backlog → Archived** to return a single task to the end of Backlog with its saved note.
 
+## Define what Done means
+
+1. Open **Projects** and choose the pencil beside a project. In **Definition of Done**, enter one check per line or choose **Use starter checks**. Leave the field empty to work without a project list.
+2. The first move to In Progress, Testing or Done copies the current list onto the task. Editing the project later leaves that copy intact, even after the task reopens. For an older task that started without a list, choose **Use project checks** to add one.
+3. Choose **Add check** on a card for a task-specific check. Use the pencil to rename or remove it. Renaming resets its result. If a project check matches an existing task check exactly, Agility keeps the result and lists it once as a project check.
+4. Tick checks as you verify them. **Skip** records a separate result that you can undo. The board shows how many passed and how many were skipped. Space toggles a focused check. Completing all the checks leaves the card in its current column.
+5. Choose **Mark done** in Testing or move the card to Done. If checks remain, review the list and choose **Go back** or **Skip remaining and mark done**. Reopen the task to change its results.
+
 ## Back up and recover
 
 1. In **Settings**, save or discard unfinished notes, including drafts on archived work. Choose **Create backup** and pick a new `.agility` filename outside the app data folder. Wait for the verified save location before moving the file.
 2. On the destination computer, choose **Restore backup**. Compare the date, example project, project and task totals, and archived counts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
 3. To undo a restore, open **Settings → Recover previous workspace**. Preview any dated copy, newest first. If a copy cannot be read, select an earlier one. If Agility finds the workspace file missing at startup, **Recovery history** opens the same list.
 
-Backups contain saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
+Backups contain project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
+
+### Upgrading from v0.1
+
+Agility v0.2 reads v0.1 backups by upgrading a temporary copy. The selected file stays unchanged. On first opening a v0.1 workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v2-<id>.sqlite3` in the app data folder before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history.
+
+Use v0.2 or later to open an upgraded workspace or a new backup. If you still need an export for v0.1, create it in v0.1 before upgrading.
 
 ## Run locally
 
@@ -50,7 +64,7 @@ Run these commands inside `desktop/`.
 | --- | --- |
 | `npm run check` | Check formatting, run React tests, type-check, build the interface, run Rust formatting, Clippy and SQLite tests. |
 | `npm run check:dialogs` | Open a separate workspace for hands-on keyboard checks of the native file dialogs. |
-| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing and completion. Requires a graphical session. |
+| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion and saving separate passed and skipped checks. Requires a graphical session. |
 | `npm run package` | Build native packages for the host OS. Tauri places them under `src-tauri/target/release/bundle/` by default. |
 | `npm run package:windows` | Build the Windows NSIS installer on Windows. |
 | `npm run package:linux` | Build the Debian package on Linux. |

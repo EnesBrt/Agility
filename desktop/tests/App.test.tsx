@@ -20,6 +20,7 @@ const project = {
   code: "AG",
   name: "Agility",
   goal: "Ship the app",
+  definition: [],
   openCount: 0,
   tasks: [],
   resumeId: null,
@@ -85,6 +86,54 @@ test("keyboard capture rejects whitespace and keeps the same operation on a retr
     change: { version: empty.version, operationId: expect.any(String) },
     project: { name: "Agility", goal: "Ship the app" },
   });
+});
+
+test("the starter list is optional, editable and rejects duplicate lines before saving", async () => {
+  const writes: unknown[] = [];
+  const user = mount((cmd, payload) => {
+    if (cmd === "load_home") return empty;
+    writes.push(payload);
+    return populated;
+  });
+  await user.click(await screen.findByRole("button", { name: "Create project" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText("Project name"), "Agility");
+  const field = dialog.getByLabelText(/Definition of Done/);
+  expect(field).toHaveValue("");
+  await user.click(dialog.getByText("Use starter checks"));
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue("Run the tests\nTry the change manually\nReview the diff");
+  await user.clear(field);
+  await user.type(field, "Check labels{Enter} Check labels ");
+  await user.click(dialog.getByRole("button", { name: "Create project" }));
+  expect(dialog.getByRole("alert")).toHaveTextContent("different name");
+  expect(field).toHaveFocus();
+  expect(writes).toHaveLength(0);
+  await user.clear(field);
+  await user.type(field, "  Review  {Enter}{Enter} Test ");
+  await user.click(dialog.getByRole("button", { name: "Create project" }));
+  expect(writes).toMatchObject([{ project: { name: "Agility", definition: ["Review", "Test"] } }]);
+});
+
+test("clearing an existing definition sends an explicit empty list", async () => {
+  const handler = vi.fn((cmd: string) =>
+    cmd === "load_home"
+      ? { ...populated, projects: [{ ...project, definition: ["Check labels"] }] }
+      : populated,
+  );
+  const user = mount(handler);
+  await user.click(await screen.findByRole("button", { name: "Projects" }));
+  await user.click(screen.getByRole("button", { name: "Edit Agility" }));
+  const field = await screen.findByLabelText(/Definition of Done/);
+  expect(field).toHaveValue("Check labels");
+  await user.clear(field);
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(handler).toHaveBeenLastCalledWith(
+    "save_project",
+    expect.objectContaining({
+      project: { id: project.id, name: project.name, goal: project.goal, definition: [] },
+    }),
+  );
 });
 
 test("a failed launch is explicit and can be retried", async () => {

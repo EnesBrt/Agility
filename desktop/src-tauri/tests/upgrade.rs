@@ -1,0 +1,187 @@
+use agility::{
+    domain::{Appearance, Error, Stage},
+    storage::Store,
+};
+use rusqlite::Connection;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+use tempfile::tempdir;
+
+const LIVE: &str = "workspace.sqlite3";
+const ACTIVE: &str = "d15a44ea-e9ec-47dc-9008-e04cd9f22d0d";
+
+fn legacy(path: &Path, portable: bool) {
+    let db = Connection::open(path).unwrap();
+    db.execute_batch(include_str!("../migrations/001_workspace.sql"))
+        .unwrap();
+    db.execute_batch(
+        "PRAGMA user_version = 1;
+         INSERT INTO workspace_meta (singleton, workspace_id, revision)
+            VALUES (1, '2f775532-e892-4d44-b27e-8ecebc3fff90', 6);
+         INSERT INTO projects (id, code, name, next_task_no, last_open_rev, created_at_ms)
+            VALUES ('bfecfd69-c47d-4733-a72f-fd28d970cb1e', 'AG', 'Agilité', 4, 1, 10);
+         INSERT INTO tasks (id, project_id, number, title, stage, position, last_focus_rev, last_focus_at_ms, created_at_ms)
+            VALUES ('d15a44ea-e9ec-47dc-9008-e04cd9f22d0d', 'bfecfd69-c47d-4733-a72f-fd28d970cb1e', 1, 'Active', 'testing', 0, 5, 12, 11),
+                   ('5de293ae-f337-41c4-a556-2eb3af3e5668', 'bfecfd69-c47d-4733-a72f-fd28d970cb1e', 2, 'Closed', 'done', 0, NULL, NULL, 11),
+                   ('7cff3b91-0855-49c6-b200-a7881d268490', 'bfecfd69-c47d-4733-a72f-fd28d970cb1e', 3, 'New', 'backlog', 0, NULL, NULL, 11);
+         INSERT INTO resume_notes VALUES ('d15a44ea-e9ec-47dc-9008-e04cd9f22d0d', '', 'Verified', '', 13);"
+    ).unwrap();
+    if portable {
+        db.execute("UPDATE workspace_meta SET snapshot_at_ms = 15", [])
+            .unwrap();
+    } else {
+        db.execute("INSERT INTO device_settings VALUES (1, 'dark')", [])
+            .unwrap();
+        db.execute(
+            "INSERT INTO note_drafts VALUES (?1, '', 'Unconfirmed', '', 14)",
+            [ACTIVE],
+        )
+        .unwrap();
+    }
+}
+
+fn copies(root: &Path) -> Vec<PathBuf> {
+    fs::read_dir(root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|file| {
+            file.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("before-v2-")
+        })
+        .collect()
+}
+
+fn version(db: &Connection) -> i64 {
+    db.query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
+    let dir = tempdir().unwrap();
+    let workspace = dir.path().join("live");
+    fs::create_dir(&workspace).unwrap();
+    let root = workspace.as_path();
+    let live = root.join(LIVE);
+    legacy(&live, false);
+    let store = Store::open(root).unwrap();
+    let home = store.home().unwrap();
+    assert_eq!(home.appearance, Appearance::Dark);
+    assert_eq!(home.version.revision, "6");
+    assert_eq!(home.resume_id.as_deref(), Some(ACTIVE));
+    assert!(home.projects[0].definition.is_empty());
+    let tasks = &home.projects[0].tasks;
+    assert!(tasks.iter().all(|task| task.checks.is_empty()));
+    assert!(!tasks[0].checks_started);
+    assert!(tasks[1].checks_started && tasks[2].checks_started);
+    assert_eq!(tasks[2].stage, Stage::Done);
+    assert_eq!(
+        tasks[1].draft.as_ref().unwrap().fields.next_action,
+        "Unconfirmed"
+    );
+    assert_eq!(
+        tasks[1].note.as_ref().unwrap().fields.next_action,
+        "Verified"
+    );
+    assert!(!home.has_recovery && store.list_recovery().unwrap().is_empty());
+    assert_eq!(
+        store
+            .create_backup(&dir.path().join("draft.agility"))
+            .unwrap_err(),
+        Error::PendingDraft
+    );
+    drop(store);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 2);
+    let saved = copies(root);
+    assert_eq!(saved.len(), 1);
+    let original = Connection::open(&saved[0]).unwrap();
+    assert_eq!(version(&original), 1);
+    assert_eq!(
+        original
+            .query_row("SELECT next_action FROM note_drafts", [], |r| r
+                .get::<_, String>(0))
+            .unwrap(),
+        "Unconfirmed"
+    );
+    assert_eq!(
+        original
+            .query_row("SELECT appearance FROM device_settings", [], |r| r
+                .get::<_, String>(0))
+            .unwrap(),
+        "dark"
+    );
+    let reopened = Store::open(root).unwrap();
+    assert_eq!(reopened.home().unwrap().projects, home.projects);
+    assert_eq!(copies(root), saved);
+}
+
+#[test]
+fn restoring_an_old_backup_only_upgrades_the_verified_staging_file() {
+    let dir = tempdir().unwrap();
+    let incoming = dir.path().join("original.agility");
+    legacy(&incoming, true);
+    let original = fs::read(&incoming).unwrap();
+    let root = dir.path().join("live");
+    let mut store = Store::open(&root).unwrap();
+    store.set_appearance(Appearance::Light).unwrap();
+    let preview = store.preview_restore(&incoming).unwrap();
+    assert_eq!(preview.captured_at, 15);
+    assert_eq!(preview.tasks, 3);
+    assert!(store.home().unwrap().projects.is_empty());
+    store.cancel_restore(preview.token);
+    assert_eq!(fs::read(&incoming).unwrap(), original);
+    let token = store.preview_restore(&incoming).unwrap().token;
+    let restored = store.apply_restore(token).unwrap();
+    assert_eq!(restored.appearance, Appearance::Light);
+    assert_eq!(restored.projects[0].name, "Agilité");
+    assert_eq!(restored.resume_id.as_deref(), Some(ACTIVE));
+    assert!(restored.projects[0].tasks[1].checks_started);
+    assert_eq!(
+        restored.projects[0].tasks[1]
+            .note
+            .as_ref()
+            .unwrap()
+            .fields
+            .next_action,
+        "Verified"
+    );
+    assert_eq!(fs::read(&incoming).unwrap(), original);
+    assert!(copies(&root).is_empty());
+    let history = store.list_recovery().unwrap();
+    let token = store.preview_recovery(history[0].id).unwrap().token;
+    assert!(store.apply_restore(token).unwrap().projects.is_empty());
+}
+
+#[test]
+fn malformed_legacy_files_are_never_migrated() {
+    let dir = tempdir().unwrap();
+    let live = dir.path().join(LIVE);
+    legacy(&live, false);
+    Connection::open(&live)
+        .unwrap()
+        .execute("UPDATE tasks SET position = 99 WHERE stage = 'testing'", [])
+        .unwrap();
+    let before = fs::read(&live).unwrap();
+    assert!(matches!(
+        Store::open(dir.path()),
+        Err(Error::InvalidWorkspace)
+    ));
+    assert_eq!(fs::read(&live).unwrap(), before);
+    assert!(copies(dir.path()).is_empty());
+    let incoming = dir.path().join("broken.agility");
+    legacy(&incoming, true);
+    Connection::open(&incoming)
+        .unwrap()
+        .execute("DROP TABLE resume_notes", [])
+        .unwrap();
+    let mut store = Store::open(&dir.path().join("clean")).unwrap();
+    assert_eq!(
+        store.preview_restore(&incoming).unwrap_err(),
+        Error::InvalidBackup
+    );
+    assert!(store.home().unwrap().projects.is_empty());
+}

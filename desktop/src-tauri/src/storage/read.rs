@@ -1,6 +1,10 @@
+use std::collections::HashMap;
+
 use rusqlite::{Connection, Row};
 
-use crate::domain::{Fields, Kind, Note, Priority, Project, Result, Stage, Task};
+use crate::domain::{
+    Check, CheckStatus, Fields, Kind, Note, Priority, Project, Result, Stage, Task,
+};
 
 #[derive(Default)]
 pub(super) struct Projects {
@@ -28,6 +32,22 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
     let mut latest = 0;
+    let mut definitions =
+        db.prepare("SELECT label FROM project_checks WHERE project_id = ?1 ORDER BY position")?;
+    let mut checks: HashMap<String, Vec<Check>> = HashMap::new();
+    let mut checklist = db.prepare(
+        "SELECT task_id, id, label, from_project, status FROM task_checks
+         ORDER BY task_id, from_project DESC, position",
+    )?;
+    let mut check_rows = checklist.query([])?;
+    while let Some(row) = check_rows.next()? {
+        checks.entry(row.get(0)?).or_default().push(Check {
+            id: row.get(1)?,
+            label: row.get(2)?,
+            from_project: row.get(3)?,
+            status: CheckStatus::parse(&row.get::<_, String>(4)?)?,
+        });
+    }
     let mut headers = db.prepare(
         "SELECT id, code, name, goal, archived_at_ms IS NOT NULL
          FROM projects ORDER BY archived_at_ms DESC, last_open_rev DESC, id",
@@ -36,7 +56,7 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         "SELECT t.id, t.number, t.title, t.description, t.kind, t.priority, t.stage,
                 t.archived_at_ms IS NOT NULL, t.last_focus_at_ms, t.paused_at_ms, t.last_focus_rev,
                 n.saved_at_ms, n.last_result, n.next_action, n.reference,
-                d.drafted_at_ms, d.last_result, d.next_action, d.reference
+                d.drafted_at_ms, d.last_result, d.next_action, d.reference, t.checks_started
          FROM tasks t LEFT JOIN resume_notes n ON t.id = n.task_id
                       LEFT JOIN note_drafts d ON t.id = d.task_id
          WHERE t.project_id = ?1
@@ -48,8 +68,13 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut rows = headers.query([])?;
     while let Some(row) = rows.next()? {
         let archived: bool = row.get(4)?;
+        let id: String = row.get(0)?;
+        let definition = definitions
+            .query_map([&id], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         let mut project = Project {
-            id: row.get(0)?,
+            id,
+            definition,
             code: row.get(1)?,
             name: row.get(2)?,
             goal: row.get(3)?,
@@ -60,8 +85,11 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         let mut rank = 0;
         let mut items = cards.query([&project.id])?;
         while let Some(item) = items.next()? {
+            let id: String = item.get(0)?;
             let task = Task {
-                id: item.get(0)?,
+                checks: checks.remove(&id).unwrap_or_default(),
+                checks_started: item.get(19)?,
+                id,
                 code: format!("{}-{}", project.code, item.get::<_, i64>(1)?),
                 title: item.get(2)?,
                 description: item.get(3)?,

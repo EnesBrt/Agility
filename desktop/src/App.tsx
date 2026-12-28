@@ -9,7 +9,7 @@ import { Navigation, Toolbar, type Page } from "./features/Navigation";
 import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from "./features/TaskDialogs";
 import { NoteDialog } from "./features/NoteDialog";
 import { NoteSession } from "./workspace/notes";
-import { column, countLabel, locate, stageNames } from "./workspace/view";
+import { column, countLabel, locate, pendingChecks, stageNames } from "./workspace/view";
 import {
   messageFor,
   workspace,
@@ -427,7 +427,7 @@ export function App() {
     });
   }
 
-  function submit(action: TaskAction) {
+  function submit(action: TaskAction, onSaved?: () => void) {
     const id = "id" in action ? action.id : "";
     const index = Array.from(document.querySelectorAll(".task-card,.row-title")).findIndex(
       (card) => card.id === "task-" + id,
@@ -437,6 +437,33 @@ export function App() {
       try {
         updated = await workspace.task(change(action), action);
       } catch (reason) {
+        if (
+          reason === "pendingChecks" &&
+          action.type === "move" &&
+          action.stage === "done" &&
+          !action.skipPending
+        ) {
+          const item = locate(current, action.id);
+          if (!item) throw "staleWorkspace";
+          const remaining = pendingChecks(item.project, item.task);
+          confirm({
+            title: "Finish with open checks?",
+            button: "Skip remaining and mark done",
+            cancelLabel: "Go back",
+            message: (
+              <>
+                <strong>
+                  {item.task.code} · {item.task.title}
+                </strong>{" "}
+                has {remaining.length === 1 ? "one open check" : remaining.length + " open checks"}. Finishing
+                now will record {remaining.length === 1 ? "it" : "them"} as skipped.
+              </>
+            ),
+            items: remaining,
+            accept: () => submit({ ...action, skipPending: true }),
+          });
+          return;
+        }
         if (reason === "focusConflict" && (action.type === "move" || action.type === "resume")) {
           const from = locate(current, current.focusId)?.task;
           const to = locate(current, action.id)?.task;
@@ -466,6 +493,15 @@ export function App() {
       }
       retry.current = undefined;
       setHome(updated);
+      if (
+        action.type === "setCheck" ||
+        action.type === "saveCheck" ||
+        action.type === "removeCheck" ||
+        action.type === "applyDefinition"
+      ) {
+        onSaved?.();
+        return;
+      }
       setPanel(undefined);
       switch (action.type) {
         case "add": {
@@ -614,6 +650,7 @@ export function App() {
           {...selected}
           submit={submit}
           focused={selected.task.id === home.focusId}
+          clearError={() => setFailure(undefined)}
           open={(type) => show({ type, id: selected.task.id })}
           archive={() => archiveTask(selected.task)}
           note={(pause) => note(selected.task, pause)}

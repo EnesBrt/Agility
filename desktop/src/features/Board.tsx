@@ -12,7 +12,8 @@ import {
   ArrowCounterClockwise,
 } from "@phosphor-icons/react";
 import { stages, type Stage, type Task, type Project } from "../workspace/client";
-import { column, label, stageNames } from "../workspace/view";
+import { checkProgress, column, label, stageNames } from "../workspace/view";
+import { CheckCount } from "./Checks";
 
 const stageIcons = {
   backlog: Square,
@@ -237,6 +238,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   task.title,
                   label(task.priority) + " priority",
                   stageNames[task.stage],
+                  ...(task.checks.length ? [checkProgress(task).text] : []),
                 ].join(", ")}
                 title={label(task.kind) + " · " + label(task.priority) + " priority · Press M to move"}
                 aria-keyshortcuts="M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
@@ -260,6 +262,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   <PriorityMark task={task} />
                 </span>
                 <strong>{task.title}</strong>
+                <CheckCount task={task} />
                 {!compact && (
                   <span className="card-details">
                     {label(task.kind)} · {label(task.priority)} priority
@@ -354,6 +357,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                       label(t.kind),
                       label(t.priority) + " priority",
                       archived ? "Archived" : stageNames[t.stage],
+                      ...(t.checks.length ? [checkProgress(t).text] : []),
                     ].join(", ")}
                     aria-keyshortcuts={
                       archived ? undefined : "M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
@@ -364,7 +368,10 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                     }}
                   >
                     <span>{t.code}</span>
-                    <strong>{t.title}</strong>
+                    <strong>
+                      {t.title}
+                      <CheckCount task={t} />
+                    </strong>
                     <span>{label(t.kind)}</span>
                     <span>{label(t.priority)}</span>
                   </button>

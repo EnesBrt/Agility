@@ -21,6 +21,13 @@ export interface Fields {
 }
 export type Note = Fields & { at: number };
 
+export interface TaskCheck {
+  id: string;
+  label: string;
+  status: "pending" | "passed" | "skipped";
+  fromProject: boolean;
+}
+
 export interface Task extends Details {
   id: string;
   code: string;
@@ -30,6 +37,8 @@ export interface Task extends Details {
   pausedAt: number | null;
   note: Note | null;
   draft: Note | null;
+  checksStarted: boolean;
+  checks: TaskCheck[];
 }
 
 export type TaskAction =
@@ -37,7 +46,11 @@ export type TaskAction =
   | { type: "edit"; id: string; details: Details }
   | { type: "archive"; id: string; archived: boolean }
   | { type: "discardDraft"; id: string }
-  | { type: "move"; id: string; stage: Stage; before?: string; confirmFocus?: string }
+  | { type: "move"; id: string; stage: Stage; before?: string; confirmFocus?: string; skipPending?: boolean }
+  | { type: "saveCheck"; id: string; checkId?: string; label: string }
+  | { type: "removeCheck"; id: string; checkId: string }
+  | { type: "setCheck"; id: string; checkId: string; status: TaskCheck["status"] }
+  | { type: "applyDefinition"; id: string }
   | { type: "resume"; id: string; confirmFocus?: string };
 
 export interface Edit {
@@ -55,6 +68,7 @@ export interface Project {
   code: string;
   name: string;
   goal: string;
+  definition: string[];
   openCount: number;
   resumeId: string | null;
   tasks: Task[];
@@ -90,7 +104,7 @@ export interface Preview {
   archivedTasks: number;
 }
 
-export type ProjectInput = Pick<Project, "name" | "goal"> & { id?: string };
+export type ProjectInput = Pick<Project, "name" | "goal"> & { id?: string; definition?: string[] };
 export type Change = { version: Version; operationId: string };
 
 export const workspace = {
@@ -121,6 +135,11 @@ export const workspace = {
 const messages: Record<string, string> = {
   invalidProject: "Enter a project name on a single line.",
   invalidTask: "Check that the task has a title and belongs to an active project.",
+  invalidCheck: "Check that each item has a name on one line and that the task is still open.",
+  duplicateCheck: "This check is already on the list. Give it a different name.",
+  pendingChecks: "Review the remaining checks before marking this task done.",
+  upgradeFailed:
+    "Agility couldn’t upgrade the workspace. Check available space and folder permissions, then try again.",
   invalidMove: "That position is no longer available. Choose another position.",
   invalidNote: "Add some text, or choose Clear note to remove the saved note.",
   expiredEditor: "This editor is out of date. Copy your changes before reopening the note.",

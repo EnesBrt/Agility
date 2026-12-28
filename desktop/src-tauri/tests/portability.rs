@@ -3,7 +3,10 @@
 mod common;
 
 use agility::{
-    domain::{Appearance, Error, Fields, Finish, Home, NoteChange, Priority, Stage::*, TaskAction},
+    domain::{
+        Appearance, CheckStatus, Error, Fields, Finish, Home, NoteChange, Priority, ProjectInput,
+        Stage::*, TaskAction,
+    },
     storage::Store,
 };
 use common::*;
@@ -62,7 +65,45 @@ fn populate(store: &mut Store) {
         },
     );
     commit(store, movement(done, Done, None, None));
-    commit(store, movement(active, Testing, None, None));
+    store
+        .save_project(
+            change(&store.home().unwrap().version),
+            ProjectInput {
+                id: Some(current),
+                name: "Agilité 🪁".into(),
+                goal: "Ship".into(),
+                definition: Some(vec!["Check keyboard".into(), "Vérifier 東京".into()]),
+            },
+        )
+        .unwrap();
+    let started = commit(store, movement(active, Testing, None, None));
+    let checks = &started.projects[0]
+        .tasks
+        .iter()
+        .find(|t| t.stage == Testing)
+        .unwrap()
+        .checks;
+    for (i, status) in [CheckStatus::Passed, CheckStatus::Skipped]
+        .into_iter()
+        .enumerate()
+    {
+        commit(
+            store,
+            TaskAction::SetCheck {
+                id: active,
+                check_id: checks[i].id.parse().unwrap(),
+                status,
+            },
+        );
+    }
+    commit(
+        store,
+        TaskAction::SaveCheck {
+            id: active,
+            check_id: None,
+            label: "Restore offline".into(),
+        },
+    );
     let home = finish(store, active, save_note("Check the archived project"));
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));

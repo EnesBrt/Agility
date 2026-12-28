@@ -35,6 +35,37 @@ codes!(Stage {
 });
 codes!(Kind { Idea => "idea", Feature => "feature", Bug => "bug" });
 codes!(Priority { Low => "low", Normal => "normal", High => "high" });
+codes!(CheckStatus { Pending => "pending", Passed => "passed", Skipped => "skipped" });
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Check {
+    pub id: String,
+    pub label: String,
+    pub from_project: bool,
+    pub status: CheckStatus,
+}
+
+pub fn check_label(label: &str) -> Result<&str> {
+    if label.trim().is_empty() || label.contains(['\0', '\r', '\n']) {
+        return Err(Error::InvalidCheck);
+    }
+    Ok(label.trim())
+}
+
+pub(super) fn normalize_definition(labels: Vec<String>) -> Result<Vec<String>> {
+    let mut seen = std::collections::HashSet::new();
+    labels
+        .iter()
+        .map(|label| {
+            let label = check_label(label)?;
+            if !seen.insert(label) {
+                return Err(Error::DuplicateCheck);
+            }
+            Ok(label.to_owned())
+        })
+        .collect()
+}
 
 impl Stage {
     pub fn eligible(self) -> bool {
@@ -84,6 +115,25 @@ pub enum TaskAction {
         stage: Stage,
         before: Option<Uuid>,
         confirm_focus: Option<Uuid>,
+        #[serde(default)]
+        skip_pending: bool,
+    },
+    SaveCheck {
+        id: Uuid,
+        check_id: Option<Uuid>,
+        label: String,
+    },
+    RemoveCheck {
+        id: Uuid,
+        check_id: Uuid,
+    },
+    SetCheck {
+        id: Uuid,
+        check_id: Uuid,
+        status: CheckStatus,
+    },
+    ApplyDefinition {
+        id: Uuid,
     },
     Resume {
         id: Uuid,
@@ -113,6 +163,8 @@ pub struct Task {
     pub paused_at: Option<i64>,
     pub note: Option<Note>,
     pub draft: Option<Note>,
+    pub checks_started: bool,
+    pub checks: Vec<Check>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

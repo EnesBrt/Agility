@@ -716,6 +716,7 @@ fn changing_priorities_across_projects_preserves_context_and_counts_after_relaun
                 id: Some(work),
                 name: "Agility desktop".into(),
                 goal: "Offline first".into(),
+                definition: None,
             },
         )
         .unwrap();
