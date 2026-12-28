@@ -693,6 +693,24 @@ async function scenario(initial: Home) {
     "missing linked decision",
   );
   check(document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, "journal overflow");
+  await click("Git", ".journal-tabs");
+  await until(() => !!document.querySelector(".git-message"), "no offline repository feedback");
+  check(
+    document.querySelector(".git-message")?.textContent?.includes("Couldn’t read the repository"),
+    "repository IPC failed",
+  );
+  fireEvent.change(document.querySelector(".git-selectors select")!, { target: { value: second.id } });
+  await until(
+    () => document.querySelector(".git-ref")?.textContent === "topic/AG-2",
+    "offline Git link missing",
+  );
+  await click("Disconnect", ".git-panel");
+  await until(() => !!button("Connect repository", ".git-panel"), "disconnect failed");
+  const disconnected = (await workspace.load()).projects[0]?.git;
+  check(
+    disconnected && !disconnected.connected && disconnected.links.length === 1,
+    "lost link on disconnect",
+  );
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");
 }

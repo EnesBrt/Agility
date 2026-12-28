@@ -5,6 +5,8 @@
   "windows": ["main"],
   "permissions": [
     "allow-load-home",
+    "allow-choose-repository",
+    "allow-read-repository",
     "allow-save-project",
     "allow-open-project",
     "allow-task-action",

@@ -75,6 +75,59 @@ pub async fn set_project_archived(
 }
 
 #[tauri::command]
+pub async fn choose_repository(
+    window: WebviewWindow,
+    workspace: State<'_, Workspace>,
+    change: Change,
+    project_id: Uuid,
+    disconnect: bool,
+) -> Result<Option<Home>> {
+    let selected = if disconnect {
+        None
+    } else {
+        let selection = tauri::async_runtime::spawn_blocking(move || {
+            let folder = window
+                .dialog()
+                .file()
+                .set_parent(&window)
+                .set_title("Connect local Git repository")
+                .blocking_pick_folder();
+            folder
+                .map(|folder| {
+                    let path = folder.into_path().map_err(|_| Error::InvalidRepository)?;
+                    crate::repository::LocalRepository::select(&path)
+                })
+                .transpose()
+        })
+        .await
+        .map_err(|_| Error::Unavailable)??;
+        let Some(local) = selection else {
+            return Ok(None);
+        };
+        Some(local)
+    };
+    workspace
+        .run(move |store| store.set_repository(change, project_id, selected))
+        .await
+        .map(Some)
+}
+
+#[tauri::command]
+pub async fn read_repository(
+    workspace: State<'_, Workspace>,
+    project_id: Uuid,
+    branch: Option<String>,
+    task_id: Option<Uuid>,
+) -> Result<crate::domain::RepositoryView> {
+    let request = workspace
+        .run(move |store| store.history_request(project_id, branch, task_id))
+        .await?;
+    tauri::async_runtime::spawn_blocking(move || request.read())
+        .await
+        .map_err(|_| Error::GitUnavailable)?
+}
+
+#[tauri::command]
 pub async fn set_appearance(
     workspace: State<'_, Workspace>,
     appearance: Appearance,

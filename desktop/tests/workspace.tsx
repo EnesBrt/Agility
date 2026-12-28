@@ -79,6 +79,7 @@ export function snapshot(
         goal: "Ship it",
         columns: defaultColumns(),
         definition: [],
+        git: { connected: false, links: [] },
         journal: [],
         versions: [],
         sprints: [],

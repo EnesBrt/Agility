@@ -115,6 +115,11 @@ pub enum TaskAction {
     RemoveView {
         id: Uuid,
     },
+    GitLink {
+        project_id: Uuid,
+        link: super::GitLink,
+        linked: bool,
+    },
     Journal {
         project_id: Uuid,
         action: super::JournalAction,

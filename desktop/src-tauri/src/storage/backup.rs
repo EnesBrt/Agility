@@ -98,7 +98,8 @@ fn count(db: &Connection, sql: &str) -> Result<i64> {
 // Bind the typed SQLite values into the live database, never attach a selected file.
 pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> {
     target.execute_batch(
-        "DELETE FROM journal_entries;
+        "DELETE FROM git_links; DELETE FROM local_repositories;
+        DELETE FROM journal_entries;
         DELETE FROM shipped_tasks; DELETE FROM shipped_warnings; DELETE FROM shipped_sprints;
         DELETE FROM release_checks; DELETE FROM release_omissions; DELETE FROM release_reviews;
         DELETE FROM version_tasks; DELETE FROM milestones; DELETE FROM product_versions;
@@ -130,6 +131,7 @@ pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> 
         ("work_sessions", 5),
         ("sprint_reviews", 4),
         ("resume_notes", 5),
+        ("git_links", 3),
         ("journal_entries", 8),
         ("product_versions", 6),
         ("milestones", 4),
@@ -189,6 +191,7 @@ impl Store {
             copy_database(&self.db, &mut db)?;
             let tx = db.transaction()?;
             tx.execute("DELETE FROM device_settings", [])?;
+            tx.execute("DELETE FROM local_repositories", [])?;
             tx.execute(
                 "UPDATE workspace_meta SET snapshot_at_ms = ?1, last_write_id = NULL",
                 [now_ms()?],

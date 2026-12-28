@@ -1,0 +1,101 @@
+.journal-tabs {
+  margin: 0 0 1.6rem;
+}
+.journal-tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.git-panel .tool-muted,
+.git-path,
+.git-message {
+  margin: 0.9rem 0;
+  max-width: 75ch;
+  line-height: 1.55;
+}
+.git-message,
+.recent-git {
+  background: var(--wash);
+  border-radius: 0.6rem;
+  padding: 1rem 1.2rem;
+}
+.git-path strong,
+.git-ref {
+  color: var(--accent);
+}
+.git-selectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 1.6rem 0 1rem;
+}
+.git-selectors label {
+  min-width: 0;
+  font-weight: 600;
+}
+.git-selectors select,
+.git-history input {
+  font-weight: 450;
+  border-radius: 0.5rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: 0.75rem;
+  max-width: 100%;
+}
+.git-selectors select {
+  display: block;
+  width: 100%;
+  margin-top: 0.55rem;
+}
+.git-linked,
+.git-ref,
+.git-item,
+.recent-git h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.git-linked,
+.recent-git h3 {
+  gap: 0.65rem 1.15rem;
+  flex-wrap: wrap;
+}
+.git-item {
+  padding-inline-start: 0.75rem;
+  background: var(--wash);
+  border-radius: 0.45rem;
+  max-width: 100%;
+}
+.git-history {
+  margin: 2rem 0 1rem;
+}
+.git-commits {
+  padding: 0;
+  list-style: none;
+  margin: 0 0 1.25rem;
+}
+.git-commits li {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: nowrap;
+}
+.git-commits button {
+  flex: none;
+}
+.git-commits p,
+.recent-git p {
+  margin-top: 0.35rem;
+  line-height: 1.45;
+}
+.recent-git {
+  margin: 1rem var(--gutter);
+}
+.recent-git code {
+  color: var(--accent);
+  margin-right: 0.38rem;
+}
+.task-git {
+  margin: 1.1rem 0;
+}
+.task-git .row-actions {
+  margin: 0.55rem 0;
+}

@@ -112,6 +112,14 @@ Open **Journal** to search this project by words, task title or code. **New entr
 
 The timeline also reads nonempty session notes, the latest confirmed note for each task, closed sprint reviews and shipped releases. These stay with their original records. Correcting a session or clearing a task note updates the journal. Drafts stay private to their editors. A release date has no assumed shipping time. Journal entries and task links travel in backups.
 
+### Connect a local Git repository
+
+Choose **Journal → Git → Connect repository** and select the root folder of a Git working tree. This optional feature uses the Git executable on your system PATH. Pick a task and browse any local branch to link the branch or individual commits. Search the latest 60 commits by ID or subject. Browsing a branch leaves your checkout and files alone. Agility never fetches, commits, checks out, pushes or reads file contents.
+
+Task details list the selected links. Home shows up to three relevant commits when you return. It looks at a linked local branch when available, prioritizes linked commits and subjects mentioning the task code, then shows newer activity on that branch since your last note or activation. **Refresh** returns to the current branch.
+
+If Git is missing or the folder moves, keep using your project. **Change folder** reconnects it. **Disconnect** keeps links available to read or remove. Only the chosen branch names and commit IDs are saved with your tasks. The local folder is removed from portable backups and recovery copies. After a restore, connect the checkout on this device again.
+
 ## Define what Done means
 
 1. Open **Projects** and choose the pencil beside a project. In **Definition of Done**, enter one check per line or choose **Use starter checks**. Leave the field empty to work without a project list.
@@ -130,9 +138,9 @@ Backups include board layouts and limits, task positions, dependencies and block
 
 ### Upgrading from an earlier version
 
-Agility v0.7.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v12-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.7.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v13-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.7.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.7.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 

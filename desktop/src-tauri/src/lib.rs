@@ -1,6 +1,7 @@
 #[cfg(feature = "desktop")]
 mod commands;
 pub mod domain;
+pub mod repository;
 pub mod storage;
 #[cfg(feature = "desktop")]
 mod workspace;
@@ -30,6 +31,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::load_home,
+            commands::choose_repository,
+            commands::read_repository,
             commands::save_project,
             commands::open_project,
             commands::task_action,

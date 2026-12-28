@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { GitLink, ProjectGit, RepositoryView } from "./git";
 import type { JournalAction, JournalEntry } from "./journal";
 import type { ProductVersion, RoadmapAction } from "./roadmap";
 
@@ -89,6 +90,7 @@ export interface Task extends Details {
 }
 
 export type TaskAction =
+  | { type: "gitLink"; projectId: string; link: GitLink; linked: boolean }
   | { type: "journal"; projectId: string; action: JournalAction }
   | { type: "roadmap"; projectId: string; action: RoadmapAction }
   | { type: "configureBoard"; projectId: string; columns: BoardColumn[]; proceedLimit?: boolean }
@@ -167,6 +169,7 @@ export interface Project {
   name: string;
   goal: string;
   definition: string[];
+  git: ProjectGit;
   journal: JournalEntry[];
   versions: ProductVersion[];
   sprints: Sprint[];
@@ -216,6 +219,10 @@ export type Change = { version: Version; operationId: string };
 
 export const workspace = {
   load: () => invoke<Home>("load_home"),
+  chooseRepository: (change: Change, projectId: string, disconnect: boolean) =>
+    invoke<Home | null>("choose_repository", { change, projectId, disconnect }),
+  readRepository: (projectId: string, branch: string | null, taskId: string | null) =>
+    invoke<RepositoryView>("read_repository", { projectId, branch, taskId }),
   save: (change: Change, project: ProjectInput) => invoke<Home>("save_project", { change, project }),
   open: (change: Change, id: string) => invoke<Home>("open_project", { change, id }),
   archiveProject: (change: Change, id: string, archived: boolean) =>
@@ -263,6 +270,10 @@ const messages: Record<string, string> = {
   invalidRelease: "Check the release date, names and selected changes.",
   releaseNotReady: "Finish all required tasks and pass every release check first.",
   releaseRisk: "Review and accept the outstanding risks before recording this release.",
+  gitUnavailable: "Git is unavailable. Check that Git is installed and try again.",
+  invalidRepository: "Couldn’t read the repository. Choose the root folder of a local Git working tree.",
+  missingBranch: "This branch is no longer available. Return to the current branch or choose a folder.",
+  invalidGitLink: "Choose a local branch or a commit from the repository.",
   invalidJournal: "Enter a journal title and choose a task in this project.",
   invalidVersion: "Use a version name, a valid target date and distinct goals and milestones.",
   duplicateVersion: "A version already has this name in this project.",

@@ -1,3 +1,4 @@
+import { TaskGitLinks } from "./Git";
 import { useState, type ReactNode } from "react";
 import {
   Archive,
@@ -368,6 +369,7 @@ export function TaskDetail({
           </p>
         )}
         {task.description && <p className="description">{task.description}</p>}
+        <TaskGitLinks task={task} project={project} />
         <TaskLinks task={task} project={project} inspect={inspect} disabled={dialog.busy || !!editing} />
         <Breakdown
           project={project}

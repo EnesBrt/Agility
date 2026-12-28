@@ -365,6 +365,35 @@ fn populate(store: &mut Store) {
             },
         },
     );
+    // Transfer a durable branch reference after disconnecting the local checkout.
+    let repo = tempdir().unwrap();
+    assert!(
+        std::process::Command::new("git")
+            .current_dir(repo.path())
+            .args(["init", "-q", "--initial-branch=main"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let folder = agility::repository::LocalRepository::select(repo.path()).unwrap();
+    store
+        .set_repository(change(&home.version), current, Some(folder))
+        .unwrap();
+    let linked = commit(
+        store,
+        TaskAction::GitLink {
+            project_id: current,
+            link: agility::domain::GitLink {
+                task_id: active,
+                kind: agility::domain::GitKind::Branch,
+                reference: "main".into(),
+            },
+            linked: true,
+        },
+    );
+    let home = store
+        .set_repository(change(&linked.version), current, None)
+        .unwrap();
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));

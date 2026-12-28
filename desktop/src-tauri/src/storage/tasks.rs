@@ -259,6 +259,11 @@ fn apply_task(
 ) -> Result<bool> {
     let capacity = workflow::Capacity::watch(db, &action)?;
     match action {
+        TaskAction::GitLink {
+            project_id,
+            link,
+            linked,
+        } => super::git::link(db, project_id, link, linked)?,
         TaskAction::Journal { project_id, action } => {
             super::journal::apply(db, project_id, action)?
         }

@@ -24,6 +24,7 @@ const project = {
   goal: "Ship the app",
   columns: defaultColumns(),
   definition: [],
+  git: { connected: false, links: [] },
   journal: [],
   versions: [],
   sprints: [],

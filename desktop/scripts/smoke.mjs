@@ -159,10 +159,21 @@ try {
   assert(existsSync(executable), "Missing the native executable");
 
   // The webview writes these preferences only after each checkpoint succeeds.
-  for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
+  for (const checkpoint of ["light", "dark", "light"]) await launch(executable, checkpoint);
+  // Model a moved checkout only in the disposable profile while the app is closed.
+  const seed = new DatabaseSync(join(root, "workspace.sqlite3"));
+  try {
+    seed
+      .prepare("INSERT INTO local_repositories SELECT id,? FROM projects")
+      .run(join(root, "Moved checkout"));
+    seed.exec("INSERT INTO git_links SELECT id,'branch','topic/AG-2' FROM tasks WHERE number=2");
+  } finally {
+    seed.close();
+  }
+  await launch(executable, "system");
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 12);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 13);
     assert.deepEqual(
       db
         .prepare(
@@ -250,7 +261,7 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review and journal search.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review, journal search and a moved repository.",
   );
 } finally {
   for (const folder of [assets, root])

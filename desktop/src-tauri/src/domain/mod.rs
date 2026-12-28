@@ -1,4 +1,5 @@
 mod dependencies;
+mod git;
 mod journal;
 mod planning;
 mod releases;
@@ -9,6 +10,7 @@ mod tasks;
 mod workflow;
 
 pub use dependencies::*;
+pub use git::*;
 pub use journal::*;
 pub use planning::*;
 pub use releases::*;
@@ -34,6 +36,10 @@ pub enum Error {
     InvalidRelease,
     ReleaseNotReady,
     ReleaseRisk,
+    GitUnavailable,
+    InvalidRepository,
+    MissingBranch,
+    InvalidGitLink,
     InvalidJournal,
     InvalidVersion,
     DuplicateVersion,
@@ -182,6 +188,7 @@ pub struct Project {
     pub name: String,
     pub goal: String,
     pub definition: Vec<String>,
+    pub git: ProjectGit,
     pub journal: Vec<JournalEntry>,
     pub versions: Vec<ProductVersion>,
     pub sprints: Vec<Sprint>,

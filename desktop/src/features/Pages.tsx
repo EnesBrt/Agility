@@ -1,3 +1,4 @@
+import { RecentGit } from "./Git";
 import { useState, type ReactNode } from "react";
 import { checkProgress, countLabel } from "../workspace/view";
 import { columnName } from "../workspace/view";
@@ -299,6 +300,7 @@ export function ProjectHome({
         </div>
         <img className="bird" src="/sapphire-bird.png" alt="" draggable={false} />
       </section>
+      {current.git.connected && <RecentGit project={current} task={task} />}
       {sprint}
       <header className="board-title">
         <h2>Project board</h2>

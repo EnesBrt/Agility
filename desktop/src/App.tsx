@@ -434,6 +434,20 @@ export function App() {
     });
   };
 
+  function chooseRepository(project: Project, disconnect: boolean) {
+    void perform(async () => {
+      const updated = await workspace.chooseRepository(
+        change({ repository: project.id, disconnect }),
+        project.id,
+        disconnect,
+      );
+      retry.current = undefined;
+      if (!updated) return;
+      setHome(updated);
+      setNotice(disconnect ? "Git disconnected. Task links kept." : "Local repository connected.");
+    });
+  }
+
   function save(input: ProjectInput) {
     void perform(async () => {
       const updated = await workspace.save(change(input), input);
@@ -951,7 +965,19 @@ export function App() {
           ) : page === "Roadmap" ? (
             <Roadmap key={project.id} project={project} inspect={inspect} openDialog={openDialog} />
           ) : page === "Journal" ? (
-            <Journal key={project.id} project={project} inspect={inspect} openDialog={openDialog} />
+            <Journal
+              key={project.id}
+              project={project}
+              inspect={inspect}
+              openDialog={openDialog}
+              choose={(disconnect) => chooseRepository(project, disconnect)}
+              link={(link, linked) =>
+                saveTool(
+                  { type: "gitLink", projectId: project.id, link, linked },
+                  linked ? "Git link saved." : "Git link removed.",
+                )
+              }
+            />
           ) : page === "Sprint" ? (
             <SprintPage
               key={project.id}
