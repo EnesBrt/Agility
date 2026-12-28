@@ -1,6 +1,6 @@
 /* Share the available height with the keyboard guide, including short windows. */
 .rail {
-  --items: 9;
+  --items: 10;
   --pitch: min(6rem, calc((100dvh - clamp(54px, 11vh, 105px)) / var(--items)));
   gap: clamp(1px, calc(var(--pitch) * 0.085), 0.8rem);
   padding-block: clamp(5px, 1.1vh, 1.25rem);

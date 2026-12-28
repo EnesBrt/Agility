@@ -31,6 +31,7 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 /// clock changes and JavaScript number rounding must not change the winner.
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
+    let mut journals = super::journal::load(db)?;
     let mut releases = super::releases::load(db)?;
     let mut versions = super::roadmap::load(db)?;
     let mut boards = super::workflow::load(db)?;
@@ -82,6 +83,7 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         let custom = boards.columns.remove(&id);
         let configured = custom.is_some();
         let mut project = Project {
+            journal: journals.remove(&id).unwrap_or_default(),
             versions: versions.remove(&id).unwrap_or_default(),
             columns: custom.unwrap_or_else(crate::domain::default_columns),
             sprints: sprints.remove(&id).unwrap_or_default(),

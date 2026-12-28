@@ -3,6 +3,7 @@ mod checks;
 mod dependencies;
 #[cfg(test)]
 mod interruptions;
+mod journal;
 mod notes;
 mod planning;
 mod read;
@@ -40,6 +41,7 @@ static STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/009_workflows.sql")),
     M::up(include_str!("../../migrations/010_roadmap.sql")),
     M::up(include_str!("../../migrations/011_releases.sql")),
+    M::up(include_str!("../../migrations/012_journal.sql")),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

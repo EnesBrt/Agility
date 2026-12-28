@@ -343,6 +343,28 @@ fn populate(store: &mut Store) {
             },
         },
     );
+    let original = home.projects[0].versions[1]
+        .release
+        .shipment
+        .as_ref()
+        .unwrap();
+    assert_eq!(original.changes.len(), 1);
+    use agility::domain::{EntryInput, JournalAction, JournalKind};
+    let home = commit(
+        store,
+        TaskAction::Journal {
+            project_id: current,
+            action: JournalAction::Save {
+                id: None,
+                entry: EntryInput {
+                    category: JournalKind::Decision,
+                    title: "Choix du format".into(),
+                    body: "Lire les notes\n保存".into(),
+                    task_id: Some(active),
+                },
+            },
+        },
+    );
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));

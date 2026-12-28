@@ -155,6 +155,9 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 8 {
         super::dependencies::load(db)?;
     }
+    if version >= 12 {
+        super::journal::load(db)?;
+    }
     if version >= 11 {
         super::releases::load(db)?;
     }

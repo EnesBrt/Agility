@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { JournalAction, JournalEntry } from "./journal";
 import type { ProductVersion, RoadmapAction } from "./roadmap";
 
 export type Appearance = "system" | "light" | "dark";
@@ -88,6 +89,7 @@ export interface Task extends Details {
 }
 
 export type TaskAction =
+  | { type: "journal"; projectId: string; action: JournalAction }
   | { type: "roadmap"; projectId: string; action: RoadmapAction }
   | { type: "configureBoard"; projectId: string; columns: BoardColumn[]; proceedLimit?: boolean }
   | { type: "setCriterion"; id: string; index: number; met: boolean }
@@ -165,6 +167,7 @@ export interface Project {
   name: string;
   goal: string;
   definition: string[];
+  journal: JournalEntry[];
   versions: ProductVersion[];
   sprints: Sprint[];
   openCount: number;
@@ -260,6 +263,7 @@ const messages: Record<string, string> = {
   invalidRelease: "Check the release date, names and selected changes.",
   releaseNotReady: "Finish all required tasks and pass every release check first.",
   releaseRisk: "Review and accept the outstanding risks before recording this release.",
+  invalidJournal: "Enter a journal title and choose a task in this project.",
   invalidVersion: "Use a version name, a valid target date and distinct goals and milestones.",
   duplicateVersion: "A version already has this name in this project.",
   versionConflict: "That task is already scheduled. Move it from its current version.",

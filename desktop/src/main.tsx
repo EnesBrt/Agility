@@ -12,6 +12,7 @@ import "./features/planning.css";
 import "./features/dependencies.css";
 import "./features/columns.css";
 import "./features/product.css";
+import "./features/journal.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

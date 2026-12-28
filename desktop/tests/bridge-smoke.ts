@@ -531,6 +531,19 @@ async function scenario(initial: Home) {
       () => document.querySelector(".version-list")?.textContent?.includes("Review draft") === true,
       "release draft not saved",
     );
+    await click("Journal", ".rail");
+    await click("New entry", ".journal");
+    await until(() => !!document.querySelector(".journal-form input"), "entry editor missing");
+    fireEvent.input(document.querySelector(".journal-form input")!, { target: { value: "Store offline" } });
+    fireEvent.input(document.querySelector(".journal-form textarea")!, {
+      target: { value: "SQLite for portability" },
+    });
+    fireEvent.change(document.querySelectorAll(".journal-form select")[1]!, { target: { value: second.id } });
+    await click("Save entry", ".journal-form");
+    await until(
+      () => document.querySelector(".journal-list")?.textContent?.includes("Store offline") === true,
+      "entry not saved",
+    );
     await workspace.appearance("light");
     return;
   }
@@ -666,6 +679,20 @@ async function scenario(initial: Home) {
     (await workspace.load()).projects[0]?.versions[0]?.release.shipment?.changes.length === 1,
     "release missing in SQLite",
   );
+  await click("Journal", ".rail");
+  await until(() => !!document.querySelector(".journal-search input"), "journal missing");
+  const history = document.querySelector(".journal-list")?.textContent;
+  check(
+    history?.includes("Reopened offline") && history.includes("Store offline") && history.includes("Beta"),
+    "missing project history",
+  );
+  fireEvent.input(document.querySelector(".journal-search input")!, { target: { value: "AG-2 sqlite" } });
+  await until(() => document.querySelectorAll(".journal-list li").length === 1, "journal search failed");
+  check(
+    document.querySelector(".journal-list")?.textContent?.includes("Store offline"),
+    "missing linked decision",
+  );
+  check(document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, "journal overflow");
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");
 }

@@ -14,6 +14,7 @@ import {
   PlusSquare,
   MagnifyingGlass,
   MapTrifold,
+  Notebook,
   Stack,
 } from "@phosphor-icons/react";
 import { captureHint, pageKeys } from "./Productivity";
@@ -27,6 +28,7 @@ const pages = {
   Sprint: Flag,
   Search: MagnifyingGlass,
   Roadmap: MapTrifold,
+  Journal: Notebook,
   Settings: GearSix,
 };
 export type Page = keyof typeof pages;

@@ -23,7 +23,7 @@ export function uniqueLabels(values: string[]) {
   return [...labels.values()];
 }
 
-const fold = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const fold = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function matchText(query: string) {
   const words = fold(query.trim()).split(/\s+/).filter(Boolean);

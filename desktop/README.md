@@ -14,7 +14,7 @@ Use **Quick capture** (the lightning bolt) to save a title as an idea in any act
 | Shortcut | Action |
 | --- | --- |
 | Command or Ctrl + N | Quick capture from a page or task details. If there are no projects, create one. |
-| Command or Ctrl + 1 through 7 | Go to Home, Projects, Backlog, Board, Sprint, Search or Roadmap. |
+| Command or Ctrl + 1 through 8 | Go to Home, Projects, Backlog, Board, Sprint, Search, Roadmap or Journal. |
 | Command or Ctrl + K | Open Search and focus the query. |
 | ? or F1 | Open the shortcut guide outside text fields and dialogs. |
 | Command or Ctrl + Shift + N | Create a project. |
@@ -106,6 +106,12 @@ Required work must be Done. All release checks must pass. Inspect open milestone
 
 **Record release** previews the final record. Confirm only after shipping. Agility locks the date, goals, milestones, completed work, sprint coverage, checks and accepted risks. Changes to tasks later leave this record intact. **Copy changelog** copies Markdown for the selected changes. Internal risks stay out of it. Recording a release is local and never publishes software.
 
+## Find decisions and notes
+
+Open **Journal** to search this project by words, task title or code. **New entry** records a decision, problem, solution or lesson. You can link it to a task, edit it or delete it later. The filter narrows the timeline by entry type. Search ignores case and accents.
+
+The timeline also reads nonempty session notes, the latest confirmed note for each task, closed sprint reviews and shipped releases. These stay with their original records. Correcting a session or clearing a task note updates the journal. Drafts stay private to their editors. A release date has no assumed shipping time. Journal entries and task links travel in backups.
+
 ## Define what Done means
 
 1. Open **Projects** and choose the pencil beside a project. In **Definition of Done**, enter one check per line or choose **Use starter checks**. Leave the field empty to work without a project list.
@@ -124,9 +130,9 @@ Backups include board layouts and limits, task positions, dependencies and block
 
 ### Upgrading from an earlier version
 
-Agility v0.6.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v11-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.7.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v12-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.6.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.7.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 

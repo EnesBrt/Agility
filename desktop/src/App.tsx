@@ -7,6 +7,7 @@ import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
 import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
 import type { ToolDialog, ToolDialogProps } from "./features/ProjectTools";
+import { Journal } from "./features/Journal";
 import { Roadmap } from "./features/Roadmap";
 import { WorkflowDialog } from "./features/Workflow";
 import { affectsBoard, limitWarnings, type BoardAction } from "./workspace/workflow";
@@ -165,7 +166,7 @@ export function App() {
 
   function go(target: Page) {
     if (
-      ["Backlog", "Board", "Sprint", "Roadmap"].includes(target) &&
+      ["Backlog", "Board", "Sprint", "Roadmap", "Journal"].includes(target) &&
       project &&
       project.id !== home?.projects[0]?.id
     ) {
@@ -900,7 +901,9 @@ export function App() {
           notice={page === "Sprint" && !panel ? notice : ""}
           capture={capture}
           create={() => edit()}
-          open={(item) => open(item, page === "Sprint" || page === "Roadmap" ? page : "Board")}
+          open={(item) =>
+            open(item, page === "Sprint" || page === "Roadmap" || page === "Journal" ? page : "Board")
+          }
           add={add}
         />
         {!panel && !captureProject && errorView}
@@ -947,6 +950,8 @@ export function App() {
             />
           ) : page === "Roadmap" ? (
             <Roadmap key={project.id} project={project} inspect={inspect} openDialog={openDialog} />
+          ) : page === "Journal" ? (
+            <Journal key={project.id} project={project} inspect={inspect} openDialog={openDialog} />
           ) : page === "Sprint" ? (
             <SprintPage
               key={project.id}

@@ -115,6 +115,10 @@ pub enum TaskAction {
     RemoveView {
         id: Uuid,
     },
+    Journal {
+        project_id: Uuid,
+        action: super::JournalAction,
+    },
     Roadmap {
         project_id: Uuid,
         action: super::RoadmapAction,

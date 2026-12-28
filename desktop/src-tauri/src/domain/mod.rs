@@ -1,4 +1,5 @@
 mod dependencies;
+mod journal;
 mod planning;
 mod releases;
 mod roadmap;
@@ -8,6 +9,7 @@ mod tasks;
 mod workflow;
 
 pub use dependencies::*;
+pub use journal::*;
 pub use planning::*;
 pub use releases::*;
 pub use roadmap::*;
@@ -32,6 +34,7 @@ pub enum Error {
     InvalidRelease,
     ReleaseNotReady,
     ReleaseRisk,
+    InvalidJournal,
     InvalidVersion,
     DuplicateVersion,
     VersionConflict,
@@ -179,6 +182,7 @@ pub struct Project {
     pub name: String,
     pub goal: String,
     pub definition: Vec<String>,
+    pub journal: Vec<JournalEntry>,
     pub versions: Vec<ProductVersion>,
     pub sprints: Vec<Sprint>,
     pub open_count: usize,
