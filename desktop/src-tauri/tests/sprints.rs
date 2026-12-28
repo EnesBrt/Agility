@@ -366,3 +366,187 @@ fn malformed_sprint_backups_never_reach_confirmation() {
     }
     assert_eq!(store.home().unwrap().projects, before.projects);
 }
+
+fn log(project_id: Uuid, id: Uuid, note: &str) -> SprintAction {
+    SprintAction::LogSession {
+        project_id,
+        id,
+        note: note.into(),
+    }
+}
+
+#[test]
+fn only_explicit_writes_count_and_retries_focus_edits_and_restarts_do_not_change_the_log() {
+    let root = tempdir().unwrap();
+    let mut store = Store::open(root.path()).unwrap();
+    let p = project(&mut store, "Search");
+    let a = add(&mut store, p, "Filter by title");
+    let before = sprint(&mut store, plan(p, None, true, &[(a, false)]));
+    let id = current(&before);
+    let focused = commit(&mut store, movement(a, InProgress, None, None));
+    assert!(focused.projects[0].sprints[0].sessions.is_empty());
+    let request = change(&focused.version);
+    let action = log(p, id, "  Search works\n東京  ");
+    let saved = store
+        .sprint_action(request.clone(), action.clone())
+        .unwrap();
+    let replay = store.sprint_action(request, action.clone()).unwrap();
+    assert_eq!(saved.version, replay.version);
+    assert_eq!(saved.projects, replay.projects);
+    assert_eq!(saved.focus_id, focused.focus_id);
+    assert_eq!(saved.resume_id, focused.resume_id);
+    assert_eq!(saved.projects[0].tasks, focused.projects[0].tasks);
+    let logbook = &saved.projects[0].sprints[0].sessions;
+    assert_eq!(logbook.len(), 1);
+    assert_eq!(logbook[0].note, "Search works\n東京");
+    assert!(logbook[0].logged_at > 0);
+    assert_eq!(
+        store
+            .sprint_action(change(&focused.version), action)
+            .unwrap_err(),
+        Error::StaleWorkspace
+    );
+    let mut target = plan(p, Some(id), true, &[(a, false)]);
+    if let SprintAction::Save { review, .. } = &mut target {
+        *review = Review::Sessions { count: 1 };
+    }
+    let reached = sprint(&mut store, target);
+    assert_eq!(&reached.projects[0].sprints[0].sessions, logbook);
+    let extra = sprint(&mut store, log(p, id, "  "));
+    let plan_after = &extra.projects[0].sprints[0];
+    assert!(plan_after.ended_at.is_none());
+    assert_eq!(plan_after.sessions.len(), 2);
+    assert_eq!(plan_after.sessions[0].note, "");
+    assert_eq!(plan_after.sessions[1], logbook[0]);
+    let mut date = plan(p, Some(id), true, &[(a, false)]);
+    if let SprintAction::Save { review, .. } = &mut date {
+        *review = Review::Date {
+            date: "2028-02-29".into(),
+        };
+    }
+    sprint(&mut store, date);
+    let updated = sprint(&mut store, log(p, id, "Try shortcut"));
+    assert_eq!(
+        &updated.projects[0].sprints[0].sessions[1..],
+        &plan_after.sessions
+    );
+    drop(store);
+    let mut store = Store::open(root.path()).unwrap();
+    let reloaded = store.home().unwrap();
+    assert_eq!(updated.projects, reloaded.projects);
+    let remove = SprintAction::RemoveSession {
+        project_id: p,
+        id,
+        session_id: plan_after.sessions[0].id.parse().unwrap(),
+    };
+    let request = change(&reloaded.version);
+    let fixed = store
+        .sprint_action(request.clone(), remove.clone())
+        .unwrap();
+    assert_eq!(
+        fixed.projects,
+        store
+            .sprint_action(request, remove.clone())
+            .unwrap()
+            .projects
+    );
+    assert_eq!(fixed.projects[0].sprints[0].sessions.len(), 2);
+    assert_eq!(
+        fixed.projects[0].sprints[0].sessions[0].note,
+        "Try shortcut"
+    );
+    assert_eq!(fixed.projects[0].sprints[0].sessions[1], logbook[0]);
+    reject(&mut store, remove, Error::SprintChanged);
+}
+
+#[test]
+fn only_the_matching_active_sprint_accepts_new_sessions_or_corrections() {
+    let root = tempdir().unwrap();
+    let mut store = Store::open(root.path()).unwrap();
+    let p = project(&mut store, "One");
+    let a = add(&mut store, p, "First");
+    let draft = sprint(&mut store, plan(p, None, false, &[(a, false)]));
+    let id = current(&draft);
+    reject(&mut store, log(p, id, ""), Error::SprintChanged);
+    sprint(&mut store, plan(p, Some(id), true, &[(a, false)]));
+    reject(
+        &mut store,
+        log(p, id, "bad\0note"),
+        Error::InvalidSessionNote,
+    );
+    let saved = sprint(&mut store, log(p, id, "Confirmed"));
+    let session_id = saved.projects[0].sprints[0].sessions[0].id.parse().unwrap();
+    let q = project(&mut store, "Two");
+    let b = add(&mut store, q, "Other");
+    let other = current(&sprint(&mut store, plan(q, None, true, &[(b, false)])));
+    reject(&mut store, log(q, id, ""), Error::SprintChanged);
+    reject(
+        &mut store,
+        SprintAction::RemoveSession {
+            project_id: q,
+            id: other,
+            session_id,
+        },
+        Error::SprintChanged,
+    );
+    let archived = store
+        .set_project_archived(change(&store.home().unwrap().version), p, true)
+        .unwrap();
+    reject(&mut store, log(p, id, ""), Error::InvalidProject);
+    store
+        .set_project_archived(change(&archived.version), p, false)
+        .unwrap();
+    sprint(&mut store, SprintAction::End { project_id: p, id });
+    reject(&mut store, log(p, id, ""), Error::SprintChanged);
+    reject(
+        &mut store,
+        SprintAction::RemoveSession {
+            project_id: p,
+            id,
+            session_id,
+        },
+        Error::SprintChanged,
+    );
+    let next = sprint(&mut store, plan(p, None, true, &[(a, false)]));
+    let project = next
+        .projects
+        .iter()
+        .find(|project| project.id == p.to_string())
+        .unwrap();
+    assert!(project.sprints[0].sessions.is_empty());
+    assert_eq!(
+        project.sprints[1].sessions,
+        saved.projects[0].sprints[0].sessions
+    );
+}
+
+#[test]
+fn a_damaged_session_or_one_in_a_draft_cannot_be_imported() {
+    let root = tempdir().unwrap();
+    let mut store = Store::open(&root.path().join("live")).unwrap();
+    let p = project(&mut store, "Search");
+    let a = add(&mut store, p, "Search");
+    let started = sprint(&mut store, plan(p, None, true, &[(a, false)]));
+    let before = sprint(&mut store, log(p, current(&started), "Saved"));
+    for (i, sql) in [
+        "UPDATE sprints SET started_at_ms = NULL",
+        "UPDATE work_sessions SET logged_at_ms = 0",
+        "UPDATE work_sessions SET logged_rev = 999",
+        "UPDATE work_sessions SET id = 'bad'",
+        "UPDATE work_sessions SET note = 'bad' || char(0)",
+        "UPDATE work_sessions SET note = CAST(x'ff' AS TEXT)",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let file = root.path().join(format!("damaged-{i}.agility"));
+        store.create_backup(&file).unwrap();
+        Connection::open(&file).unwrap().execute_batch(sql).unwrap();
+        assert_eq!(
+            store.preview_restore(&file).unwrap_err(),
+            Error::InvalidBackup,
+            "{sql}"
+        );
+    }
+    assert_eq!(store.home().unwrap().projects, before.projects);
+}

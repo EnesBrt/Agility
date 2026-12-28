@@ -22,6 +22,7 @@ pub enum Error {
     InvalidScope,
     MissingEssential,
     SprintChanged,
+    InvalidSessionNote,
     InvalidTask,
     InvalidCheck,
     DuplicateCheck,
@@ -181,6 +182,7 @@ pub struct Preview {
     pub archived_tasks: i64,
     pub sprints: i64,
     pub ended_sprints: i64,
+    pub work_sessions: i64,
 }
 
 pub fn now_ms() -> Result<i64> {

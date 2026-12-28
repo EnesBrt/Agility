@@ -65,6 +65,7 @@ export type Finish =
 
 export type Review = { type: "sessions"; count: number } | { type: "date"; date: string };
 export type Selection = { taskId: string; optional: boolean };
+export type WorkSession = { id: string; loggedAt: number; note: string };
 
 export interface Sprint {
   id: string;
@@ -73,6 +74,7 @@ export interface Sprint {
   review: Review;
   startedAt: number | null;
   endedAt: number | null;
+  sessions: WorkSession[];
   items: (Selection & { titleAtEnd: string | null; stageAtEnd: Stage | null })[];
 }
 
@@ -87,6 +89,8 @@ export type SprintAction =
       start: boolean;
     }
   | { type: "discard"; projectId: string; id: string }
+  | { type: "logSession"; projectId: string; id: string; note: string }
+  | { type: "removeSession"; projectId: string; id: string; sessionId: string }
   | { type: "end"; projectId: string; id: string };
 
 export interface Project {
@@ -131,6 +135,7 @@ export interface Preview {
   archivedTasks: number;
   sprints: number;
   endedSprints: number;
+  workSessions: number;
 }
 
 export type ProjectInput = Pick<Project, "name" | "goal"> & { id?: string; definition?: string[] };
@@ -170,6 +175,7 @@ const messages: Record<string, string> = {
     "Choose open tasks from this project and keep completed sprint tasks in their original groups.",
   missingEssential: "Choose at least one essential task before starting a sprint.",
   sprintChanged: "The current sprint changed. Reopen the sprint to see the latest plan.",
+  invalidSessionNote: "Remove unsupported characters from the session note and try again.",
   invalidTask: "Check that the task has a title and belongs to an active project.",
   invalidCheck: "Check that each item has a name on one line and that the task is still open.",
   duplicateCheck: "This check is already on the list. Give it a different name.",

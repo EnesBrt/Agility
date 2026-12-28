@@ -129,6 +129,7 @@ async function scenario(initial: Home) {
   if (home.appearance === "light" && first.stage === "in_progress") {
     check(first.pausedAt && home.resumeId === first.id, "restart lost the paused task");
     check(sprint.startedAt === null, "draft started by itself");
+    check(!sprint.sessions.length, "session in draft");
     await click("Sprint", ".rail");
     await click("Continue planning");
     await click("Start sprint", ".sprint-form");
@@ -136,6 +137,14 @@ async function scenario(initial: Home) {
       () => document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow") === "0",
       "draft did not start",
     );
+    await click("Log session", ".sprint-head");
+    await until(() => !!document.querySelector(".session-form textarea"), "missing session editor");
+    const log = document.querySelector<HTMLTextAreaElement>(".session-form textarea")!;
+    fireEvent.input(log, { target: { value: "Checked keyboard order" } });
+    await click("Log session", ".session-form");
+    await until(() => !!document.querySelector(".session-log"), "missing first session");
+    home = await workspace.load();
+    check(home.focusId === null && home.resumeId === first.id, "logging changed the paused task");
     await click("Home", ".rail");
     await click("Resume task", ".hero-actions");
     await click("Edit note", ".sheet");
@@ -163,6 +172,10 @@ async function scenario(initial: Home) {
     return;
   }
   check(first.pausedAt === null, "invented pause");
+  check(
+    sprint.sessions.length === 1 && sprint.sessions[0]?.note === "Checked keyboard order",
+    "incorrect session log after restart",
+  );
   if (home.appearance === "dark") {
     check(sprint.startedAt && !sprint.endedAt, "lost active sprint on interruption");
     check(
@@ -217,6 +230,19 @@ async function scenario(initial: Home) {
       () => document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow") === "1",
       "missing sprint progress",
     );
+    await click("Log session", ".sprint-head");
+    await click("Log session", ".session-form");
+    await until(
+      () => document.querySelector(".sprint-target")?.textContent?.includes("2 of 5") === true,
+      "missing extra session",
+    );
+    document.querySelector<HTMLElement>(".session-log summary")!.click();
+    document.querySelector<HTMLButtonElement>('[aria-label="Remove session 2"]')!.click();
+    await click("Remove session", ".sheet");
+    await until(
+      () => document.querySelector(".sprint-target")?.textContent?.includes("1 of 5") === true,
+      "session correction failed",
+    );
     check(
       document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuemax") === "1",
       "optional task counted as essential",
@@ -248,6 +274,7 @@ async function scenario(initial: Home) {
   const next = project.sprints[0];
   check(
     next?.number === 2 &&
+      !next.sessions.length &&
       next.startedAt === null &&
       next.goal === "Continue exporting" &&
       next.items.length === 1 &&

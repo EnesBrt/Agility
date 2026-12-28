@@ -139,7 +139,14 @@ try {
   for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 3);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 4);
+    assert.deepEqual(
+      db
+        .prepare("SELECT s.number, w.note FROM work_sessions w JOIN sprints s ON w.sprint_id = s.id")
+        .all()
+        .map((row) => [row.number, row.note]),
+      [[1, "Checked keyboard order"]],
+    );
     assert.equal(db.prepare("SELECT count(*) AS n FROM projects").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM tasks").get().n, 3);
     assert.equal(db.prepare("SELECT stage FROM tasks WHERE number=1").get().stage, "done");
@@ -186,7 +193,7 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, completion and carry-over.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, completion and carry-over.",
   );
 } finally {
   for (const folder of [assets, root]) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });

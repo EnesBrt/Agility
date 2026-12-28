@@ -12,7 +12,10 @@ use tempfile::tempdir;
 use uuid::Uuid;
 
 use super::Store;
-use crate::domain::{Change, Details, Error, Kind, Priority, ProjectInput, Stage, TaskAction};
+use crate::domain::{
+    Change, Details, Error, Home, Kind, Priority, ProjectInput, Review, Selection, SprintAction,
+    Stage, TaskAction,
+};
 
 fn change(store: &Store) -> Change {
     Change {
@@ -50,6 +53,32 @@ fn move_last(store: &mut Store) {
             },
         )
         .unwrap();
+}
+
+fn start_sprint(store: &mut Store) -> Home {
+    let home = store.home().unwrap();
+    let project = &home.projects[0];
+    let items = project
+        .tasks
+        .iter()
+        .map(|task| Selection {
+            task_id: task.id.parse().unwrap(),
+            optional: false,
+        })
+        .collect();
+    store
+        .sprint_action(
+            change(store),
+            SprintAction::Save {
+                project_id: project.id.parse().unwrap(),
+                id: None,
+                goal: "Save all selected cards".into(),
+                review: Review::Sessions { count: 5 },
+                items,
+                start: true,
+            },
+        )
+        .unwrap()
 }
 
 const CRASH: i32 = 86;
@@ -96,17 +125,6 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
             .unwrap();
     }
     if phase == "sprint" {
-        use crate::domain::{Review, Selection, SprintAction};
-        let home = store.home().unwrap();
-        let project = &home.projects[0];
-        let items = project
-            .tasks
-            .iter()
-            .map(|task| Selection {
-                task_id: task.id.parse().unwrap(),
-                optional: false,
-            })
-            .collect();
         store
             .db
             .update_hook(Some(|event: Action, _: &str, table: &str, _: i64| {
@@ -115,20 +133,31 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
                 }
             }))
             .unwrap();
+        start_sprint(&mut store);
+        panic!("sprint interruption did not fire");
+    }
+    if phase == "session" {
+        let home = store.home().unwrap();
+        let project = &home.projects[0];
+        store
+            .db
+            .update_hook(Some(|event: Action, _: &str, table: &str, _: i64| {
+                if table == "work_sessions" && event == Action::SQLITE_INSERT {
+                    process::exit(CRASH);
+                }
+            }))
+            .unwrap();
         store
             .sprint_action(
                 change(&store),
-                SprintAction::Save {
+                SprintAction::LogSession {
                     project_id: project.id.parse().unwrap(),
-                    id: None,
-                    goal: "Save all selected cards".into(),
-                    review: Review::Sessions { count: 5 },
-                    items,
-                    start: true,
+                    id: project.sprints[0].id.parse().unwrap(),
+                    note: "Interrupted".repeat(4096),
                 },
             )
             .unwrap();
-        panic!("sprint interruption did not fire");
+        panic!("session interruption did not fire");
     }
     if phase == "checklist" {
         let id = store.home().unwrap().projects[0].tasks[0]
@@ -200,7 +229,7 @@ fn interrupted_writes_reopen_as_one_complete_board() {
     let initial = store.home().unwrap();
     drop(store);
 
-    for phase in ["move", "checklist", "sprint", "restore", "committed"] {
+    let interrupted = |phase: &str| {
         let result = Command::new(env::current_exe().unwrap())
             .args([
                 "--exact",
@@ -217,7 +246,10 @@ fn interrupted_writes_reopen_as_one_complete_board() {
         if phase != "committed" {
             assert!(live.join("workspace.sqlite3-journal").is_file());
         }
-        let reopened = Store::open(&live).unwrap().home().unwrap();
+        Store::open(&live).unwrap().home().unwrap()
+    };
+    for phase in ["move", "checklist", "sprint", "restore", "committed"] {
+        let reopened = interrupted(phase);
         if phase == "committed" {
             let mut expected = initial.projects[0].tasks.iter().collect::<Vec<_>>();
             expected.rotate_right(1);
@@ -231,6 +263,10 @@ fn interrupted_writes_reopen_as_one_complete_board() {
             assert_eq!(reopened.version.revision, initial.version.revision);
         }
     }
+    let started = start_sprint(&mut Store::open(&live).unwrap());
+    let reopened = interrupted("session");
+    assert_eq!(reopened.projects, started.projects);
+    assert_eq!(reopened.version.revision, started.version.revision);
 }
 
 #[test]

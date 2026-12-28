@@ -55,7 +55,7 @@ export function RecoveryDialog({
 
 type Totals = Pick<
   Preview,
-  "projects" | "archivedProjects" | "tasks" | "archivedTasks" | "sprints" | "endedSprints"
+  "projects" | "archivedProjects" | "tasks" | "archivedTasks" | "sprints" | "endedSprints" | "workSessions"
 >;
 
 function totals(home: Home): Totals {
@@ -67,11 +67,13 @@ function totals(home: Home): Totals {
     archivedTasks: 0,
     sprints: 0,
     endedSprints: 0,
+    workSessions: 0,
   };
   for (const project of projects) {
     counts.tasks += project.tasks.length;
     counts.sprints += project.sprints.length;
     counts.endedSprints += project.sprints.filter((sprint) => sprint.endedAt !== null).length;
+    for (const sprint of project.sprints) counts.workSessions += sprint.sessions.length;
     for (const task of project.tasks) if (task.archived) counts.archivedTasks++;
   }
   return counts;
@@ -93,6 +95,7 @@ function SummaryRow({ label, data }: { label: string; data: Totals }) {
         {data.sprints}
         <small>{data.endedSprints} ended</small>
       </td>
+      <td>{data.workSessions}</td>
     </tr>
   );
 }
@@ -126,6 +129,7 @@ export function RestoreDialog({
             <th scope="col">Projects</th>
             <th scope="col">Tasks</th>
             <th scope="col">Sprints</th>
+            <th scope="col">Sessions</th>
           </tr>
         </thead>
         <tbody>

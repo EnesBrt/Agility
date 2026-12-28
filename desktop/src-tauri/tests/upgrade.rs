@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v3-")
+                .starts_with("before-v4-")
         })
         .collect()
 }
@@ -138,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 3);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 4);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();
@@ -228,4 +228,58 @@ fn malformed_legacy_files_are_never_migrated() {
         Error::InvalidBackup
     );
     assert!(store.home().unwrap().projects.is_empty());
+}
+
+fn legacy_sprints(path: &Path, portable: bool) {
+    legacy(path, portable);
+    let db = Connection::open(path).unwrap();
+    db.execute_batch(include_str!("../migrations/002_checklists.sql"))
+        .unwrap();
+    db.execute_batch(include_str!("../migrations/003_sprints.sql"))
+        .unwrap();
+    db.execute_batch(
+        "PRAGMA user_version = 3;
+         INSERT INTO sprints VALUES
+            ('4e09c509-ed72-4c67-befc-bf68ad542e3b','bfecfd69-c47d-4733-a72f-fd28d970cb1e',1,'Use the board',NULL,'2027-02-28',10,11),
+            ('b57a0872-a252-4ebb-bbdc-4c15e9343487','bfecfd69-c47d-4733-a72f-fd28d970cb1e',2,'Try recovery',5,NULL,12,NULL);
+         INSERT INTO sprint_items VALUES
+            ('4e09c509-ed72-4c67-befc-bf68ad542e3b','d15a44ea-e9ec-47dc-9008-e04cd9f22d0d',1,'Original title','ready'),
+            ('b57a0872-a252-4ebb-bbdc-4c15e9343487','d15a44ea-e9ec-47dc-9008-e04cd9f22d0d',0,NULL,NULL);",
+    ).unwrap();
+}
+
+#[test]
+fn version_three_keeps_active_and_closed_sprints_without_assuming_any_work_was_logged() {
+    let tmp = tempdir().unwrap();
+    let live = tmp.path().join("live");
+    fs::create_dir(&live).unwrap();
+    legacy_sprints(&live.join(LIVE), false);
+    let old = tmp.path().join("sprints.agility");
+    legacy_sprints(&old, true);
+    let original = fs::read(&old).unwrap();
+    let home = Store::open(&live).unwrap().home().unwrap();
+    let plans = &home.projects[0].sprints;
+    assert_eq!(plans.len(), 2);
+    assert!(plans.iter().all(|s| s.sessions.is_empty()));
+    assert_eq!(plans[0].goal, "Try recovery");
+    assert_eq!(plans[0].started_at, Some(12));
+    assert_eq!(
+        plans[1].items[0].title_at_end.as_deref(),
+        Some("Original title")
+    );
+    assert_eq!(plans[1].items[0].stage_at_end, Some(Stage::Ready));
+    assert_eq!(version(&Connection::open(&copies(&live)[0]).unwrap()), 3);
+    let mut store = Store::open(&tmp.path().join("elsewhere")).unwrap();
+    let preview = store.preview_restore(&old).unwrap();
+    assert_eq!(
+        (
+            preview.sprints,
+            preview.ended_sprints,
+            preview.work_sessions
+        ),
+        (2, 1, 0)
+    );
+    let restored = store.apply_restore(preview.token).unwrap();
+    assert_eq!(plans, &restored.projects[0].sprints);
+    assert_eq!(original, fs::read(old).unwrap());
 }

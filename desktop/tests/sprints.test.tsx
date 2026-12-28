@@ -25,6 +25,7 @@ const active: Sprint = {
   goal,
   startedAt: now,
   endedAt: null,
+  sessions: [],
   review: { type: "sessions", count: 5 },
   items: [first, second],
 };
@@ -344,4 +345,127 @@ test("archiving the last essential task warns first and never shows a finished s
   ]);
   await user.click(button("Board"));
   expect(button(/Sprint 1, Make offline search usable, No essential tasks/)).toBeVisible();
+});
+
+const entry = { id: "3e308b55-257b-4c91-b6f6-06376b8657ce", loggedAt: now, note: "Filter by title works" };
+const logged = { ...active, sessions: [entry] };
+
+test("a session is explicit, retryable and independent of the task progress bar", async () => {
+  const tasks = [search, other];
+  const writes = vi
+    .fn()
+    .mockRejectedValueOnce("full")
+    .mockResolvedValueOnce(board(tasks, logged, "2"));
+  const user = mount(board(tasks, active), writes);
+  await user.click(await findButton("Sprint"));
+  expect(screen.getByText("0 of 5 sessions logged")).toBeVisible();
+  await user.click(button("Log session"));
+  expect(screen.getByRole("textbox", { name: /Session note/ })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(writes).not.toHaveBeenCalled();
+  await user.click(button("Log session"));
+  const dialog = within(screen.getByRole("dialog", { name: "Log a work session" }));
+  const note = dialog.getByRole("textbox");
+  fireEvent.change(note, { target: { value: "  " + entry.note + "  " } });
+  await user.click(dialog.getByRole("button", { name: "Log session" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("disk is full");
+  expect(note).toHaveValue("  " + entry.note + "  ");
+  await user.click(button("Retry"));
+  expect(await screen.findByText("1 of 5 sessions logged")).toBeVisible();
+  expect(writes.mock.calls[0]).toEqual(writes.mock.calls[1]);
+  expect(writes.mock.calls[0]).toMatchObject([
+    "sprint_action",
+    { action: { type: "logSession", id: active.id, projectId, note: entry.note } },
+  ]);
+  expect(screen.getByRole("progressbar", { name: "Essential tasks" })).toHaveAttribute("aria-valuenow", "0");
+  await user.click(screen.getByText("Session log"));
+  expect(screen.getByText(entry.note)).toBeVisible();
+  await user.click(button("Home"));
+  expect(button(/Sprint 1,.*1\/5 sessions/)).toBeVisible();
+  await user.click(button("Board"));
+  expect(button(/Sprint 1,.*1\/5 sessions/)).toBeVisible();
+});
+
+test("reaching and exceeding a session target never closes a sprint or changes a card", async () => {
+  const tasks = [search, other];
+  const target: Sprint = { ...active, review: { type: "sessions", count: 1 } };
+  const one = { ...target, sessions: [entry] };
+  const two = { ...one, sessions: [{ ...entry, note: "", id: "second" }, entry] };
+  const writes = vi.fn().mockResolvedValueOnce(board(tasks, two, "2"));
+  const user = mount(board(tasks, one), writes);
+  await user.click(await findButton(/Target reached/));
+  expect(screen.getByText("Target reached")).toBeVisible();
+  expect(screen.getByText(/1 of 1 session logged/)).toBeVisible();
+  await user.click(button("Log session"));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Log session" }));
+  expect(await screen.findByText(/2 sessions logged · Target 1/)).toBeVisible();
+  expect(screen.getByText("Target reached")).toBeVisible();
+  expect(button(/AG-1, Search, Backlog/)).toBeVisible();
+  expect(writes).toHaveBeenCalledTimes(1);
+  expect(writes.mock.calls[0]?.[1].action).toEqual({
+    type: "logSession",
+    id: active.id,
+    projectId,
+    note: "",
+  });
+});
+
+test("correction confirms the exact entry, supports cancel, and updates the review signal", async () => {
+  const target: Sprint = { ...active, review: { type: "sessions", count: 1 } };
+  const reached = { ...target, sessions: [entry] };
+  const writes = vi.fn().mockResolvedValueOnce(board([search, other], target, "2"));
+  const user = mount(board([search, other], reached), writes);
+  await user.click(await findButton("Sprint"));
+  await user.click(screen.getByText("Session log"));
+  await user.click(button("Remove session 1"));
+  expect(button("Cancel")).toHaveFocus();
+  expect(screen.getByRole("dialog")).toHaveTextContent("also remove its session note");
+  await user.click(button("Cancel"));
+  expect(writes).not.toHaveBeenCalled();
+  await user.click(button("Remove session 1"));
+  await user.click(button("Remove session"));
+  expect(await screen.findByText("0 of 1 session logged")).toBeVisible();
+  expect(screen.queryByText("Target reached")).toBeNull();
+  expect(screen.queryByText("Session log")).toBeNull();
+  expect(writes.mock.calls[0]?.[1].action).toEqual({
+    type: "removeSession",
+    id: active.id,
+    projectId,
+    sessionId: entry.id,
+  });
+});
+
+test("date plans keep their logs and editing a failed note clears the previous retry", async () => {
+  const dated: Sprint = { ...active, review: { type: "date", date: "2031-04-20" } };
+  const tasks = [search, other];
+  const writes = vi
+    .fn()
+    .mockRejectedValueOnce("full")
+    .mockResolvedValueOnce(board(tasks, { ...dated, sessions: [entry] }, "2"));
+  const user = mount(board(tasks, dated), writes);
+  await user.click(await findButton("Sprint"));
+  await user.click(button("Log session"));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Log session" }));
+  expect(await findButton("Retry")).toBeVisible();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: entry.note } });
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Log session" }));
+  expect(await screen.findByText("1 session logged")).toBeVisible();
+  expect(screen.getByText(/Review on/)).toBeVisible();
+  expect(writes.mock.calls[1]?.[1].change.operationId).not.toBe(writes.mock.calls[0]?.[1].change.operationId);
+  expect(writes.mock.calls[1]?.[1].action.note).toEqual(entry.note);
+});
+
+test("drafts cannot log work and past session notes are read-only", async () => {
+  const home = board([done, other], { ...draft, id: "next", goal: "New work", number: 2 });
+  home.projects[0]!.sprints.push({ ...closed, sessions: [entry] });
+  const writes = vi.fn();
+  const user = mount(home, writes);
+  await user.click(await findButton("Sprint"));
+  expect(screen.queryByRole("button", { name: "Log session" })).toBeNull();
+  await user.click(screen.getByText(goal));
+  await user.click(screen.getByText("Session log"));
+  expect(screen.getByText(entry.note)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Remove session/ })).toBeNull();
+  expect(writes).not.toHaveBeenCalled();
 });

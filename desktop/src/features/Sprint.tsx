@@ -8,11 +8,20 @@ import {
   PencilSimple,
   Plus,
 } from "@phosphor-icons/react";
-import type { Project, Sprint, Task } from "../workspace/client";
-import { carryOver, currentSprint, progress, reviewLabel, sprintRows } from "../workspace/sprints";
+import type { Project, Sprint, Task, WorkSession } from "../workspace/client";
+import {
+  carryOver,
+  currentSprint,
+  progress,
+  reviewLabel,
+  sessionCount,
+  sessionTargetReached,
+  sprintRows,
+} from "../workspace/sprints";
 import { checkProgress, stageNames } from "../workspace/view";
 import { StageLabel } from "./Board";
 import { CheckCount } from "./Checks";
+import { SessionLog } from "./WorkSessions";
 
 function indexTasks(project: Project) {
   return new Map(project.tasks.map((task) => [task.id, task]));
@@ -32,12 +41,29 @@ export function SprintStrip({ project, open }: { project: Project; open: () => v
   const status = draft
     ? sprint.items.length + " selected"
     : progressText(progress(sprintRows(sprint, indexTasks(project))));
+  const logged = sprint.sessions.length;
+  const sessionStatus =
+    !draft && logged > 0
+      ? " · " +
+        (sessionTargetReached(sprint)
+          ? "Target reached"
+          : sprint.review.type === "sessions"
+            ? logged + "/" + sprint.review.count + " sessions"
+            : logged + (logged === 1 ? " session" : " sessions"))
+      : "";
   return (
-    <button className="sprint-strip" aria-label={[name, sprint.goal, status].join(", ")} onClick={open}>
+    <button
+      className="sprint-strip"
+      aria-label={[name, sprint.goal, status + sessionStatus].join(", ")}
+      onClick={open}
+    >
       <Flag aria-hidden weight={draft ? "regular" : "fill"} />
       <strong>{name}</strong>
       <span>{sprint.goal}</span>
-      <small>{status}</small>
+      <small>
+        {status}
+        {sessionStatus}
+      </small>
       <ArrowRight aria-hidden />
     </button>
   );
@@ -86,13 +112,25 @@ function TaskList({ title, tasks, onOpen, onMoveDialog }: Interactions & { title
 }
 
 function Target({ sprint }: { sprint: Sprint }) {
-  const calendar = sprint.review.type === "date";
+  const draft = sprint.startedAt === null;
   return (
-    <span className="sprint-target">
-      {calendar ? <CalendarBlank aria-hidden /> : <HourglassMedium aria-hidden />}
-      {calendar ? "Review on " : "Target of "}
-      {reviewLabel(sprint.review)}
-    </span>
+    <>
+      {sprint.review.type === "date" && (
+        <span className="sprint-target">
+          <CalendarBlank aria-hidden />
+          Review on {reviewLabel(sprint.review)}
+        </span>
+      )}
+      {(!draft || sprint.review.type === "sessions") && (
+        <span className="sprint-target">
+          <HourglassMedium aria-hidden />
+          {draft ? "Target of " + reviewLabel(sprint.review) : sessionCount(sprint)}
+          {sprint.endedAt === null && sessionTargetReached(sprint) && (
+            <strong className="target-reached">Target reached</strong>
+          )}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -113,6 +151,7 @@ function PastSprint({ sprint, tasks }: { sprint: Sprint; tasks: Map<string, Task
         <span>{progressText(progress(rows))}</span>
       </summary>
       <Target sprint={sprint} />
+      <SessionLog sprint={sprint} />
       {rows.map(({ task, title, stage, optional }) => (
         <div className="past-task" key={task.id}>
           <small>{task.code}</small>
@@ -129,12 +168,16 @@ export function SprintPage({
   project,
   plan,
   finish,
+  log,
+  remove,
   add,
   ...interactions
 }: Interactions & {
   project: Project;
   plan: () => void;
   finish: (sprint: Sprint) => void;
+  log: (sprint: Sprint) => void;
+  remove: (sprint: Sprint, entry: WorkSession) => void;
   add: () => void;
 }) {
   const sprint = currentSprint(project);
@@ -145,6 +188,7 @@ export function SprintPage({
   const active = sprint?.startedAt != null;
   const stats = progress(rows);
   const complete = stats.total > 0 && stats.done === stats.total;
+  const ready = active && (complete || sessionTargetReached(sprint));
   const remaining = sprint ? 0 : carryOver(project).length;
   const needsTask = !stats.total && !open.length;
   return (
@@ -189,6 +233,11 @@ export function SprintPage({
               </p>
             )}
             <div className="actions">
+              {active && (
+                <button className={ready || needsTask ? "secondary" : "primary"} onClick={() => log(sprint)}>
+                  <Plus aria-hidden /> Log session
+                </button>
+              )}
               {needsTask && (
                 <button className="primary" onClick={add}>
                   <Plus aria-hidden />
@@ -202,11 +251,12 @@ export function SprintPage({
                 <PencilSimple aria-hidden />
                 {active ? "Edit sprint" : "Continue planning"}
               </button>
-              <button className={active && complete ? "primary" : "subtle"} onClick={() => finish(sprint)}>
+              <button className={ready ? "primary" : "subtle"} onClick={() => finish(sprint)}>
                 {active ? "End sprint" : "Discard plan"}
               </button>
             </div>
           </section>
+          {active && <SessionLog key={sprint.id} sprint={sprint} remove={(entry) => remove(sprint, entry)} />}
           <TaskList
             title="Essential"
             tasks={rows.filter((row) => !row.optional).map((row) => row.task)}

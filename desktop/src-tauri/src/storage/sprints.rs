@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::Store;
 use crate::domain::{
     Change, Error, Home, Result, Review, Selection, Sprint, SprintAction, SprintItem, Stage,
-    now_ms, sprint_goal,
+    WorkSession, now_ms, session_note, sprint_goal,
 };
 
 pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
@@ -27,6 +27,18 @@ pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
         });
     }
 
+    let mut sessions: HashMap<String, Vec<WorkSession>> = HashMap::new();
+    let mut log = db.prepare(
+        "SELECT sprint_id, id, logged_at_ms, note FROM work_sessions ORDER BY sprint_id, logged_rev DESC",
+    )?;
+    let mut rows = log.query([])?;
+    while let Some(row) = rows.next()? {
+        sessions.entry(row.get(0)?).or_default().push(WorkSession {
+            id: row.get(1)?,
+            logged_at: row.get(2)?,
+            note: row.get(3)?,
+        });
+    }
     let mut projects: HashMap<String, Vec<Sprint>> = HashMap::new();
     let mut plans = db.prepare(
         "SELECT id, project_id, number, goal, session_target, review_date, started_at_ms, ended_at_ms
@@ -37,6 +49,7 @@ pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
         let id: String = row.get(0)?;
         projects.entry(row.get(1)?).or_default().push(Sprint {
             items: items.remove(&id).unwrap_or_default(),
+            sessions: sessions.remove(&id).unwrap_or_default(),
             id,
             number: row.get(2)?,
             goal: row.get(3)?,
@@ -101,10 +114,12 @@ pub(super) fn remove_from_plan(db: &Connection, id: Uuid, draft_only: bool) -> R
     Ok(())
 }
 
-fn apply(db: &Connection, action: SprintAction) -> Result<()> {
+fn apply(db: &Connection, action: SprintAction, revision: i64) -> Result<()> {
     let project = match &action {
         SprintAction::Save { project_id, .. }
         | SprintAction::End { project_id, .. }
+        | SprintAction::LogSession { project_id, .. }
+        | SprintAction::RemoveSession { project_id, .. }
         | SprintAction::Discard { project_id, .. } => project_id.to_string(),
     };
     if !db
@@ -119,6 +134,13 @@ fn apply(db: &Connection, action: SprintAction) -> Result<()> {
     ).optional()?;
     let active = current.as_ref().is_some_and(|(_, started)| *started);
     let existing = current.map(|(id, _)| id);
+    let require_active = |id: Uuid| {
+        let key = id.to_string();
+        if !active || existing.as_ref() != Some(&key) {
+            return Err(Error::SprintChanged);
+        }
+        Ok(key)
+    };
     match action {
         SprintAction::Save {
             id,
@@ -164,11 +186,32 @@ fn apply(db: &Connection, action: SprintAction) -> Result<()> {
             }
             db.execute("DELETE FROM sprints WHERE id = ?1", [key])?;
         }
-        SprintAction::End { id, .. } => {
-            let key = id.to_string();
-            if !active || existing.as_ref() != Some(&key) {
+        SprintAction::LogSession { id, note, .. } => {
+            let key = require_active(id)?;
+            db.execute(
+                "INSERT INTO work_sessions (id, sprint_id, logged_rev, logged_at_ms, note)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    Uuid::new_v4().to_string(),
+                    key,
+                    revision,
+                    now_ms()?,
+                    session_note(&note)?
+                ],
+            )?;
+        }
+        SprintAction::RemoveSession { id, session_id, .. } => {
+            let key = require_active(id)?;
+            if db.execute(
+                "DELETE FROM work_sessions WHERE id = ?1 AND sprint_id = ?2",
+                params![session_id.to_string(), key],
+            )? != 1
+            {
                 return Err(Error::SprintChanged);
             }
+        }
+        SprintAction::End { id, .. } => {
+            let key = require_active(id)?;
             db.execute(
                 "UPDATE sprint_items SET (title_at_end, stage_at_end) =
                  (SELECT title, stage FROM tasks WHERE id = sprint_items.task_id) WHERE sprint_id = ?1",
@@ -185,6 +228,6 @@ fn apply(db: &Connection, action: SprintAction) -> Result<()> {
 
 impl Store {
     pub fn sprint_action(&mut self, change: Change, action: SprintAction) -> Result<Home> {
-        self.change(change, |db, _| apply(db, action))
+        self.change(change, |db, revision| apply(db, action, revision))
     }
 }

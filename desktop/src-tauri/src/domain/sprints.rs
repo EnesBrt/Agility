@@ -45,6 +45,13 @@ pub(crate) fn sprint_goal(goal: &str) -> Result<&str> {
     Ok(goal.trim())
 }
 
+pub(crate) fn session_note(note: &str) -> Result<&str> {
+    if note.contains('\0') {
+        return Err(Error::InvalidSessionNote);
+    }
+    Ok(note.trim())
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Selection {
@@ -72,6 +79,16 @@ pub enum SprintAction {
         project_id: Uuid,
         id: Uuid,
     },
+    LogSession {
+        project_id: Uuid,
+        id: Uuid,
+        note: String,
+    },
+    RemoveSession {
+        project_id: Uuid,
+        id: Uuid,
+        session_id: Uuid,
+    },
     Discard {
         project_id: Uuid,
         id: Uuid,
@@ -89,6 +106,14 @@ pub struct SprintItem {
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct WorkSession {
+    pub id: String,
+    pub logged_at: i64,
+    pub note: String,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct Sprint {
     pub id: String,
     pub number: i64,
@@ -97,4 +122,5 @@ pub struct Sprint {
     pub started_at: Option<i64>,
     pub ended_at: Option<i64>,
     pub items: Vec<SprintItem>,
+    pub sessions: Vec<WorkSession>,
 }

@@ -146,13 +146,14 @@
   gap: 0.5rem;
 }
 .sprint-task:hover,
-.sprint-history summary:hover {
+.sprint-history summary:hover,
+.session-log summary:hover {
   background: var(--wash);
 }
-.sprint-history details {
+.sprint-history > details {
   border-bottom: 1px solid var(--line);
 }
-.sprint-history summary {
+.sprint-history > details > summary {
   cursor: pointer;
   font-size: 1.13rem;
   display: grid;
@@ -161,24 +162,28 @@
   gap: 0.9rem;
   padding: 1rem 0.75rem;
 }
-.sprint-history summary::-webkit-details-marker {
+.sprint-history summary::-webkit-details-marker,
+.session-log summary::-webkit-details-marker {
   display: none;
 }
-.sprint-history summary:focus-visible {
+.sprint-history summary:focus-visible,
+.session-log summary:focus-visible {
   outline: 3px solid var(--accent);
 }
-.sprint-history summary > svg {
+.sprint-history summary > svg,
+.session-log summary > svg {
   transform: rotate(-90deg);
   color: var(--accent);
 }
-.sprint-history details[open] summary > svg {
+.sprint-history details[open] > summary > svg,
+.session-log[open] > summary > svg {
   transform: none;
 }
-.sprint-history summary strong {
+.sprint-history > details > summary strong {
   display: block;
   margin-top: 0.15rem;
 }
-.sprint-history summary > span:last-child {
+.sprint-history > details > summary > span:last-child {
   font-size: 1rem;
   color: var(--muted);
 }
@@ -191,6 +196,68 @@
 }
 .past-task:last-child {
   border-bottom: none;
+}
+
+/* Completed work sessions */
+.sprint-target {
+  flex-wrap: wrap;
+}
+.sprint-caption .target-reached,
+.session-caption {
+  color: var(--accent);
+  font-weight: 600;
+}
+.target-reached {
+  background: var(--wash);
+  padding: 0.2rem 0.65rem;
+  border-radius: 1rem;
+  font-size: 1rem;
+}
+.session-log {
+  border-bottom: 1px solid var(--line);
+}
+.session-log summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.95rem 0.75rem;
+  cursor: pointer;
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.session-log summary small {
+  margin-left: auto;
+  font-weight: 450;
+}
+.session-log ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.75rem;
+  max-height: min(19rem, 42dvh);
+  overflow: auto;
+  scroll-padding: 0.5rem;
+}
+.session-log li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 0.8rem 0 0.8rem 1.75rem;
+  gap: 1rem;
+}
+.session-log li time {
+  color: var(--muted);
+  margin-left: 0.8rem;
+  font-size: 0.98rem;
+}
+.session-log li p {
+  margin-top: 0.4rem;
+  white-space: pre-wrap;
+  font-size: 1.08rem;
+}
+.session-log .icon {
+  color: var(--muted);
 }
 
 /* Sprint planner */

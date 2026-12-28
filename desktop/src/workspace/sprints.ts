@@ -40,6 +40,23 @@ export function reviewLabel(review: Review) {
   });
 }
 
+export function sessionTargetReached(sprint: Sprint) {
+  return sprint.review.type === "sessions" && sprint.sessions.length >= sprint.review.count;
+}
+
+export function sessionCount(sprint: Sprint) {
+  const count = sprint.sessions.length;
+  const target = sprint.review.type === "sessions" ? sprint.review.count : null;
+  if (target !== null && count <= target) {
+    return count + " of " + target + (target === 1 ? " session logged" : " sessions logged");
+  }
+  return (
+    count +
+    (count === 1 ? " session logged" : " sessions logged") +
+    (target === null ? "" : " · Target " + target)
+  );
+}
+
 export function sprintRows(sprint: Sprint, tasks: Map<string, Task>) {
   return sprint.items.flatMap((item) => {
     const task = tasks.get(item.taskId);

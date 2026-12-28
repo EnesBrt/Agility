@@ -417,7 +417,7 @@ export function Settings({
         <h2>Backup and recovery</h2>
         <p>
           Save a copy to move your workspace to another computer. Backups include archived work, saved notes,
-          sprint drafts and past sprints in plain text. Keep them in a private location.
+          sprint plans and session logs in plain text. Keep them in a private location.
         </p>
         <div className="actions">
           <button className="primary" disabled={!!drafts.length} onClick={backup}>

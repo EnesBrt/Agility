@@ -2,7 +2,7 @@ use rusqlite::Connection;
 use uuid::Uuid;
 
 use super::{MIGRATIONS, STEPS};
-use crate::domain::{Error, Fields, Result, Review, check_label, sprint_goal};
+use crate::domain::{Error, Fields, Result, Review, check_label, session_note, sprint_goal};
 
 const APPLICATION_ID: i64 = 0x41474C59;
 // UTC millisecond timestamps through the end of year 9999.
@@ -137,7 +137,29 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 3 {
         sprints(db)?;
     }
+    if version >= 4 {
+        sessions(db)?;
+    }
     Ok(version)
+}
+
+fn sessions(db: &Connection) -> Result<()> {
+    verify(
+        !db.prepare(
+            "SELECT 1 FROM work_sessions w JOIN sprints s ON s.id = w.sprint_id
+         WHERE s.started_at_ms IS NULL OR w.logged_at_ms NOT BETWEEN 1 AND ?1
+            OR w.logged_rev > (SELECT revision FROM workspace_meta)",
+        )?
+        .exists([MAX_TIME])?,
+    )?;
+    let mut stmt = db.prepare("SELECT id, note FROM work_sessions")?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let note: String = row.get(1)?;
+        verify(valid_id(&id) && session_note(&note) == Ok(note.as_str()))?;
+    }
+    Ok(())
 }
 
 fn sprints(db: &Connection) -> Result<()> {

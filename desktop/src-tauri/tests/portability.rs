@@ -22,6 +22,20 @@ use tempfile::tempdir;
 const FILE: &str = "transfer.agility";
 const RECEIPT: &str = "receipt.json";
 
+fn log_session(store: &mut Store, home: &Home, note: &str) -> Home {
+    let project = &home.projects[0];
+    store
+        .sprint_action(
+            change(&home.version),
+            SprintAction::LogSession {
+                project_id: project.id.parse().unwrap(),
+                id: project.sprints[0].id.parse().unwrap(),
+                note: note.into(),
+            },
+        )
+        .unwrap()
+}
+
 fn save_note(next: &str) -> Finish {
     Finish::Save {
         note: NoteChange::Replace {
@@ -105,6 +119,7 @@ fn populate(store: &mut Store) {
         )
         .unwrap();
     let completed = commit(store, movement(done, Done, None, None));
+    let completed = log_session(store, &completed, "Verified storage on disk");
     store
         .sprint_action(
             change(&completed.version),
@@ -176,6 +191,8 @@ fn populate(store: &mut Store) {
             },
         )
         .unwrap();
+    let home = log_session(store, &home, "Essai de reprise\n東京");
+    let home = log_session(store, &home, "");
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));
@@ -272,12 +289,14 @@ fn import(directory: &Path, from: &str) {
             },
         )
         .unwrap();
+    let before = log_session(&mut store, &before, "Keep this session on undo");
     let original = contents(root, &before);
 
     let preview = store.preview_restore(&incoming).unwrap();
     assert_eq!(preview.captured_at, receipt["capturedAt"].as_i64().unwrap());
     assert_eq!(preview.first_project.as_deref(), Some("Agilité 🪁"));
     assert_eq!((preview.sprints, preview.ended_sprints), (3, 1));
+    assert_eq!(preview.work_sessions, 3);
     assert_eq!(
         (
             preview.projects,
@@ -315,6 +334,7 @@ fn import(directory: &Path, from: &str) {
     assert_eq!(history.len(), 1);
     let previous = store.preview_recovery(history[0].id).unwrap();
     assert_eq!((previous.sprints, previous.ended_sprints), (1, 0));
+    assert_eq!(previous.work_sessions, 1);
     let recovered = store.apply_restore(previous.token).unwrap();
     assert_eq!(contents(root, &recovered), original);
     assert_eq!(recovered.appearance, Appearance::Light);

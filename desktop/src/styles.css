@@ -499,6 +499,9 @@ header {
   display: block;
   margin-top: 0.25rem;
 }
+.modal:has(.summary) {
+  width: min(100%, 44rem);
+}
 .summary {
   width: 100%;
   border-collapse: collapse;

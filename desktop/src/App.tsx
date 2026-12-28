@@ -10,6 +10,7 @@ import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from
 import { NoteDialog } from "./features/NoteDialog";
 import { SprintPage, SprintStrip } from "./features/Sprint";
 import { SprintDialog } from "./features/SprintDialog";
+import { LogSessionDialog, SessionTime } from "./features/WorkSessions";
 import { currentSprint } from "./workspace/sprints";
 import { NoteSession } from "./workspace/notes";
 import { column, countLabel, locate, pendingChecks, stageNames } from "./workspace/view";
@@ -26,6 +27,7 @@ import {
   type SprintAction,
   type Task,
   type TaskAction,
+  type WorkSession,
 } from "./workspace/client";
 
 type Panel =
@@ -34,6 +36,7 @@ type Panel =
   | { type: "restore"; preview: Preview; copies?: RecoveryCopy[] }
   | { type: "create"; project: Project }
   | { type: "sprint"; project: Project }
+  | { type: "session"; projectId: string; sprint: Sprint }
   | { type: "detail" | "edit" | "move"; id: string }
   | { type: "note"; session: NoteSession; pause: boolean }
   | { type: "confirm"; confirm: Confirmation; back?: Panel };
@@ -385,12 +388,32 @@ export function App() {
       setPanel(undefined);
       setFocus("sprint");
       if (action.type === "end") setNotice("Sprint ended. Your tasks stayed in their columns.");
+      else if (action.type === "logSession") setNotice("Work session logged.");
+      else if (action.type === "removeSession") setNotice("Work session removed.");
       else if (action.type === "discard") setNotice("Sprint draft discarded.");
       else if (!action.start) setNotice("Sprint draft saved.");
       else
         setNotice(
           project && currentSprint(project)?.startedAt != null ? "Sprint updated." : "Sprint started.",
         );
+    });
+  }
+
+  function removeSession(projectId: string, sprint: Sprint, entry: WorkSession) {
+    confirm({
+      title: "Remove session?",
+      message: (
+        <>
+          Remove session {sprint.sessions.length - sprint.sessions.indexOf(entry)}, logged on{" "}
+          <strong>
+            <SessionTime entry={entry} />
+          </strong>{" "}
+          from Sprint {sprint.number}?{entry.note && " This will also remove its session note."} The session
+          count will go down by one.
+        </>
+      ),
+      button: "Remove session",
+      accept: () => saveSprint({ type: "removeSession", projectId, id: sprint.id, sessionId: entry.id }),
     });
   }
 
@@ -669,6 +692,8 @@ export function App() {
               onOpen={inspect}
               onMoveDialog={board.onMoveDialog}
               plan={() => show({ type: "sprint", project })}
+              log={(sprint) => show({ type: "session", projectId: project.id, sprint })}
+              remove={(sprint, entry) => removeSession(project.id, sprint, entry)}
               finish={(sprint) => finishSprint(project, sprint)}
               add={add}
             />
@@ -718,6 +743,16 @@ export function App() {
           {...dialog}
           project={panel.project}
           save={saveSprint}
+          clearError={() => setFailure(undefined)}
+        />
+      )}
+      {panel?.type === "session" && (
+        <LogSessionDialog
+          {...dialog}
+          sprint={panel.sprint}
+          save={(note) =>
+            saveSprint({ type: "logSession", projectId: panel.projectId, id: panel.sprint.id, note })
+          }
           clearError={() => setFailure(undefined)}
         />
       )}

@@ -170,7 +170,7 @@ export function SprintDialog({
               ? date && date < localDay() && !keptDate
                 ? "That date has passed. Choose today or a later day."
                 : "You decide when to end the sprint, even if the date passes."
-              : "This is a planning estimate. Agility doesn’t count sessions yet."}
+              : "Log each session when you finish working. Days away don’t count."}
           </p>
         </div>
         <div className="plan-tasks">
