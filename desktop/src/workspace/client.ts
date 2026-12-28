@@ -7,7 +7,29 @@ export type Stage = (typeof stages)[number];
 export const kinds = ["idea", "feature", "bug"] as const;
 export const priorities = ["low", "normal", "high"] as const;
 
+export const sortNames = {
+  board: "Board order",
+  priority: "Highest priority",
+  title: "Title A–Z",
+  newest: "Newest first",
+  recent: "Last worked on",
+};
+export interface Filters {
+  query: string;
+  projectId: string | null;
+  status: Stage | "all" | "open" | "archived" | "planned";
+  kind: Details["kind"] | null;
+  priority: Details["priority"] | null;
+  label: string | null;
+  sort: keyof typeof sortNames;
+}
+export interface SavedView {
+  id: string;
+  name: string;
+  filters: Filters;
+}
 export interface Details {
+  labels?: string[];
   title: string;
   description: string;
   kind: (typeof kinds)[number];
@@ -29,6 +51,8 @@ export interface TaskCheck {
 }
 
 export interface Task extends Details {
+  labels: string[];
+  createdAt: number;
   id: string;
   code: string;
   stage: Stage;
@@ -42,6 +66,8 @@ export interface Task extends Details {
 }
 
 export type TaskAction =
+  | { type: "saveView"; id?: string; name: string; filters: Filters }
+  | { type: "removeView"; id: string }
   | { type: "add"; projectId: string; details: Details }
   | { type: "edit"; id: string; details: Details }
   | { type: "archive"; id: string; archived: boolean }
@@ -114,6 +140,7 @@ export interface Version {
 }
 
 export interface Home {
+  views: SavedView[];
   version: Version;
   appearance: Appearance;
   projects: Project[];
@@ -183,6 +210,9 @@ const messages: Record<string, string> = {
   missingEssential: "Choose at least one essential task before starting a sprint.",
   sprintChanged: "The current sprint changed. Reopen the sprint to see the latest plan.",
   invalidSessionNote: "Remove unsupported characters from the session note and try again.",
+  invalidLabels: "Separate labels with commas and use each name once.",
+  invalidView: "Check the view name and filters, then try again.",
+  duplicateView: "This view name is in use. Choose a different name.",
   invalidTask: "Check that the task has a title and belongs to an active project.",
   invalidCheck: "Check that each item has a name on one line and that the task is still open.",
   duplicateCheck: "This check is already on the list. Give it a different name.",

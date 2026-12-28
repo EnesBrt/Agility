@@ -14,6 +14,8 @@ export const search: Task = {
   id: "9e13c259-f489-4d0e-bc39-c271e9706092",
   code: "AG-1",
   title: "Search",
+  createdAt: now,
+  labels: [],
   description: "",
   kind: "idea",
   priority: "normal",
@@ -64,6 +66,7 @@ export function snapshot(
     version: { session, revision },
     appearance: "light",
     hasRecovery: false,
+    views: [],
     archivedProjects: [],
     projects: [
       {

@@ -392,17 +392,6 @@
   margin-right: auto;
 }
 @media (max-height: 690px) {
-  .rail {
-    gap: 0.35rem;
-    padding-block: 0.65rem;
-  }
-  .rail button {
-    min-height: 3.8rem;
-    padding-block: 0.25rem;
-  }
-  .mark {
-    width: 3.4rem;
-  }
   .sprint-page {
     padding-block: 1.3rem;
   }

@@ -27,7 +27,7 @@ fn schema(db: &Connection) -> rusqlite::Result<Vec<(String, String, String, Stri
     .collect()
 }
 
-fn valid_id(id: &str) -> bool {
+pub(super) fn valid_id(id: &str) -> bool {
     Uuid::parse_str(id).is_ok_and(|uuid| uuid.to_string() == id)
 }
 
@@ -144,6 +144,10 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     }
     if version >= 5 {
         reviews(db)?;
+    }
+    if version >= 6 {
+        super::search::views(db)?;
+        super::search::labels(db)?;
     }
     Ok(version)
 }

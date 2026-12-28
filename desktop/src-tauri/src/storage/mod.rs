@@ -4,6 +4,7 @@ mod checks;
 mod interruptions;
 mod notes;
 mod read;
+mod search;
 mod sprints;
 mod tasks;
 mod validate;
@@ -28,6 +29,7 @@ static STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/003_sprints.sql")),
     M::up(include_str!("../../migrations/004_work_sessions.sql")),
     M::up(include_str!("../../migrations/005_sprint_reviews.sql")),
+    M::up(include_str!("../../migrations/006_search.sql")),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);
@@ -218,8 +220,10 @@ impl Store {
             tx.query_row("SELECT appearance FROM device_settings", [], |r| r.get(0))?;
         let version = self.version(&tx)?;
         let data = read::projects(&tx)?;
+        let views = search::views(&tx)?;
         tx.commit()?;
         Ok(Home {
+            views,
             projects: data.active,
             archived_projects: data.archived,
             resume_id: data.resume_id,

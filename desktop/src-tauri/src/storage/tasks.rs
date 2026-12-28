@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
-use super::{Activity, Store, checks, sprints};
+use super::{Activity, Store, checks, search, sprints};
 use crate::domain::{
     Change, Details, Error, Home, Result, Stage, TaskAction, insert_before, now_ms,
 };
@@ -111,10 +111,11 @@ fn add(db: &Connection, project_id: Uuid, details: Details) -> Result<()> {
         .optional()?
         .ok_or(Error::InvalidProject)?;
     let position = column(db, &project, Stage::Backlog)?.len();
+    let id = Uuid::new_v4();
     db.execute(
         "INSERT INTO tasks (id, project_id, number, title, description, kind, priority, position, created_at_ms)
         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-        params![Uuid::new_v4().to_string(), project, number, details.title.trim(), details.description,
+        params![id.to_string(), project, number, details.title.trim(), details.description,
                 details.kind.code(), details.priority.code(), slot(position)?, now_ms()?],
     )?;
     db.execute(
@@ -127,6 +128,7 @@ fn add(db: &Connection, project_id: Uuid, details: Details) -> Result<()> {
             project
         ],
     )?;
+    search::set_labels(db, id, details.labels)?;
     check_size(db, &project, Stage::Backlog, position + 1)
 }
 
@@ -236,6 +238,8 @@ impl Store {
     pub fn task_action(&mut self, change: Change, action: TaskAction) -> Result<Home> {
         self.mutate(change, |db, next, activity| {
             match action {
+                TaskAction::SaveView {id,name,filters}=>search::save(db,id,&name,filters)?,
+                TaskAction::RemoveView {id}=>search::remove(db,id)?,
                 TaskAction::Add {project_id, details} => add(db, project_id, details)?,
                 TaskAction::Edit {id,details} => {
                     details.validate()?;
@@ -244,6 +248,7 @@ impl Store {
                         "UPDATE tasks SET title = ?1, description = ?2, kind = ?3, priority = ?4 WHERE id = ?5",
                         params![details.title.trim(), details.description, details.kind.code(), details.priority.code(), id.to_string()],
                     )?;
+                    search::set_labels(db,id,details.labels)?;
                 }
                 TaskAction::Archive {id, archived} => {
                     archive(db, id, archived)?;

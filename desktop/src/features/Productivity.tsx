@@ -103,7 +103,7 @@ export function QuickCapture({
   );
 }
 
-export const pageKeys = ["Home", "Projects", "Backlog", "Board", "Sprint"] as const;
+export const pageKeys = ["Home", "Projects", "Backlog", "Board", "Sprint", "Search"] as const;
 
 export function Shortcuts(dialog: DialogProps) {
   const groups = [
@@ -111,6 +111,7 @@ export function Shortcuts(dialog: DialogProps) {
       "Workspace",
       [
         ["Quick capture", modifier, "N"],
+        ["Search tasks", modifier, "K"],
         ["Create a project", modifier, "Shift", "N"],
         ["Open Settings", modifier, ","],
         ["Keyboard shortcuts", "?"],

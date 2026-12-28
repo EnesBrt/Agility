@@ -4,8 +4,9 @@ mod common;
 
 use agility::{
     domain::{
-        Appearance, Assessment, CheckStatus, Error, Fields, Finish, GoalOutcome, Home, NoteChange,
-        Priority, ProjectInput, Review, Selection, SprintAction, Stage::*, TaskAction,
+        Appearance, Assessment, CheckStatus, Error, Fields, Filters, Finish, GoalOutcome, Home,
+        NoteChange, Priority, ProjectInput, Review, Selection, SprintAction, Stage::*, TaskAction,
+        ViewOrder,
     },
     storage::Store,
 };
@@ -86,6 +87,23 @@ fn populate(store: &mut Store) {
     commit(store, movement(b, Ready, Some(a), None));
     let mut details = input("Keyboard access");
     details.priority = Priority::High;
+    details.labels = vec!["Keyboard".into(), "À vérifier".into()];
+    commit(
+        store,
+        TaskAction::SaveView {
+            id: None,
+            name: "Open checks".into(),
+            filters: Filters {
+                query: "access".into(),
+                project_id: Some(current),
+                status: "open".into(),
+                kind: None,
+                priority: Some(Priority::High),
+                label: Some("À vérifier".into()),
+                sort: ViewOrder::Priority,
+            },
+        },
+    );
     commit(store, TaskAction::Edit { id: a, details });
     commit(
         store,
@@ -247,7 +265,7 @@ fn contents(root: &Path, home: &Home) -> Value {
         .query_row("SELECT workspace_id FROM workspace_meta", [], |r| r.get(0))
         .unwrap();
     json!({
-        "id":id, "revision":home.version.revision, "projects":home.projects,
+        "id":id, "views":home.views, "revision":home.version.revision, "projects":home.projects,
         "archived":home.archived_projects, "resume":home.resume_id,
         "projectDates":rows("SELECT id,created_at_ms,archived_at_ms,last_open_rev,next_task_no FROM projects ORDER BY id"),
         "taskDates":rows("SELECT id,created_at_ms,archived_at_ms,last_focus_rev,position FROM tasks ORDER BY id"),

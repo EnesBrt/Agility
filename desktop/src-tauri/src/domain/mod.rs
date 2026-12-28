@@ -1,6 +1,8 @@
+mod search;
 mod sprints;
 mod tasks;
 
+pub use search::*;
 pub use sprints::*;
 pub use tasks::*;
 
@@ -26,6 +28,9 @@ pub enum Error {
     SprintChanged,
     InvalidSessionNote,
     InvalidTask,
+    InvalidView,
+    DuplicateView,
+    InvalidLabels,
     InvalidCheck,
     DuplicateCheck,
     PendingChecks,
@@ -163,6 +168,7 @@ pub struct Home {
     pub resume_id: Option<String>,
     pub focus_id: Option<String>,
     pub has_recovery: bool,
+    pub views: Vec<SavedView>,
 }
 
 #[derive(Debug, Serialize)]

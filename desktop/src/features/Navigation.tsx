@@ -12,6 +12,7 @@ import {
   Lightning,
   Plus,
   PlusSquare,
+  MagnifyingGlass,
   Stack,
 } from "@phosphor-icons/react";
 import { captureHint, pageKeys } from "./Productivity";
@@ -23,6 +24,7 @@ const pages = {
   Backlog: Stack,
   Board: Kanban,
   Sprint: Flag,
+  Search: MagnifyingGlass,
   Settings: GearSix,
 };
 export type Page = keyof typeof pages;
@@ -48,7 +50,11 @@ export function Navigation({
             key={name}
             aria-current={page === name ? "page" : undefined}
             aria-keyshortcuts={
-              name === "Settings" ? "Meta+, Control+," : "Meta+" + (index + 1) + " Control+" + (index + 1)
+              name === "Settings"
+                ? "Meta+, Control+,"
+                : name === "Search"
+                  ? "Meta+K Control+K Meta+6 Control+6"
+                  : "Meta+" + (index + 1) + " Control+" + (index + 1)
             }
             onClick={() => go(name)}
           >
@@ -93,7 +99,7 @@ export function Toolbar({
   open: (project: Project) => void;
   add: () => void;
 }) {
-  const show = project && page !== "Projects" && page !== "Settings";
+  const show = project && page !== "Projects" && page !== "Settings" && page !== "Search";
   return (
     <header className="topbar">
       {show ? (

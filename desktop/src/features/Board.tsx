@@ -15,6 +15,8 @@ import {
 import { stages, type Stage, type Task, type Project } from "../workspace/client";
 import { checkProgress, column, label, stageNames } from "../workspace/view";
 import { sprintRoles, type SprintRole } from "../workspace/sprints";
+import { Labels } from "./Labels";
+import { matchText } from "../workspace/search";
 import { CheckCount } from "./Checks";
 
 const stageIcons = {
@@ -256,6 +258,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   stageNames[task.stage],
                   ...(task.checks.length ? [checkProgress(task).text] : []),
                   roles.get(task.id)?.label,
+                  ...task.labels,
                 ]
                   .filter(Boolean)
                   .join(", ")}
@@ -281,6 +284,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   <PriorityMark task={task} />
                 </span>
                 <strong>{task.title}</strong>
+                {!compact && <Labels labels={task.labels} limit={2} />}
                 <CheckCount task={task} />
                 {!compact && (
                   <span className="card-details">
@@ -309,10 +313,9 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
   const [query, setQuery] = useState("");
   const { project } = props;
   const roles = sprintRoles(project);
+  const matches = matchText(query);
   const visible = project.tasks.filter(
-    (t) =>
-      (archived ? t.archived : !t.archived && t.stage !== "done") &&
-      (t.code + " " + t.title + " " + t.description).toLowerCase().includes(query.trim().toLowerCase()),
+    (t) => (archived ? t.archived : !t.archived && t.stage !== "done") && matches(t, project),
   );
 
   return (
@@ -379,6 +382,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                       archived ? "Archived" : stageNames[t.stage],
                       ...(t.checks.length ? [checkProgress(t).text] : []),
                       roles.get(t.id)?.label,
+                      ...t.labels,
                     ]
                       .filter(Boolean)
                       .join(", ")}
@@ -393,6 +397,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                     <TaskCode task={t} role={roles.get(t.id)} />
                     <strong>
                       {t.title}
+                      <Labels labels={t.labels} limit={3} />
                       <CheckCount task={t} />
                     </strong>
                     <span>{label(t.kind)}</span>

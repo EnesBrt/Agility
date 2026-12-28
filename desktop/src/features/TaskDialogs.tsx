@@ -27,6 +27,8 @@ import { sprintRoles } from "../workspace/sprints";
 import { Sheet, type DialogProps } from "./Dialog";
 import { StageLabel } from "./Board";
 import { NoteLines, When } from "./NoteLines";
+import { Labels } from "./Labels";
+import { uniqueLabels } from "../workspace/search";
 import { TaskChecks } from "./Checks";
 
 type Submit = (action: TaskAction, onSaved?: () => void) => void;
@@ -80,6 +82,7 @@ export function TaskForm({
     kind: task?.kind ?? "idea",
     priority: task?.priority ?? "normal",
   });
+  const [labels, setLabels] = useState(task?.labels.join(", ") ?? "");
   const update = (part: Partial<Details>) => setDetails({ ...details, ...part });
   const [invalid, setInvalid] = useState(false);
   return (
@@ -92,7 +95,12 @@ export function TaskForm({
             event.currentTarget.querySelector("input")?.focus();
             return;
           }
-          const input = { ...details, title: details.title.trim() };
+          const names = uniqueLabels(labels.split(","));
+          const input = {
+            ...details,
+            title: details.title.trim(),
+            ...(names.length || task?.labels.length ? { labels: names } : {}),
+          };
           submit(
             task
               ? { type: "edit", id: task.id, details: input }
@@ -164,6 +172,19 @@ export function TaskForm({
             </select>
           </label>
         </div>
+        <label>
+          Labels (optional)
+          <input
+            value={labels}
+            disabled={dialog.busy}
+            placeholder="release, desktop, offline"
+            aria-describedby="label-tip"
+            onChange={(e) => setLabels(e.target.value)}
+          />
+        </label>
+        <p className="hint" id="label-tip">
+          Separate labels with commas.
+        </p>
         {dialog.error}
         <footer>
           <button type="button" disabled={dialog.busy} className="secondary" onClick={dialog.close}>
@@ -297,6 +318,7 @@ export function TaskDetail({
           {role && <span className="focus-label">{role.label}</span>}
         </div>
         <h3>{task.title}</h3>
+        <Labels labels={task.labels} />
         {receipt && (
           <p role="status" className="capture-receipt">
             {receipt}

@@ -31,7 +31,7 @@ const config = {
   productName: "Agility Smoke",
   build: { frontendDist: "target/" + id, beforeBuildCommand: null },
   app: {
-    windows: [{ label: "main", title: "Agility Smoke", visible: nativePickers }],
+    windows: [{ label: "main", title: "Agility Smoke", visible: nativePickers, width: 720, height: 500 }],
     security: {
       capabilities: [
         "main",
@@ -149,7 +149,7 @@ try {
   for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 5);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 6);
     assert.deepEqual(
       db
         .prepare(
@@ -171,6 +171,8 @@ try {
         .map((row) => [row.number, row.note]),
       [[1, "Checked keyboard order"]],
     );
+    assert.equal(db.prepare("SELECT count(*) AS n FROM saved_views").get().n, 1);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM task_labels").get().n, 2);
     assert.equal(db.prepare("SELECT count(*) AS n FROM projects").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM tasks").get().n, 3);
     assert.equal(db.prepare("SELECT stage FROM tasks WHERE number=1").get().stage, "done");
@@ -218,8 +220,9 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over and a goal-only sprint.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels and a saved search.",
   );
 } finally {
-  for (const folder of [assets, root]) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  for (const folder of [assets, root])
+    rmSync(folder, { recursive: true, force: true, maxRetries: windows ? 12 : 5 });
 }

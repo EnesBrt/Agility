@@ -31,6 +31,7 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 /// clock changes and JavaScript number rounding must not change the winner.
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
+    let mut labels = super::search::labels(db)?;
     let mut sprints = super::sprints::load(db)?;
     let mut latest = 0;
     let mut definitions =
@@ -57,7 +58,7 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         "SELECT t.id, t.number, t.title, t.description, t.kind, t.priority, t.stage,
                 t.archived_at_ms IS NOT NULL, t.last_focus_at_ms, t.paused_at_ms, t.last_focus_rev,
                 n.saved_at_ms, n.last_result, n.next_action, n.reference,
-                d.drafted_at_ms, d.last_result, d.next_action, d.reference, t.checks_started
+                d.drafted_at_ms, d.last_result, d.next_action, d.reference, t.checks_started,t.created_at_ms
          FROM tasks t LEFT JOIN resume_notes n ON t.id = n.task_id
                       LEFT JOIN note_drafts d ON t.id = d.task_id
          WHERE t.project_id = ?1
@@ -89,6 +90,8 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         while let Some(item) = items.next()? {
             let id: String = item.get(0)?;
             let task = Task {
+                labels: labels.remove(&id).unwrap_or_default(),
+                created_at: item.get(20)?,
                 checks: checks.remove(&id).unwrap_or_default(),
                 checks_started: item.get(19)?,
                 id,

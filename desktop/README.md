@@ -14,7 +14,8 @@ Use **Quick capture** (the lightning bolt) to save a title as an idea in any act
 | Shortcut | Action |
 | --- | --- |
 | Command or Ctrl + N | Quick capture from a page or task details. If there are no projects, create one. |
-| Command or Ctrl + 1 through 5 | Go to Home, Projects, Backlog, Board or Sprint. |
+| Command or Ctrl + 1 through 6 | Go to Home, Projects, Backlog, Board, Sprint or Search. |
+| Command or Ctrl + K | Open Search and focus the query. |
 | ? or F1 | Open the shortcut guide outside text fields and dialogs. |
 | Command or Ctrl + Shift + N | Create a project. |
 | M on a card or row | Choose a column and exact position. |
@@ -25,6 +26,14 @@ Use **Quick capture** (the lightning bolt) to save a title as an idea in any act
 Note drafts save after 500 ms of idle time and when leaving a field. An abrupt stop can lose keystrokes that have not reached disk. Home keeps confirmed text visible while a draft is pending. Use **Continue draft** to finish editing, or **Discard** to keep the last confirmed note. **Settings** lists all pending note drafts, including archived work. Resolve them before creating or restoring a backup.
 
 Use **Projects → Archived** to restore a project with its tasks intact. Use **Backlog → Archived** to return a single task to the end of Backlog with its saved note.
+
+## Find and organize work
+
+Use **Edit task → Labels** to add comma-separated names such as `offline, release`. Repeated names are combined. Backlog and Search look for all the words you type across the project name, task code, title, description, labels and saved resume note. Draft text stays out of results.
+
+**Search** shows tasks across active projects. Combine a project, status, type, priority and label, then sort by board order, priority, title, creation time or last focus. Choose **Archived tasks** to find individual archived cards. Restore an archived project from **Projects** to search it again. Open any result to work on it or press **M** on an active result to move it. Sorting leaves your board untouched.
+
+Choose **Save view** to name a search. **Saved views** always shows current matches. Adjust filters and choose **Update view** or **Save as new**. Deleting a view keeps its tasks. Labels and saved views travel with your workspace backup.
 
 ## Plan a sprint
 
@@ -73,9 +82,9 @@ Backups contain sprint plans, session logs, saved reviews and review drafts, pro
 
 ### Upgrading from an earlier version
 
-Agility v0.2.3 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v5-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.4.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v6-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.2.3 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.4.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 

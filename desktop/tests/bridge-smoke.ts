@@ -96,9 +96,11 @@ async function checkPickers() {
     await until(() => !!document.querySelector('main[aria-busy="true"]'), "Picker did not reopen");
     if (label === "Create backup") {
       await waitForFocus(label, "After native save");
+      const receipt = document.querySelector(".notice")?.textContent;
       check(
-        document.querySelector(".notice")?.textContent?.includes("picker-roundtrip.agility"),
-        "Save path missing",
+        receipt?.toLowerCase().includes("picker-roundtrip.agility"),
+        "Save path missing. Picker returned " +
+          (receipt?.split(/[\\/]/).at(-1)?.slice(0, 72) ?? "no receipt"),
       );
     } else {
       await waitForFocus("Cancel", "Preview");
@@ -376,6 +378,31 @@ async function scenario(initial: Home) {
       () => document.querySelector("#sprint-title")?.textContent === "Continue exporting",
       "carried task was not saved",
     );
+    const rail = document.querySelector<HTMLElement>(".rail");
+    check(
+      rail && rail.scrollHeight <= rail.clientHeight + 1 && rail.scrollWidth <= rail.clientWidth + 1,
+      "sidebar overflow at minimum size",
+    );
+    await click("Search", ".rail");
+    await until(() => !!document.getElementById("global-search"), "missing global search");
+    fireEvent.input(document.getElementById("global-search")!, { target: { value: "AG-3" } });
+    await until(
+      () => document.querySelectorAll(".search-result").length === 1,
+      "search didn't narrow results",
+    );
+    document.querySelector<HTMLButtonElement>(".search-result")!.click();
+    await click("Edit task", ".sheet");
+    await until(() => !!document.querySelector('[aria-describedby="label-tip"]'), "missing label editor");
+    fireEvent.input(document.querySelector('[aria-describedby="label-tip"]')!, {
+      target: { value: "Release, offline, OFFLINE" },
+    });
+    await click("Save changes", ".sheet");
+    await until(() => !!document.querySelector(".search-result .task-labels"), "labels missing after edit");
+    await click("Save view", ".view-actions");
+    await until(() => !!document.querySelector(".sheet input"), "missing view name");
+    fireEvent.input(document.querySelector(".sheet input")!, { target: { value: "Export check" } });
+    await click("Save view", ".sheet");
+    await until(() => !!document.querySelector('[aria-label="Saved views"]'), "saved view not shown");
     await workspace.appearance("light");
     return;
   }
@@ -431,6 +458,20 @@ async function scenario(initial: Home) {
       !goalPlan.assessment &&
       home.focusId === null,
     "incorrect goal sprint",
+  );
+  check(
+    home.views[0]?.name === "Export check" && home.views[0].filters.query === "AG-3",
+    "search did not survive restart",
+  );
+  await click("Search", ".rail");
+  await until(() => !!document.querySelector('[aria-label="Saved views"]'), "saved views did not reopen");
+  fireEvent.change(document.querySelector('[aria-label="Saved views"]')!, {
+    target: { value: home.views[0].id },
+  });
+  await until(() => document.querySelectorAll(".search-result").length === 1, "saved search was not applied");
+  check(
+    document.querySelector(".search-result .task-labels")?.textContent === "Releaseoffline",
+    "labels changed after restart",
   );
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");

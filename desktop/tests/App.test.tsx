@@ -10,6 +10,7 @@ const empty: Home = {
   appearance: "system",
   version: { session: "afc559bd-0506-4830-b66b-e59e34029805", revision: "0" },
   projects: [],
+  views: [],
   archivedProjects: [],
   resumeId: null,
   focusId: null,

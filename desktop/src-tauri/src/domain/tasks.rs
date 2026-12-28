@@ -77,6 +77,8 @@ impl Stage {
 #[derive(Debug, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Details {
+    #[serde(default)]
+    pub labels: Vec<String>,
     pub title: String,
     pub description: String,
     pub kind: Kind,
@@ -103,6 +105,14 @@ impl Details {
     deny_unknown_fields
 )]
 pub enum TaskAction {
+    SaveView {
+        id: Option<Uuid>,
+        name: String,
+        filters: super::Filters,
+    },
+    RemoveView {
+        id: Uuid,
+    },
     Add {
         project_id: Uuid,
         details: Details,
@@ -152,6 +162,8 @@ pub enum TaskAction {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
+    pub labels: Vec<String>,
+    pub created_at: i64,
     pub id: String,
     pub code: String,
     pub title: String,

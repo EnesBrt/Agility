@@ -95,6 +95,7 @@ fn capture_edit_reorder_archive_and_replay_keep_one_stable_card() {
     let unchanged = commit(&mut store, movement(b, Backlog, Some(a), None));
     assert_eq!(before.version, unchanged.version);
     let details = Details {
+        labels: vec![],
         title: "Test search".into(),
         description: "Check café\n👋".into(),
         kind: Kind::Bug,

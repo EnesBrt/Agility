@@ -16,6 +16,7 @@ pub fn change(version: &Version) -> Change {
 
 pub fn input(title: &str) -> Details {
     Details {
+        labels: vec![],
         title: title.into(),
         description: String::new(),
         kind: Kind::Idea,

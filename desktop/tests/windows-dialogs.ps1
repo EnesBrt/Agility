@@ -26,6 +26,8 @@ public static class AgilityPicker {
     [DllImport("user32.dll")]
     static extern IntPtr GetParent(IntPtr hwnd);
     [DllImport("user32.dll")]
+    static extern int GetDlgCtrlID(IntPtr hwnd);
+    [DllImport("user32.dll")]
     static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")]
     static extern bool IsWindowEnabled(IntPtr hwnd);
@@ -34,6 +36,8 @@ public static class AgilityPicker {
     static extern bool EnumChildWindows(IntPtr hwnd, Callback match, IntPtr data);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassName(IntPtr hwnd, StringBuilder buffer, int length);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr hwnd, uint message, int w, IntPtr data);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr SendMessage(IntPtr hwnd, uint message, int w, string text);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -63,7 +67,10 @@ public static class AgilityPicker {
             return true;
         }, IntPtr.Zero);
         if (fields.Count != 1) return false;
-        SendMessage(fields[0], 0x000C, 0, path); // WM_SETTEXT
+        // Replace the selected contents so the dialog gets the normal edit
+        // notification. WM_SETTEXT alone may leave the default name cached.
+        SendMessage(fields[0], 0x00B1, 0, new IntPtr(-1)); // EM_SETSEL
+        SendMessage(fields[0], 0x00C2, 1, path); // EM_REPLACESEL
         var text = new StringBuilder(path.Length + 2);
         SendMessage(fields[0], 0x000D, text.Capacity, text); // WM_GETTEXT
         return text.ToString() == path;
@@ -71,7 +78,23 @@ public static class AgilityPicker {
     public static bool Choose(IntPtr dialog, string title, int pid, bool cancel) {
         if (dialog != Find(title, pid)) return false;
         int id = cancel ? 2 : 1;
-        return PostMessage(dialog, 0x0111, id, GetDlgItem(dialog, id)); // WM_COMMAND
+        IntPtr button = GetDlgItem(dialog, id);
+        if (button == IntPtr.Zero || ClassOf(button) != "Button") {
+            EnumChildWindows(dialog, delegate(IntPtr child, IntPtr data) {
+                if (IsWindowVisible(child) && IsWindowEnabled(child)
+                    && ClassOf(child) == "Button" && GetDlgCtrlID(child) == id) {
+                    button = child;
+                    return false;
+                }
+                return true;
+            }, IntPtr.Zero);
+        }
+        if (button != IntPtr.Zero && ClassOf(button) == "Button" && IsWindowEnabled(button)) {
+            Console.WriteLine("Invoking dialog button " + id);
+            return PostMessage(button, 0x00F5, 0, IntPtr.Zero); // BM_CLICK
+        }
+        Console.WriteLine("Choosing dialog command " + id);
+        return PostMessage(dialog, 0x0111, id, IntPtr.Zero); // WM_COMMAND
     }
 }
 '@
@@ -94,9 +117,16 @@ foreach ($i in 0..3) {
             -not [AgilityPicker]::EnterPath($dialog, $Backup)) {
             throw 'The file name input did not accept the test path.'
         }
-        Start-Sleep -Milliseconds 250
+        Start-Sleep -Milliseconds 550
     }
     if (-not [AgilityPicker]::Choose($dialog, $title, $AppProcessId, $cancel)) {
         throw 'Failed to operate the file dialog.'
+    }
+    if ($i -eq 1) {
+        for ($retry = 0; $retry -lt 50 -and -not (Test-Path -LiteralPath $Backup); $retry++) {
+            Start-Sleep -Milliseconds 100
+        }
+        if (-not (Test-Path -LiteralPath $Backup)) { throw 'The Windows backup file was not created.' }
+        Write-Output 'Verified the Windows backup destination.'
     }
 }

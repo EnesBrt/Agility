@@ -6,6 +6,7 @@ import { RecoveryDialog, RestoreDialog } from "./features/Recovery";
 import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
 import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
+import { SearchPage, ViewDialog, type ViewEditor } from "./features/Search";
 import { QuickCapture, Shortcuts, pageKeys } from "./features/Productivity";
 import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from "./features/TaskDialogs";
 import { NoteDialog } from "./features/NoteDialog";
@@ -25,6 +26,7 @@ import {
   type Project,
   type ProjectInput,
   type RecoveryCopy,
+  type SavedView,
   type Sprint,
   type SprintAction,
   type Task,
@@ -34,6 +36,7 @@ import {
 
 type Panel =
   | { type: "shortcuts" }
+  | { type: "view"; editor: ViewEditor }
   | { type: "project"; project?: Project }
   | { type: "history"; copies: RecoveryCopy[] }
   | { type: "restore"; preview: Preview; copies?: RecoveryCopy[] }
@@ -210,7 +213,11 @@ export function App() {
     // Number-row shortcuts should work on layouts such as French AZERTY.
     const digit = /^Digit[1-9]$/.test(event.code) ? event.code.slice(-1) : event.key;
     const destination = pageKeys[Number(digit) - 1];
-    if (event.shiftKey && event.key.toLowerCase() === "n") {
+    if (!event.shiftKey && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      go("Search");
+      document.querySelector<HTMLInputElement>("#global-search")?.select();
+    } else if (event.shiftKey && event.key.toLowerCase() === "n") {
       event.preventDefault();
       edit();
     } else if (!event.shiftKey && destination) {
@@ -244,7 +251,9 @@ export function App() {
     window.addEventListener("pointerdown", interrupt, true);
     window.addEventListener("keydown", interrupt, true);
     const frame = requestAnimationFrame(() => {
-      const cards = document.querySelectorAll<HTMLElement>(".task-card, .row-title, .sprint-task");
+      const cards = document.querySelectorAll<HTMLElement>(
+        ".task-card, .row-title, .sprint-task, .search-result",
+      );
       const card =
         focus === "sprint"
           ? null
@@ -253,6 +262,7 @@ export function App() {
       const target =
         card ??
         document.getElementById("backlog-title") ??
+        document.getElementById("global-search") ??
         document.getElementById("sprint-title") ??
         content.current;
       if (!interrupted && !document.activeElement?.matches("input, textarea, select")) target?.focus();
@@ -273,7 +283,7 @@ export function App() {
         <button type="button" onClick={() => void load()}>
           Reload
         </button>
-      ) : captureProject || (panel && ["project", "create", "edit", "move"].includes(panel.type)) ? (
+      ) : captureProject || (panel && ["project", "create", "edit", "move", "view"].includes(panel.type)) ? (
         <button type="submit">Retry</button>
       ) : (
         home && (
@@ -394,6 +404,32 @@ export function App() {
       if (!input.id) navigate(updated.resumeId ? "Board" : "Home");
       else setPanel(undefined);
       setNotice(input.id ? "Project updated." : "Project created.");
+    });
+  }
+
+  function saveView(editor: ViewEditor, name: string) {
+    const action: TaskAction = { type: "saveView", id: editor.view?.id, name, filters: editor.filters };
+    void perform(async () => {
+      const updated = await workspace.task(change(action), action);
+      const saved = updated.views.find((v) => v.name === name);
+      if (!saved) throw "staleWorkspace";
+      setHome(updated);
+      retry.current = undefined;
+      setPanel(undefined);
+      editor.saved(saved);
+      setNotice("View saved.");
+    });
+  }
+  function removeView(view: SavedView) {
+    confirm({
+      title: "Delete view?",
+      message: (
+        <>
+          Delete <strong>{view.name}</strong> from saved views? All tasks and labels will stay in place.
+        </>
+      ),
+      button: "Delete view",
+      accept: () => submit({ type: "removeView", id: view.id }),
     });
   }
 
@@ -541,7 +577,8 @@ export function App() {
   function archiveTask(task: Task) {
     const apply = () => submit({ type: "archive", id: task.id, archived: !task.archived });
     if (task.archived) return apply();
-    const plan = project && currentSprint(project);
+    const owner = locate(current, task.id)?.project;
+    const plan = owner && currentSprint(owner);
     const included = plan?.items.some((item) => item.taskId === task.id);
     confirm({
       title: "Archive task?",
@@ -582,10 +619,10 @@ export function App() {
   }
 
   function submit(action: TaskAction, onSaved?: () => void) {
-    const id = "id" in action ? action.id : "";
-    const index = Array.from(document.querySelectorAll(".task-card,.row-title,.sprint-task")).findIndex(
-      (card) => card.id === "task-" + id,
-    );
+    const id = "id" in action ? (action.id ?? "") : "";
+    const index = Array.from(
+      document.querySelectorAll(".task-card,.row-title,.sprint-task,.search-result"),
+    ).findIndex((card) => card.id === "task-" + id);
     void perform(async () => {
       let updated: Home;
       try {
@@ -696,6 +733,9 @@ export function App() {
           setNotice(action.archived ? "Task archived." : "Task restored to Backlog.");
           setFocus({ id, index: Math.max(0, index) });
           break;
+        case "removeView":
+          setNotice("View deleted.");
+          break;
         case "discardDraft":
           setNotice("Draft discarded.");
       }
@@ -756,6 +796,14 @@ export function App() {
                 }, "Creating and checking backup…")
               }
             />
+          ) : page === "Search" ? (
+            <SearchPage
+              home={home}
+              inspect={inspect}
+              move={(task) => show({ type: "move", id: task.id })}
+              edit={(editor) => show({ type: "view", editor })}
+              remove={removeView}
+            />
           ) : !board || !project ? (
             <Welcome
               create={projectProps.create}
@@ -815,6 +863,14 @@ export function App() {
         </div>
       </main>
       {panel?.type === "project" && <ProjectDialog {...dialog} project={panel.project} save={save} />}
+      {panel?.type === "view" && (
+        <ViewDialog
+          {...dialog}
+          view={panel.editor.view}
+          changed={() => setFailure(undefined)}
+          save={(name) => saveView(panel.editor, name)}
+        />
+      )}
       {panel?.type === "shortcuts" && <Shortcuts {...dialog} />}
       {panel?.type === "sprint" && (
         <SprintDialog

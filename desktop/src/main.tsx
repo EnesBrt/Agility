@@ -7,6 +7,7 @@ import "./styles.css";
 import "./features/workflow.css";
 import "./features/checks.css";
 import "./features/sprint.css";
+import "./features/search.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
