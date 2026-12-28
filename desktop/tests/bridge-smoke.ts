@@ -7,6 +7,7 @@ import { NoteSession } from "../src/workspace/notes";
 import { emptyFields } from "../src/workspace/view";
 
 declare const SMOKE_ID: string;
+declare const SMOKE_PICKERS: boolean;
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw Error(message);
@@ -48,6 +49,66 @@ function button(label: string, scope = "body") {
 async function click(label: string, scope?: string) {
   await until(() => Boolean(button(label, scope)), "Missing button " + label);
   button(label, scope)!.click();
+}
+
+// The runner operates only the platform file choosers. Here we check the
+// embedded webview, including focus changes that do not mutate the DOM.
+async function checkPickers() {
+  await click("Settings", ".rail");
+  const before = await workspace.load();
+  const waitForFocus = async (label: string) => {
+    for (let i = 0; i < 400; i++) {
+      const error = document.querySelector('[role="alert"]');
+      if (error) throw Error(error.textContent || "Picker failure");
+      if (!document.querySelector('main[aria-busy="true"]') && button(label) === document.activeElement)
+        return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw Error("Expected focus on " + label + ", got " + document.activeElement?.tagName);
+  };
+  for (const label of ["Create backup", "Restore backup"]) {
+    await until(() => !!button(label), "Missing " + label);
+    const trigger = button(label)!;
+    trigger.focus();
+    trigger.click();
+    await until(
+      () => trigger.disabled || !!document.querySelector('main[aria-busy="true"]'),
+      "Picker did not open",
+    );
+    await waitForFocus(label);
+    check(!document.querySelector(".sheet"), "Cancel opened a preview");
+    trigger.click();
+    await until(() => !!document.querySelector('main[aria-busy="true"]'), "Picker did not reopen");
+    if (label === "Create backup") {
+      await waitForFocus(label);
+      check(
+        document.querySelector(".notice")?.textContent?.includes("picker-roundtrip.agility"),
+        "Save path missing",
+      );
+    } else {
+      await waitForFocus("Cancel");
+      const rows = document.querySelectorAll(".summary tbody tr");
+      check(
+        rows.length === 2 &&
+          rows[0]?.querySelector("td")?.textContent === rows[1]?.querySelector("td")?.textContent,
+        "Unexpected project total",
+      );
+      const cells = (row: Element) =>
+        Array.from(row.querySelectorAll("td"), (cell) => cell.textContent).join("|");
+      check(cells(rows[0]!) === cells(rows[1]!), "Restored totals differ");
+      check(
+        document.querySelector(".backup-project")?.textContent?.includes("Agility"),
+        "Unexpected backup project",
+      );
+      await click("Cancel", ".sheet");
+      await waitForFocus(label);
+    }
+  }
+  const after = await workspace.load();
+  check(
+    after.version.revision === before.version.revision && !after.hasRecovery,
+    "Canceled preview changed data",
+  );
 }
 
 async function scenario(initial: Home) {
@@ -338,6 +399,7 @@ async function scenario(initial: Home) {
       home.focusId === null,
     "incorrect goal sprint",
   );
+  if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");
 }
 

@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { build } from "vite";
+import { checkPickers, nativePickers } from "./test-pickers.mjs";
 
 const windows = process.platform === "win32";
 const id = "io.github.enesbrt.agility.smoke" + randomUUID().replaceAll("-", "");
@@ -30,7 +31,7 @@ const config = {
   productName: "Agility Smoke",
   build: { frontendDist: "target/" + id, beforeBuildCommand: null },
   app: {
-    windows: [{ label: "main", title: "Agility Smoke", visible: false }],
+    windows: [{ label: "main", title: "Agility Smoke", visible: nativePickers }],
     security: {
       capabilities: [
         "main",
@@ -65,16 +66,25 @@ async function launch(executable, checkpoint) {
     },
   });
   const stopped = once(app, "exit");
+  // Only the fourth launch has completed its task notes and can export a backup.
+  let dialogs;
   try {
+    if (checkpoint === "system" && nativePickers) dialogs = checkPickers(app.pid);
     const started = Date.now();
     while (true) {
       assert.equal(app.exitCode, null, "The app exited before completing its checks");
       assert.equal(app.signalCode, null, "The app terminated unexpectedly");
-      assert(Date.now() - started < 60_000, "Timed out at native checkpoint " + checkpoint);
+      assert(
+        Date.now() - started < (dialogs ? 100_000 : 60_000),
+        "Timed out at native checkpoint " + checkpoint,
+      );
+      if (dialogs?.error) throw dialogs.error;
       if (existsSync(join(root, "initialized")) && inspect() === checkpoint) break;
       await delay(200);
     }
+    if (dialogs) await dialogs.finish();
   } finally {
+    dialogs?.dispose();
     if (app.exitCode === null && app.signalCode === null) {
       app.kill(checkpoint === "dark" ? "SIGKILL" : "SIGTERM");
       const force = setTimeout(() => app.kill("SIGKILL"), 5000);
@@ -89,7 +99,7 @@ async function launch(executable, checkpoint) {
 
 try {
   await build({
-    define: { SMOKE_ID: JSON.stringify(id) },
+    define: { SMOKE_ID: JSON.stringify(id), SMOKE_PICKERS: JSON.stringify(nativePickers) },
     build: { outDir: assets },
     plugins: [
       {
