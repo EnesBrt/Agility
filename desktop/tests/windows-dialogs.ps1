@@ -8,11 +8,26 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $AppProcessId -le 0) {
     throw 'An isolated runner is required.'
 }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$desktop = [System.Windows.Automation.AutomationElement]::RootElement
-$children = [System.Windows.Automation.TreeScope]::Children
+# A common dialog owned by a WebView is not necessarily a desktop child in
+# the accessibility tree. Locate the native top-level dialog first.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class AgilityPicker {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr FindWindow(string klass, string title);
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint owner);
+    public static IntPtr Find(string title, int pid) {
+        IntPtr hwnd = FindWindow("#32770", title);
+        uint owner;
+        GetWindowThreadProcessId(hwnd, out owner);
+        return owner == pid ? hwnd : IntPtr.Zero;
+    }
+}
+'@
+Write-Output "Waiting for the smoke workspace's file picker."
 $descendants = [System.Windows.Automation.TreeScope]::Descendants
-$owner = [System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $AppProcessId)
 $buttons = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
     [System.Windows.Automation.ControlType]::Button)
@@ -21,11 +36,11 @@ $inputs = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.ControlType]::Edit)
 
 function Find-AgilityPicker([string]$Title, [int]$Previous) {
-    for ($attempt = 0; $attempt -lt 160; $attempt++) {
-        foreach ($item in $desktop.FindAll($children, $owner)) {
-            if ($item.Current.Name -eq $Title -and $item.Current.NativeWindowHandle -ne $Previous) {
-                return $item
-            }
+    for ($attempt = 0; $attempt -lt 240; $attempt++) {
+        $handle = [AgilityPicker]::Find($Title, $AppProcessId)
+        if ($handle -ne [IntPtr]::Zero -and $handle.ToInt32() -ne $Previous) {
+            Start-Sleep -Milliseconds 300
+            return [System.Windows.Automation.AutomationElement]::FromHandle($handle)
         }
         Start-Sleep -Milliseconds 100
     }

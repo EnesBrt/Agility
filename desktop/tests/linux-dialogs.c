@@ -21,7 +21,7 @@ static Window find_dialog(xdo_t *xdo, int pid, const char *title, Window previou
     query.only_visible = 1;
     query.require = SEARCH_ALL;
     query.searchmask = SEARCH_NAME | SEARCH_PID | SEARCH_ONLYVISIBLE;
-    for (int attempt = 0; attempt < 180; attempt++) {
+    for (int attempt = 0; attempt < 250; attempt++) {
         Window *windows = NULL, result = 0;
         unsigned count = 0;
         require(!xdo_search_windows(xdo, &query, &windows, &count), "window lookup failed");
@@ -48,6 +48,8 @@ int main(int argc, char **argv) {
     require(pid > 0 && argv[2][0] == '/', "invalid test parameters");
     xdo_t *xdo = xdo_new(NULL);
     require(xdo != NULL, "no Xvfb display");
+    Window owner = find_dialog(xdo, pid, "^Agility Smoke$", 0);
+    require(!xdo_focus_window(xdo, owner), "could not activate the app");
     Window dialog = 0;
     for (int i = 0; i < 4; i++) {
         const char *title = i < 2 ? "^Create a backup$" : "^Choose an Agility backup$";
@@ -67,6 +69,9 @@ int main(int argc, char **argv) {
             usleep(300000);
             key(xdo, dialog, "Return");
         }
+        // In Xvfb there is no desktop shell to reactivate the parent.
+        usleep(350000);
+        require(!xdo_focus_window(xdo, owner), "could not reactivate the app");
     }
     xdo_free(xdo);
     return 0;

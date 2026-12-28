@@ -56,37 +56,52 @@ async function click(label: string, scope?: string) {
 async function checkPickers() {
   await click("Settings", ".rail");
   const before = await workspace.load();
-  const waitForFocus = async (label: string) => {
-    for (let i = 0; i < 400; i++) {
+  const waitForFocus = async (label: string, step: string) => {
+    for (let i = 0; i < 320; i++) {
       const error = document.querySelector('[role="alert"]');
       if (error) throw Error(error.textContent || "Picker failure");
       if (!document.querySelector('main[aria-busy="true"]') && button(label) === document.activeElement)
         return;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    throw Error("Expected focus on " + label + ", got " + document.activeElement?.tagName);
+    throw Error(
+      step +
+        " expected " +
+        label +
+        ", got " +
+        document.activeElement?.tagName +
+        ", busy=" +
+        document.querySelector("main")?.getAttribute("aria-busy") +
+        ", inert=" +
+        !!button(label)?.closest("[inert]") +
+        ", notice=" +
+        document.querySelector(".notice")?.textContent?.slice(0, 40),
+    );
   };
   for (const label of ["Create backup", "Restore backup"]) {
     await until(() => !!button(label), "Missing " + label);
     const trigger = button(label)!;
+    // The previous task sheet releases its focus scope on the next frame.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     trigger.focus();
+    await waitForFocus(label, "Before opening");
     trigger.click();
     await until(
       () => trigger.disabled || !!document.querySelector('main[aria-busy="true"]'),
       "Picker did not open",
     );
-    await waitForFocus(label);
+    await waitForFocus(label, "After native cancel");
     check(!document.querySelector(".sheet"), "Cancel opened a preview");
     trigger.click();
     await until(() => !!document.querySelector('main[aria-busy="true"]'), "Picker did not reopen");
     if (label === "Create backup") {
-      await waitForFocus(label);
+      await waitForFocus(label, "After native save");
       check(
         document.querySelector(".notice")?.textContent?.includes("picker-roundtrip.agility"),
         "Save path missing",
       );
     } else {
-      await waitForFocus("Cancel");
+      await waitForFocus("Cancel", "Preview");
       const rows = document.querySelectorAll(".summary tbody tr");
       check(
         rows.length === 2 &&
@@ -101,7 +116,7 @@ async function checkPickers() {
         "Unexpected backup project",
       );
       await click("Cancel", ".sheet");
-      await waitForFocus(label);
+      await waitForFocus(label, "After preview cancel");
     }
   }
   const after = await workspace.load();
