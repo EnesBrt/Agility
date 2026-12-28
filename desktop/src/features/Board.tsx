@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent, KeyboardEvent, RefObject } from "react";
 import {
   ArrowLeft,
@@ -122,12 +122,14 @@ function shortcuts(event: KeyboardEvent, props: BoardProps, task: Task, visible?
 function ScrollColumns({ board, count }: { board: RefObject<HTMLDivElement | null>; count: number }) {
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
+  const measure = useCallback(() => {
+    const node = board.current;
+    if (!node) return;
+    setLeft(node.scrollLeft > 1);
+    setRight(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
+  }, [board]);
   useEffect(() => {
     const node = board.current!;
-    const measure = () => {
-      setLeft(node.scrollLeft > 1);
-      setRight(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
-    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
@@ -136,13 +138,16 @@ function ScrollColumns({ board, count }: { board: RefObject<HTMLDivElement | nul
       observer.disconnect();
       node.removeEventListener("scroll", measure);
     };
-  }, [board, count]);
+  }, [board, count, measure]);
   if (!left && !right) return null;
   function pan(direction: number) {
     const node = board.current!;
     const first = node.children[0]!.getBoundingClientRect();
     const second = node.children[1]!.getBoundingClientRect();
     node.scrollLeft += direction * (second.left - first.left);
+    // WebView2 can defer scroll events until a later paint. Keep both
+    // controls usable even when the next click precedes that event.
+    measure();
   }
   return (
     <div className="column-nav" role="group" aria-label="Scroll board">

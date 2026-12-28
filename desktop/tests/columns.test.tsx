@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { test, expect, vi } from "vitest";
 import type { BoardColumn, Home, Task } from "../src/workspace/client";
 import { defaultColumns } from "../src/workspace/view";
@@ -197,4 +197,35 @@ test("restoring work targets the base backlog and does not count archived cards 
   expect(limitWarnings(before, { type: "archive", id: search.id, archived: true })).toEqual([]);
   expect(limitWarnings(before, { type: "move", id: parked.id, stage: "backlog", columnId: key })).toEqual([]);
   expect(limitWarnings(before, { type: "configureBoard", projectId, columns: defaultColumns() })).toEqual([]);
+});
+
+test("wide boards update both arrows immediately even when the webview delays scroll events", async () => {
+  const writes = vi.fn();
+  const user = mount(extended(snapshot([search, parked])), writes);
+  await user.click(await findButton("Board"));
+  const first = screen.getByRole("region", { name: "Intake" });
+  const second = screen.getByRole("region", { name: "Triage" });
+  const grid = first.parentElement!;
+  Object.defineProperties(grid, { clientWidth: { value: 420 }, scrollWidth: { value: 820 } });
+  vi.spyOn(first, "getBoundingClientRect").mockReturnValue(new DOMRect(12, 0, 180, 400));
+  vi.spyOn(second, "getBoundingClientRect").mockReturnValue(new DOMRect(212, 0, 180, 400));
+  fireEvent.scroll(grid);
+  const left = button("Scroll board left");
+  const right = button("Scroll board right");
+  expect(left).toBeDisabled();
+  expect(right).toBeEnabled();
+  // jsdom updates scrollLeft but does not dispatch native scroll events.
+  await user.click(right);
+  expect(grid.scrollLeft).toBe(200);
+  expect(left).toBeEnabled();
+  await user.click(right);
+  expect(grid.scrollLeft).toBe(400);
+  expect(right).toBeDisabled();
+  await user.click(left);
+  expect(grid.scrollLeft).toBe(200);
+  expect(right).toBeEnabled();
+  grid.scrollLeft = 0;
+  fireEvent.scroll(grid);
+  expect(left).toBeDisabled();
+  expect(writes).not.toHaveBeenCalled();
 });
