@@ -162,7 +162,7 @@ try {
   for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 9);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 10);
     assert.deepEqual(
       db
         .prepare(

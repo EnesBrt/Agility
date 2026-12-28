@@ -259,6 +259,9 @@ fn apply_task(
 ) -> Result<bool> {
     let capacity = workflow::Capacity::watch(db, &action)?;
     match action {
+        TaskAction::Roadmap { project_id, action } => {
+            super::roadmap::apply(db, project_id, action, next)?
+        }
         TaskAction::ConfigureBoard {
             project_id,
             columns,

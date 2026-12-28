@@ -11,6 +11,7 @@ import "./features/search.css";
 import "./features/planning.css";
 import "./features/dependencies.css";
 import "./features/columns.css";
+import "./features/product.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

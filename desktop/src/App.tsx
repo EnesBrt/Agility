@@ -6,6 +6,8 @@ import { RecoveryDialog, RestoreDialog } from "./features/Recovery";
 import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
 import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
+import type { ToolDialog, ToolDialogProps } from "./features/ProjectTools";
+import { Roadmap } from "./features/Roadmap";
 import { WorkflowDialog } from "./features/Workflow";
 import { affectsBoard, limitWarnings, type BoardAction } from "./workspace/workflow";
 import { LinksDialog } from "./features/Dependencies";
@@ -48,6 +50,7 @@ import {
 } from "./workspace/client";
 
 type Panel =
+  | { type: "tool"; render: ToolDialog }
   | { type: "shortcuts" }
   | { type: "workflow"; project: Project }
   | { type: "view"; editor: ViewEditor }
@@ -161,7 +164,11 @@ export function App() {
   }
 
   function go(target: Page) {
-    if (["Backlog", "Board", "Sprint"].includes(target) && project && project.id !== home?.projects[0]?.id) {
+    if (
+      ["Backlog", "Board", "Sprint", "Roadmap"].includes(target) &&
+      project &&
+      project.id !== home?.projects[0]?.id
+    ) {
       open(project, target);
     } else navigate(target);
   }
@@ -300,7 +307,8 @@ export function App() {
           Reload
         </button>
       ) : captureProject ||
-        (panel && ["project", "create", "edit", "move", "view", "links", "workflow"].includes(panel.type)) ? (
+        (panel &&
+          ["project", "create", "edit", "move", "view", "links", "workflow", "tool"].includes(panel.type)) ? (
         <button type="submit">Retry</button>
       ) : (
         home && (
@@ -412,6 +420,18 @@ export function App() {
     }
     return retry.current.request;
   }
+
+  const openDialog = (render: ToolDialog) => show({ type: "tool", render });
+  const saveTool: ToolDialogProps["save"] = (action, notice, after) => {
+    void perform(async () => {
+      const updated = await workspace.task(change(action), action);
+      retry.current = undefined;
+      setHome(updated);
+      setPanel(undefined);
+      setNotice(notice);
+      after?.(updated);
+    });
+  };
 
   function save(input: ProjectInput) {
     void perform(async () => {
@@ -880,7 +900,7 @@ export function App() {
           notice={page === "Sprint" && !panel ? notice : ""}
           capture={capture}
           create={() => edit()}
-          open={(item) => open(item, page === "Sprint" ? "Sprint" : "Board")}
+          open={(item) => open(item, page === "Sprint" || page === "Roadmap" ? page : "Board")}
           add={add}
         />
         {!panel && !captureProject && errorView}
@@ -925,6 +945,8 @@ export function App() {
               restore={() => restore()}
               archived={home.archivedProjects.length ? () => go("Projects") : undefined}
             />
+          ) : page === "Roadmap" ? (
+            <Roadmap key={project.id} project={project} inspect={inspect} openDialog={openDialog} />
           ) : page === "Sprint" ? (
             <SprintPage
               key={project.id}
@@ -983,6 +1005,8 @@ export function App() {
           save={(name) => saveView(panel.editor, name)}
         />
       )}
+      {panel?.type === "tool" &&
+        panel.render({ ...dialog, save: saveTool, changed: () => setFailure(undefined) })}
       {panel?.type === "workflow" && (
         <WorkflowDialog
           {...dialog}

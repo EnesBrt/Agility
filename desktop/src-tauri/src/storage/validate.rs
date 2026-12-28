@@ -155,6 +155,9 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 8 {
         super::dependencies::load(db)?;
     }
+    if version >= 10 {
+        super::roadmap::load(db)?;
+    }
     if version >= 9 {
         super::workflow::load(db)?;
         super::workflow::validate_history(db)?;

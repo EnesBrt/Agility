@@ -1,0 +1,259 @@
+/* Share the available height with the keyboard guide, including short windows. */
+.rail {
+  --items: 9;
+  --pitch: min(6rem, calc((100dvh - clamp(54px, 11vh, 105px)) / var(--items)));
+  gap: clamp(1px, calc(var(--pitch) * 0.085), 0.8rem);
+  padding-block: clamp(5px, 1.1vh, 1.25rem);
+}
+.rail .mark {
+  width: clamp(32px, 7.5vh, 4.1rem);
+  margin: 0;
+}
+.rail button {
+  min-height: calc(var(--pitch) * 0.89);
+  font-size: clamp(12px, calc(var(--pitch) * 0.285), 1.08rem);
+  gap: clamp(0px, calc(var(--pitch) * 0.04), 0.3rem);
+  padding-block: 0;
+}
+.rail svg {
+  width: clamp(16px, calc(var(--pitch) * 0.47), 2rem);
+  height: clamp(16px, calc(var(--pitch) * 0.47), 2rem);
+}
+.product-page {
+  width: 100%;
+  max-width: 92rem;
+  margin-inline: auto;
+}
+.product-page .page-head {
+  margin-bottom: 2.1rem;
+}
+.tool-empty {
+  max-width: 40rem;
+  margin: auto;
+  line-height: 1.55;
+}
+.tool-empty > svg {
+  color: var(--accent);
+  width: 4rem;
+  height: 4rem;
+}
+.tool-empty p,
+.tool-muted {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.tool-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  flex-wrap: wrap;
+}
+.tool-fields {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sheet .tool-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.65rem 0;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.sheet :is(.tool-check, .milestone-line) input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.version-layout {
+  display: grid;
+  grid-template-columns: minmax(10.25rem, 24%) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1.35rem, 3vw, 3.5rem);
+}
+.version-list {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.version-list button,
+.tool-task {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.version-list button {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.version-list button[aria-current] {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+.version-list strong,
+.tool-task strong,
+.tool-task small {
+  max-width: 100%;
+  white-space: normal;
+}
+.version-detail {
+  min-width: 0;
+}
+.version-detail > header small {
+  color: var(--accent);
+  font-weight: 600;
+}
+.version-detail h2 {
+  font: 600 2.4rem/1.18 var(--serif);
+  margin-top: 0.25rem;
+}
+.version-detail h3 {
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  margin-bottom: 1rem;
+}
+.version-detail > section {
+  margin: 1.7rem 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+.version-goals {
+  font-size: 1.25rem;
+  line-height: 1.55;
+  margin: 1rem 0;
+  padding-left: 1.25rem;
+}
+.version-goals li::marker {
+  color: var(--accent);
+}
+.scope-meter {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin: 1.25rem 0;
+}
+.scope-meter progress {
+  min-width: 3rem;
+  flex: 1;
+  accent-color: var(--accent);
+  height: 0.7rem;
+}
+.milestone-list {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0;
+  list-style: none;
+}
+.milestone-list li {
+  display: flex;
+  gap: 0.65rem;
+  line-height: 1.4;
+}
+.milestone-list svg {
+  color: var(--muted);
+}
+.milestone-list svg[weight="fill"],
+.milestone-list svg[aria-label="Complete"] {
+  color: var(--success);
+}
+.coverage {
+  list-style: none;
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+}
+.coverage li {
+  border-inline-start: 3px solid var(--accent);
+  padding: 0.15rem 0 0.15rem 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.32rem 1rem;
+  line-height: 1.4;
+}
+.coverage li strong {
+  color: var(--accent);
+}
+.coverage li span {
+  grid-row: 2;
+}
+.version-task {
+  border-top: 1px solid var(--line);
+  padding: 0.25rem 0;
+  flex-wrap: nowrap;
+}
+.tool-task {
+  flex: 1;
+  padding: 0.7rem;
+}
+.version-task .text-action {
+  flex: none;
+}
+.version-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 40%);
+  gap: 1rem;
+}
+.sheet .version-fields label {
+  margin-bottom: 0;
+}
+.milestone-line {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.55rem 0;
+}
+.scope-picker {
+  margin: 1rem 0;
+  max-height: 19rem;
+  overflow: auto;
+  padding: 0 0.55rem;
+  border-block: 1px solid var(--line);
+}
+.scope-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.scope-choice + .scope-choice {
+  border-top: 1px solid var(--line);
+}
+.scope-choice small {
+  display: block;
+}
+.scope-choice > :last-child:not(:only-child) {
+  flex: none;
+}
+.scope-picker > p {
+  padding: 0.9rem 0;
+}
+@media (max-width: 820px) {
+  .product-page {
+    padding-inline: 1.4rem;
+  }
+  .product-page .page-head h1 {
+    font-size: 2.8rem;
+  }
+  .version-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .version-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
+    gap: 0.75rem;
+  }
+  .version-list button {
+    padding: 0.7rem;
+  }
+}

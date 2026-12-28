@@ -1,5 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { ProductVersion, RoadmapAction } from "./roadmap";
+
 export type Appearance = "system" | "light" | "dark";
 
 export const stages = ["backlog", "ready", "in_progress", "testing", "done"] as const;
@@ -86,6 +88,7 @@ export interface Task extends Details {
 }
 
 export type TaskAction =
+  | { type: "roadmap"; projectId: string; action: RoadmapAction }
   | { type: "configureBoard"; projectId: string; columns: BoardColumn[]; proceedLimit?: boolean }
   | { type: "setCriterion"; id: string; index: number; met: boolean }
   | { type: "saveView"; id?: string; name: string; filters: Filters }
@@ -162,6 +165,7 @@ export interface Project {
   name: string;
   goal: string;
   definition: string[];
+  versions: ProductVersion[];
   sprints: Sprint[];
   openCount: number;
   resumeId: string | null;
@@ -253,6 +257,9 @@ const messages: Record<string, string> = {
   invalidEstimate: "Enter a whole number of minutes greater than zero or leave it blank.",
   invalidCriteria: "Enter a different acceptance criterion on each line.",
   invalidLabels: "Separate labels with commas and use each name once.",
+  invalidVersion: "Use a version name, a valid target date and distinct goals and milestones.",
+  duplicateVersion: "A version already has this name in this project.",
+  versionConflict: "That task is already scheduled. Move it from its current version.",
   invalidView: "Check the view name and filters, then try again.",
   duplicateView: "This view name is in use. Choose a different name.",
   invalidTask: "Check that the task has a title and belongs to an active project.",

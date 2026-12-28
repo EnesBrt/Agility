@@ -108,7 +108,7 @@ export function QuickCapture({
   );
 }
 
-export const pageKeys = ["Home", "Projects", "Backlog", "Board", "Sprint", "Search"] as const;
+export const pageKeys = ["Home", "Projects", "Backlog", "Board", "Sprint", "Search", "Roadmap"] as const;
 
 export function Shortcuts(dialog: DialogProps) {
   const groups = [

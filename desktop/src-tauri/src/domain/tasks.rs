@@ -115,6 +115,10 @@ pub enum TaskAction {
     RemoveView {
         id: Uuid,
     },
+    Roadmap {
+        project_id: Uuid,
+        action: super::RoadmapAction,
+    },
     ConfigureBoard {
         project_id: Uuid,
         columns: Vec<super::BoardColumn>,

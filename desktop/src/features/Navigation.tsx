@@ -13,6 +13,7 @@ import {
   Plus,
   PlusSquare,
   MagnifyingGlass,
+  MapTrifold,
   Stack,
 } from "@phosphor-icons/react";
 import { captureHint, pageKeys } from "./Productivity";
@@ -25,6 +26,7 @@ const pages = {
   Board: Kanban,
   Sprint: Flag,
   Search: MagnifyingGlass,
+  Roadmap: MapTrifold,
   Settings: GearSix,
 };
 export type Page = keyof typeof pages;

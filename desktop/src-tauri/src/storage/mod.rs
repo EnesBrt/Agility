@@ -6,6 +6,7 @@ mod interruptions;
 mod notes;
 mod planning;
 mod read;
+mod roadmap;
 mod search;
 mod sprints;
 mod tasks;
@@ -36,6 +37,7 @@ static STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/007_planning.sql")),
     M::up(include_str!("../../migrations/008_dependencies.sql")),
     M::up(include_str!("../../migrations/009_workflows.sql")),
+    M::up(include_str!("../../migrations/010_roadmap.sql")),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

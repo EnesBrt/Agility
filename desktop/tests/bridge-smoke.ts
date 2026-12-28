@@ -497,6 +497,28 @@ async function scenario(initial: Home) {
     await click("Save view", ".sheet");
     await until(() => !!document.querySelector('[aria-label="Saved views"]'), "saved view not shown");
     await checkWorkflow(second.id, third.id);
+    await click("Roadmap", ".rail");
+    await click("New version", ".product-page");
+    await until(() => !!document.querySelector(".version-fields input"), "missing version form");
+    fireEvent.input(document.querySelector(".version-fields input")!, { target: { value: "Beta" } });
+    fireEvent.input(document.querySelector(".version-form textarea")!, {
+      target: { value: "Export offline" },
+    });
+    await click("Add milestone", ".version-form");
+    await until(() => !!document.querySelector('[aria-label="Milestone 1"]'), "missing milestone");
+    fireEvent.input(document.querySelector('[aria-label="Milestone 1"]')!, {
+      target: { value: "Check backup" },
+    });
+    for (const label of ["Include AG-1", "Include AG-2", "Require AG-2"]) {
+      const selector = '.version-form [aria-label="' + label + '"]';
+      await until(() => !!document.querySelector(selector), "missing " + label);
+      document.querySelector<HTMLInputElement>(selector)!.click();
+    }
+    const planDialog = document.querySelector<HTMLElement>(".version-form")!.closest<HTMLElement>(".modal")!;
+    check(planDialog.scrollWidth <= planDialog.clientWidth + 1, "version form overflow");
+    await click("Create version", ".version-form");
+    await until(() => document.querySelectorAll(".version-task").length === 2, "version scope not saved");
+    check(document.querySelectorAll(".coverage li").length === 2, "wrong sprint coverage");
     await workspace.appearance("light");
     return;
   }
@@ -605,6 +627,15 @@ async function scenario(initial: Home) {
   check(document.querySelector(".child-items")?.textContent?.includes("AG-3"), "wrong subtask");
   document.querySelector<HTMLButtonElement>('.sheet [aria-label="Close"]')!.click();
   await until(() => !document.querySelector(".sheet"), "parent did not close");
+  await click("Roadmap", ".rail");
+  await until(() => !!document.querySelector(".version-detail h2"), "version did not reopen");
+  check(
+    document.querySelector(".version-detail h2")?.textContent === "Beta" &&
+      document.querySelector(".version-detail")?.textContent?.includes("Check backup") &&
+      document.querySelector(".version-detail")?.textContent?.includes("1 of 1 required done"),
+    "lost version details",
+  );
+  check(document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, "roadmap overflow");
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");
 }

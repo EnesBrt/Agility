@@ -1,5 +1,6 @@
 mod dependencies;
 mod planning;
+mod roadmap;
 mod search;
 mod sprints;
 mod tasks;
@@ -7,6 +8,7 @@ mod workflow;
 
 pub use dependencies::*;
 pub use planning::*;
+pub use roadmap::*;
 pub use search::*;
 pub use sprints::*;
 pub use tasks::*;
@@ -25,6 +27,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[serde(rename_all = "camelCase")]
 pub enum Error {
     InvalidProject,
+    InvalidVersion,
+    DuplicateVersion,
+    VersionConflict,
     InvalidSprintGoal,
     InvalidReview,
     MissingOutcome,
@@ -169,6 +174,7 @@ pub struct Project {
     pub name: String,
     pub goal: String,
     pub definition: Vec<String>,
+    pub versions: Vec<ProductVersion>,
     pub sprints: Vec<Sprint>,
     pub open_count: usize,
     pub resume_id: Option<String>,

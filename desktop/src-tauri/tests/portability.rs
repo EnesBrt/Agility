@@ -264,7 +264,7 @@ fn populate(store: &mut Store) {
         .unwrap();
     let home = log_session(store, &home, "Essai de reprise\n東京");
     let home = log_session(store, &home, "");
-    let home = store
+    store
         .sprint_action(
             change(&home.version),
             SprintAction::Review {
@@ -279,6 +279,35 @@ fn populate(store: &mut Store) {
             },
         )
         .unwrap();
+    use agility::domain::{Milestone, ReleasePlan, RoadmapAction, VersionTask};
+    let home = commit(
+        store,
+        TaskAction::Roadmap {
+            project_id: current,
+            action: RoadmapAction::Save {
+                id: None,
+                plan: ReleasePlan {
+                    name: "Preview".into(),
+                    target: Some("2028-02-29".into()),
+                    goals: vec!["Reprise".into(), "東京".into()],
+                    milestones: vec![Milestone {
+                        name: "Storage".into(),
+                        done: true,
+                    }],
+                    scope: vec![
+                        VersionTask {
+                            task_id: active,
+                            required: true,
+                        },
+                        VersionTask {
+                            task_id: a,
+                            required: false,
+                        },
+                    ],
+                },
+            },
+        },
+    );
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));

@@ -14,7 +14,7 @@ Use **Quick capture** (the lightning bolt) to save a title as an idea in any act
 | Shortcut | Action |
 | --- | --- |
 | Command or Ctrl + N | Quick capture from a page or task details. If there are no projects, create one. |
-| Command or Ctrl + 1 through 6 | Go to Home, Projects, Backlog, Board, Sprint or Search. |
+| Command or Ctrl + 1 through 7 | Go to Home, Projects, Backlog, Board, Sprint, Search or Roadmap. |
 | Command or Ctrl + K | Open Search and focus the query. |
 | ? or F1 | Open the shortcut guide outside text fields and dialogs. |
 | Command or Ctrl + Shift + N | Create a project. |
@@ -90,6 +90,14 @@ Reaching the target is a reminder to review. Keep working, adjust the target, or
 
 For example, a sprint to find saved pages offline might finish with all essential cards Done. If accented names still fail, choose **Partly met**, record the missing case under **Product result** and write “Try multilingual data on day one” under **Next time**.
 
+## Plan a version
+
+Open **Roadmap → New version**. Give it a name, add one goal per line and set an optional target date. Add milestones and mark them complete in **Edit version**. Versions with target dates appear first. Each project has its own roadmap.
+
+Select tasks by title, code or label. New selections are required by default. Clear **Required** for optional work. The version list counts all tasks. The detail view shows required progress and the draft, active and closed sprints that contain current scope. A task carried forward can appear in several sprints and counts once in the version.
+
+Use **Move** beside a task to transfer it to another version or leave it unscheduled. This preserves its board position, focus and sprint history. Removing a plan keeps its tasks. A portable backup includes all version plans.
+
 ## Define what Done means
 
 1. Open **Projects** and choose the pencil beside a project. In **Definition of Done**, enter one check per line or choose **Use starter checks**. Leave the field empty to work without a project list.
@@ -108,9 +116,9 @@ Backups include board layouts and limits, task positions, dependencies and block
 
 ### Upgrading from an earlier version
 
-Agility v0.5.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v9-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.6.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v10-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.5.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.6.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 
