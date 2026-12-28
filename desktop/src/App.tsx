@@ -6,6 +6,7 @@ import { RecoveryDialog, RestoreDialog } from "./features/Recovery";
 import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
 import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
+import { QuickCapture, Shortcuts, pageKeys } from "./features/Productivity";
 import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from "./features/TaskDialogs";
 import { NoteDialog } from "./features/NoteDialog";
 import { SprintPage, SprintStrip } from "./features/Sprint";
@@ -32,6 +33,7 @@ import {
 } from "./workspace/client";
 
 type Panel =
+  | { type: "shortcuts" }
   | { type: "project"; project?: Project }
   | { type: "history"; copies: RecoveryCopy[] }
   | { type: "restore"; preview: Preview; copies?: RecoveryCopy[] }
@@ -51,6 +53,8 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string>();
   const [notice, setNotice] = useState("");
+  const [captureProject, setCaptureProject] = useState<string>();
+  const [resetBacklog, setResetBacklog] = useState(0);
   const [failure, setFailure] = useState<{ reason: unknown; retry: () => void }>();
   const error = failure?.reason;
   const [focus, setFocus] = useState<{ id: string; index?: number } | "sprint">();
@@ -108,6 +112,7 @@ export function App() {
           throw reason;
         }
         setPanel(undefined);
+        setCaptureProject(undefined);
         retry.current = undefined;
       }),
     [perform],
@@ -154,12 +159,63 @@ export function App() {
     show({ type: "detail", id: task.id });
   }
 
+  function capture() {
+    if (!project) return edit();
+    setNotice("");
+    setFailure(undefined);
+    setCaptureProject(selected?.project.id ?? project.id);
+  }
+
+  function cancelCapture() {
+    setCaptureProject(undefined);
+    setFailure(undefined);
+  }
+
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!home || working.current || panel || event.altKey || !(event.ctrlKey || event.metaKey)) return;
-    if (event.key.toLowerCase() === "n") {
+    if (
+      !home ||
+      working.current ||
+      captureProject ||
+      event.altKey ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.repeat
+    )
+      return;
+    const command = event.ctrlKey || event.metaKey;
+    if (
+      command &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "n" &&
+      (panel?.type === "detail" || (!panel && !document.querySelector('[role="dialog"]')))
+    ) {
       event.preventDefault();
-      if (event.shiftKey || !project || page === "Projects" || page === "Settings") edit();
-      else add();
+      capture();
+      return;
+    }
+    if (panel || document.querySelector('[role="dialog"]')) return;
+    if (!command) {
+      if (
+        (event.key === "?" || event.key === "F1") &&
+        !(
+          event.target instanceof HTMLElement &&
+          event.target.closest("input,textarea,select,[contenteditable]")
+        )
+      ) {
+        event.preventDefault();
+        show({ type: "shortcuts" });
+      }
+      return;
+    }
+    // Number-row shortcuts should work on layouts such as French AZERTY.
+    const digit = /^Digit[1-9]$/.test(event.code) ? event.code.slice(-1) : event.key;
+    const destination = pageKeys[Number(digit) - 1];
+    if (event.shiftKey && event.key.toLowerCase() === "n") {
+      event.preventDefault();
+      edit();
+    } else if (!event.shiftKey && destination) {
+      event.preventDefault();
+      go(destination);
     } else if (!event.shiftKey && (event.key === "," || event.code === "Comma")) {
       event.preventDefault();
       go("Settings");
@@ -217,7 +273,7 @@ export function App() {
         <button type="button" onClick={() => void load()}>
           Reload
         </button>
-      ) : panel && ["project", "create", "edit", "move"].includes(panel.type) ? (
+      ) : captureProject || (panel && ["project", "create", "edit", "move"].includes(panel.type)) ? (
         <button type="submit">Retry</button>
       ) : (
         home && (
@@ -228,7 +284,7 @@ export function App() {
       )}
     </div>
   );
-  const dialog = { busy, error: errorView, close };
+  const dialog = { busy, error: captureProject ? null : errorView, close };
   const transferStatus = !panel && progress && (
     <div className="notice" role="status">
       {progress}
@@ -338,6 +394,23 @@ export function App() {
       if (!input.id) navigate(updated.resumeId ? "Board" : "Home");
       else setPanel(undefined);
       setNotice(input.id ? "Project updated." : "Project created.");
+    });
+  }
+
+  function saveCapture(projectId: string, title: string) {
+    const action: TaskAction = {
+      type: "add",
+      projectId,
+      details: { title, description: "", kind: "idea", priority: "normal" },
+    };
+    void perform(async () => {
+      const updated = await workspace.task(change(action), action);
+      retry.current = undefined;
+      setHome(updated);
+      setCaptureProject(undefined);
+      const destination = updated.projects.find((p) => p.id === projectId);
+      const task = destination && column(destination, "backlog").at(-1);
+      if (task) setNotice(task.code + " added to Backlog.");
     });
   }
 
@@ -593,7 +666,9 @@ export function App() {
             setNotice(
               task.code + " added to Backlog." + (outsidePlan ? " Edit the plan to include it." : ""),
             );
-            setFocus({ id: task.id, index: page === "Sprint" ? undefined : 0 });
+            if (page === "Backlog") setResetBacklog((value) => value + 1);
+            if (page !== "Home" || !recent)
+              setFocus({ id: task.id, index: page === "Sprint" ? undefined : 0 });
           }
           break;
         }
@@ -639,7 +714,7 @@ export function App() {
 
   return (
     <div className="workspace">
-      <Navigation page={page} go={go} busy={busy} />
+      <Navigation page={page} go={go} busy={busy} shortcuts={() => show({ type: "shortcuts" })} />
       <main ref={content} tabIndex={-1} aria-busy={busy}>
         <Toolbar
           page={page}
@@ -647,14 +722,15 @@ export function App() {
           projects={home.projects}
           busy={busy}
           failed={!!failure}
-          notice={page === "Sprint" ? notice : ""}
+          notice={page === "Sprint" && !panel ? notice : ""}
+          capture={capture}
           create={() => edit()}
           open={(item) => open(item, page === "Sprint" ? "Sprint" : "Board")}
           add={add}
         />
-        {!panel && errorView}
+        {!panel && !captureProject && errorView}
         {transferStatus}
-        {notice && page !== "Sprint" && (
+        {notice && page !== "Sprint" && !panel && (
           <div className="notice" role="status">
             <span>{notice}</span>
             <button className="icon" onClick={() => setNotice("")} aria-label="Dismiss">
@@ -699,7 +775,7 @@ export function App() {
               add={add}
             />
           ) : page === "Backlog" ? (
-            <Backlog key={project.id + "-" + project.tasks.length} {...board} onRestore={archiveTask} />
+            <Backlog key={project.id + "-" + resetBacklog} {...board} onRestore={archiveTask} />
           ) : page === "Board" ? (
             <>
               <header className="page-head board-head">
@@ -739,6 +815,7 @@ export function App() {
         </div>
       </main>
       {panel?.type === "project" && <ProjectDialog {...dialog} project={panel.project} save={save} />}
+      {panel?.type === "shortcuts" && <Shortcuts {...dialog} />}
       {panel?.type === "sprint" && (
         <SprintDialog
           {...dialog}
@@ -778,6 +855,8 @@ export function App() {
           {...selected}
           submit={submit}
           focused={selected.task.id === home.focusId}
+          capture={capture}
+          receipt={notice}
           clearError={() => setFailure(undefined)}
           open={(type) => show({ type, id: selected.task.id })}
           archive={() => archiveTask(selected.task)}
@@ -807,6 +886,17 @@ export function App() {
             } else if (intent.type === "discard") setNotice("Draft discarded.");
             else if (locate(updated, panel.session.task.id)?.task.draft) setNotice("Draft kept locally.");
           }}
+        />
+      )}
+      {captureProject && (
+        <QuickCapture
+          busy={busy}
+          error={errorView}
+          close={cancelCapture}
+          changed={() => setFailure(undefined)}
+          projects={home.projects}
+          initial={captureProject}
+          save={saveCapture}
         />
       )}
       {restoreDialog}

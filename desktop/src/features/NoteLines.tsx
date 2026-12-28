@@ -13,21 +13,23 @@ export function When({ time }: { time: number }) {
   return <time title={date.toLocaleString()}>{age(time, now)}</time>;
 }
 
-export function NoteLines({ note }: { note: Note }) {
+export function NoteLines({ note, nextFirst = false }: { note: Note; nextFirst?: boolean }) {
+  const last = note.lastResult && (
+    <>
+      <dt>Last result</dt>
+      <dd>{note.lastResult}</dd>
+    </>
+  );
   return (
     <dl className="note-lines">
-      {note.lastResult && (
-        <>
-          <dt>Last result</dt>
-          <dd>{note.lastResult}</dd>
-        </>
-      )}
+      {!nextFirst && last}
       {note.nextAction && (
         <>
-          <dt>Next action</dt>
+          <dt className={nextFirst ? "next-action" : undefined}>Next action</dt>
           <dd>{note.nextAction}</dd>
         </>
       )}
+      {nextFirst && last}
       {note.reference && (
         <>
           <dt>Reference</dt>

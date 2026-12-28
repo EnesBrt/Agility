@@ -190,6 +190,13 @@ export function ProjectHome({
             <>
               <div className="context">
                 <StageLabel stage={task.stage} />
+                <button
+                  className="hero-code"
+                  aria-label={"Open task " + task.code}
+                  onClick={() => inspect(task)}
+                >
+                  {task.code}
+                </button>
                 <span>
                   {focused ? (
                     "In focus"
@@ -218,7 +225,7 @@ export function ProjectHome({
               </div>
               <h1>{task.title}</h1>
               {task.note ? (
-                <NoteLines note={task.note} />
+                <NoteLines note={task.note} nextFirst />
               ) : (
                 <p className="missing">No note saved yet. Add a next step to make coming back easier.</p>
               )}

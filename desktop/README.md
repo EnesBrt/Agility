@@ -6,12 +6,16 @@ Agility is a local desktop workspace for solo development. A new installation st
 
 1. Create a project, then choose **New task**. A title alone creates an Idea with Normal priority at the end of Backlog. Open the card to add a description, change its priority or start work.
 2. **Backlog** lists open tasks in board order. **Board** includes Backlog, Ready, In Progress, Testing and Done. Drag a card or open **Move** to change its position. Cards can skip stages, go back for fixes or reopen from Done.
-3. **Pause task** leaves the card in place. Write a last result, next action or plain-text reference if useful. **Home** offers the last task started or resumed across projects. Starting another task while one is in focus asks before switching.
+3. **Pause task** leaves the card in place. Write a last result, next action or plain-text reference if useful. **Home** offers the last task started or resumed across projects, with your next action first. Click the task code to inspect it. Starting another task while one is in focus asks before switching.
 4. **Resume task** opens that card on its board. Completing it removes it from Home and the open count. A restart ends active focus, so returning never records an automatic pause.
+
+Use **Quick capture** (the lightning bolt) to save a title as an idea in any active project's Backlog. Press Enter to save or Escape to cancel. You return to the same view, filter or open task, including any check you were typing. **New task** opens the full form. The **Shortcuts** button in the sidebar shows the available keys.
 
 | Shortcut | Action |
 | --- | --- |
-| Command or Ctrl + N | Capture a task in the current project, or create a project outside a project view. |
+| Command or Ctrl + N | Quick capture from a page or task details. If there are no projects, create one. |
+| Command or Ctrl + 1 through 5 | Go to Home, Projects, Backlog, Board or Sprint. |
+| ? or F1 | Open the shortcut guide outside text fields and dialogs. |
 | Command or Ctrl + Shift + N | Create a project. |
 | M on a card or row | Choose a column and exact position. |
 | Option or Alt + arrow keys on Board or Backlog | Reorder up or down, or move to an adjacent column. |

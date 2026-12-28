@@ -1,4 +1,4 @@
-# Only address dialog controls belonging to the isolated smoke process.
+# Only address native dialog controls belonging to the isolated smoke process.
 param(
     [Parameter(Mandatory)][int]$AppProcessId,
     [Parameter(Mandatory)][string]$Backup
@@ -7,67 +7,96 @@ $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $AppProcessId -le 0) {
     throw 'An isolated runner is required.'
 }
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-# A common dialog owned by a WebView is not necessarily a desktop child in
-# the accessibility tree. Locate the native top-level dialog first.
+
+# The WebView's UI Automation tree can omit native buttons on hosted runners.
+# Address the common dialog by title, process and handle, then use its
+# standard OK / Cancel commands. No keystrokes go to the foreground desktop.
 Add-Type -TypeDefinition @'
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
+using System.Collections.Generic;
 public static class AgilityPicker {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr FindWindow(string klass, string title);
     [DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint owner);
+    [DllImport("user32.dll")]
+    static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+    [DllImport("user32.dll")]
+    static extern IntPtr GetParent(IntPtr hwnd);
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")]
+    static extern bool IsWindowEnabled(IntPtr hwnd);
+    delegate bool Callback(IntPtr child, IntPtr data);
+    [DllImport("user32.dll")]
+    static extern bool EnumChildWindows(IntPtr hwnd, Callback match, IntPtr data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetClassName(IntPtr hwnd, StringBuilder buffer, int length);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr hwnd, uint message, int w, string text);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr hwnd, uint message, int w, StringBuilder text);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern bool PostMessage(IntPtr hwnd, uint message, int w, IntPtr child);
+
     public static IntPtr Find(string title, int pid) {
         IntPtr hwnd = FindWindow("#32770", title);
         uint owner;
         GetWindowThreadProcessId(hwnd, out owner);
-        return owner == pid ? hwnd : IntPtr.Zero;
+        return owner == pid && IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) ? hwnd : IntPtr.Zero;
+    }
+    static string ClassOf(IntPtr hwnd) {
+        var name = new StringBuilder(128);
+        GetClassName(hwnd, name, name.Capacity);
+        return name.ToString();
+    }
+    public static bool EnterPath(IntPtr dialog, string path) {
+        // The file name is a visible, editable combo. Location and search
+        // controls are separate, and the file type selector has no Edit.
+        var fields = new List<IntPtr>();
+        EnumChildWindows(dialog, delegate(IntPtr child, IntPtr data) {
+            if (IsWindowVisible(child) && IsWindowEnabled(child)
+                && ClassOf(child) == "Edit" && ClassOf(GetParent(child)) == "ComboBox")
+                fields.Add(child);
+            return true;
+        }, IntPtr.Zero);
+        if (fields.Count != 1) return false;
+        SendMessage(fields[0], 0x000C, 0, path); // WM_SETTEXT
+        var text = new StringBuilder(path.Length + 2);
+        SendMessage(fields[0], 0x000D, text.Capacity, text); // WM_GETTEXT
+        return text.ToString() == path;
+    }
+    public static bool Choose(IntPtr dialog, string title, int pid, bool cancel) {
+        if (dialog != Find(title, pid)) return false;
+        int id = cancel ? 2 : 1;
+        return PostMessage(dialog, 0x0111, id, GetDlgItem(dialog, id)); // WM_COMMAND
     }
 }
 '@
 Write-Output "Waiting for the smoke workspace's file picker."
-$descendants = [System.Windows.Automation.TreeScope]::Descendants
-$buttons = [System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-    [System.Windows.Automation.ControlType]::Button)
-$inputs = [System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-    [System.Windows.Automation.ControlType]::Edit)
-
-function Find-AgilityPicker([string]$Title, [int]$Previous) {
-    for ($attempt = 0; $attempt -lt 240; $attempt++) {
-        $handle = [AgilityPicker]::Find($Title, $AppProcessId)
-        if ($handle -ne [IntPtr]::Zero -and $handle.ToInt32() -ne $Previous) {
-            Start-Sleep -Milliseconds 300
-            return [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-        }
-        Start-Sleep -Milliseconds 100
-    }
-    throw "The dialog '$Title' did not appear."
-}
-
-$previous = 0
+$previous = [IntPtr]::Zero
 foreach ($i in 0..3) {
     $title = if ($i -lt 2) { 'Create a backup' } else { 'Choose an Agility backup' }
-    $dialog = Find-AgilityPicker $title $previous
-    $previous = $dialog.Current.NativeWindowHandle
+    for ($attempt = 0; $attempt -lt 220; $attempt++) {
+        $dialog = [AgilityPicker]::Find($title, $AppProcessId)
+        if ($dialog -ne [IntPtr]::Zero -and $dialog -ne $previous) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($attempt -eq 220) { throw "The dialog '$title' did not appear." }
+    $previous = $dialog
     Write-Output "Windows picker $($i + 1) of 4 - $title"
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 650
     $cancel = $i % 2 -eq 0
     if (-not $cancel) {
-        $field = $dialog.FindAll($descendants, $inputs) | Where-Object {
-            $_.Current.Name -like 'File name*' -or $_.Current.AutomationId -eq '1148'
-        } | Select-Object -First 1
-        if (-not $field) { throw 'The file name input was not found.' }
-        $value = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-        $value.SetValue($Backup)
-        if ($value.Current.Value -ne $Backup) { throw 'The picker did not accept the test path.' }
+        if ($dialog -ne [AgilityPicker]::Find($title, $AppProcessId) -or
+            -not [AgilityPicker]::EnterPath($dialog, $Backup)) {
+            throw 'The file name input did not accept the test path.'
+        }
+        Start-Sleep -Milliseconds 250
     }
-    $buttonId = if ($cancel) { '2' } else { '1' }
-    $button = $dialog.FindAll($descendants, $buttons) | Where-Object {
-        $_.Current.AutomationId -eq $buttonId -and $_.Current.IsEnabled
-    } | Select-Object -First 1
-    if (-not $button) { throw "Missing dialog button $buttonId." }
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    if (-not [AgilityPicker]::Choose($dialog, $title, $AppProcessId, $cancel)) {
+        throw 'Failed to operate the file dialog.'
+    }
 }

@@ -8,10 +8,13 @@ import {
   GearSix,
   House,
   Kanban,
+  Keyboard,
+  Lightning,
   Plus,
   PlusSquare,
   Stack,
 } from "@phosphor-icons/react";
+import { captureHint, pageKeys } from "./Productivity";
 import type { Project } from "../workspace/client";
 
 const pages = {
@@ -24,17 +27,29 @@ const pages = {
 };
 export type Page = keyof typeof pages;
 
-export function Navigation({ page, go, busy }: { page: Page; go: (target: Page) => void; busy: boolean }) {
+export function Navigation({
+  page,
+  go,
+  busy,
+  shortcuts,
+}: {
+  page: Page;
+  go: (target: Page) => void;
+  busy: boolean;
+  shortcuts: () => void;
+}) {
   return (
     <nav className="rail" aria-label="Workspace" inert={busy}>
       <img className="mark" src="/sapphire-bird.png" alt="Agility" draggable={false} />
-      {(Object.keys(pages) as Page[]).map((name) => {
+      {[...pageKeys, "Settings" as const].map((name, index) => {
         const Icon = pages[name];
         return (
           <button
             key={name}
             aria-current={page === name ? "page" : undefined}
-            aria-keyshortcuts={name === "Settings" ? "Meta+, Control+," : undefined}
+            aria-keyshortcuts={
+              name === "Settings" ? "Meta+, Control+," : "Meta+" + (index + 1) + " Control+" + (index + 1)
+            }
             onClick={() => go(name)}
           >
             <Icon aria-hidden />
@@ -42,6 +57,15 @@ export function Navigation({ page, go, busy }: { page: Page; go: (target: Page) 
           </button>
         );
       })}
+      <button
+        onClick={shortcuts}
+        aria-label="Keyboard shortcuts"
+        aria-keyshortcuts="F1 Shift+/"
+        title="Keyboard shortcuts (?)"
+      >
+        <Keyboard aria-hidden />
+        Shortcuts
+      </button>
     </nav>
   );
 }
@@ -53,6 +77,7 @@ export function Toolbar({
   busy,
   failed,
   notice,
+  capture,
   create,
   open,
   add,
@@ -63,6 +88,7 @@ export function Toolbar({
   busy: boolean;
   failed: boolean;
   notice: string;
+  capture: () => void;
   create: () => void;
   open: (project: Project) => void;
   add: () => void;
@@ -119,11 +145,25 @@ export function Toolbar({
         {!busy && !failed && <CheckCircle weight="fill" aria-hidden />}
         {busy ? "Working…" : failed ? "Check workspace" : notice || "Saved locally"}
       </small>
-      {show && (
-        <button className="add-task" disabled={busy} aria-keyshortcuts="Meta+N Control+N" onClick={add}>
-          <PlusSquare />
-          New task
-        </button>
+      {project && (
+        <div className="top-actions">
+          <button
+            className="icon capture-action"
+            disabled={busy}
+            aria-label="Quick capture"
+            title={captureHint}
+            aria-keyshortcuts="Meta+N Control+N"
+            onClick={capture}
+          >
+            <Lightning aria-hidden />
+          </button>
+          {show && (
+            <button className="add-task" disabled={busy} onClick={add}>
+              <PlusSquare />
+              New task
+            </button>
+          )}
+        </div>
       )}
     </header>
   );

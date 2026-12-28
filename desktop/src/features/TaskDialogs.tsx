@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowsDownUp,
   Check,
+  Lightning,
   NotePencil,
   Pause,
   PencilSimple,
@@ -255,6 +256,8 @@ export function TaskDetail({
   note,
   discard,
   clearError,
+  capture,
+  receipt,
   ...dialog
 }: DialogProps & {
   task: Task;
@@ -266,6 +269,8 @@ export function TaskDetail({
   note: (pause?: boolean) => void;
   discard: () => void;
   clearError: () => void;
+  capture: () => void;
+  receipt: string;
 }) {
   const [editing, setEditing] = useState<TaskCheck | "new">();
   const editCheck = (check?: TaskCheck | "new") => {
@@ -292,6 +297,11 @@ export function TaskDetail({
           {role && <span className="focus-label">{role.label}</span>}
         </div>
         <h3>{task.title}</h3>
+        {receipt && (
+          <p role="status" className="capture-receipt">
+            {receipt}
+          </p>
+        )}
         {task.description && <p className="description">{task.description}</p>}
         <TaskChecks
           task={task}
@@ -339,6 +349,10 @@ export function TaskDetail({
               <button className="subtle" onClick={() => open("move")}>
                 <ArrowsDownUp />
                 Move
+              </button>
+              <button className="subtle" onClick={capture} aria-keyshortcuts="Meta+N Control+N">
+                <Lightning aria-hidden />
+                Quick capture
               </button>
               <button className="subtle" onClick={archive}>
                 <Archive />

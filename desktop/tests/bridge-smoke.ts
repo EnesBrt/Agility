@@ -230,6 +230,24 @@ async function scenario(initial: Home) {
     await until(() => !!button("Continue review", ".sprint-head"), "review draft was not saved");
     await click("Home", ".rail");
     await click("Resume task", ".hero-actions");
+    await click("Add check", ".sheet");
+    await until(() => !!document.querySelector(".check-form input"), "missing new check");
+    const checkField = document.querySelector<HTMLInputElement>(".check-form input")!;
+    fireEvent.input(checkField, { target: { value: "Confirm keyboard focus" } });
+    fireEvent.keyDown(checkField, { key: "n", ctrlKey: true });
+    await until(() => !!document.querySelector(".quick-capture input"), "capture did not open over a task");
+    // A nested focus scope can replace the first autofocus in WebKit.
+    const title = document.querySelector(".quick-capture input");
+    for (let attempt = 0; attempt < 60 && document.activeElement !== title; attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    check(document.activeElement === title, "the quick capture title did not receive focus");
+    await click("Cancel", ".quick-capture");
+    await until(() => !document.querySelector(".quick-capture"), "capture did not close");
+    check(
+      checkField.isConnected && checkField.value === "Confirm keyboard focus",
+      "capture lost the unfinished check",
+    );
+    await click("Cancel", ".check-form");
     await click("Edit note", ".sheet");
     await until(
       () => document.querySelectorAll(".note-form textarea").length === 2,
