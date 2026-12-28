@@ -12,6 +12,8 @@ import {
 import { cleanSearch, searchTasks, uniqueLabels } from "../workspace/search";
 import { label, stageNames } from "../workspace/view";
 import { Sheet, type DialogProps } from "./Dialog";
+import { PlanSummary } from "./Planning";
+import { planText } from "../workspace/planning";
 import { Labels } from "./Labels";
 import { StageLabel } from "./Board";
 
@@ -237,8 +239,11 @@ export function SearchPage({
               label(task.kind),
               label(task.priority) + " priority",
               task.archived ? "Archived" : stageNames[task.stage],
+              planText(task),
               ...task.labels,
-            ].join(", ")}
+            ]
+              .filter(Boolean)
+              .join(", ")}
             onClick={() => inspect(task)}
             aria-keyshortcuts={task.archived ? undefined : "M"}
             onKeyDown={(event) => {
@@ -260,6 +265,7 @@ export function SearchPage({
               <span>
                 {project.name} · {label(task.kind)} · {label(task.priority)} priority
               </span>
+              <PlanSummary task={task} />
               <Labels labels={task.labels} limit={4} />
             </span>
             {task.archived ? <span>Archived</span> : <StageLabel stage={task.stage} />}

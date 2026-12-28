@@ -1,7 +1,9 @@
+mod planning;
 mod search;
 mod sprints;
 mod tasks;
 
+pub use planning::*;
 pub use search::*;
 pub use sprints::*;
 pub use tasks::*;
@@ -31,6 +33,10 @@ pub enum Error {
     InvalidView,
     DuplicateView,
     InvalidLabels,
+    InvalidEstimate,
+    InvalidParent,
+    HasChildren,
+    InvalidCriteria,
     InvalidCheck,
     DuplicateCheck,
     PendingChecks,

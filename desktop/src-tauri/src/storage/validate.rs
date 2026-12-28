@@ -149,6 +149,9 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
         super::search::views(db)?;
         super::search::labels(db)?;
     }
+    if version >= 7 {
+        super::planning::load(db)?;
+    }
     Ok(version)
 }
 

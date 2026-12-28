@@ -16,6 +16,7 @@ import {
   priorities,
   stages,
   type Details,
+  type Plan,
   type Project,
   type Stage,
   type Task,
@@ -29,6 +30,8 @@ import { StageLabel } from "./Board";
 import { NoteLines, When } from "./NoteLines";
 import { Labels } from "./Labels";
 import { uniqueLabels } from "../workspace/search";
+import { Breakdown, PlanFields } from "./Planning";
+import { childLevel, emptyPlan, hasPlan } from "../workspace/planning";
 import { TaskChecks } from "./Checks";
 
 type Submit = (action: TaskAction, onSaved?: () => void) => void;
@@ -68,25 +71,41 @@ export function ConfirmDialog({ confirm, ...dialog }: DialogProps & { confirm: C
 
 export function TaskForm({
   task,
+  parent,
   project,
   submit,
   ...dialog
 }: DialogProps & {
   task?: Task;
+  parent?: Task;
   project: Project;
   submit: Submit;
 }) {
+  const [plan, setPlan] = useState<Plan>(
+    task?.plan ?? (parent ? { ...emptyPlan, level: childLevel(parent), parentId: parent.id } : emptyPlan),
+  );
   const [details, setDetails] = useState<Details>({
     title: task?.title ?? "",
     description: task?.description ?? "",
-    kind: task?.kind ?? "idea",
+    kind: task?.kind ?? (parent ? "feature" : "idea"),
     priority: task?.priority ?? "normal",
   });
   const [labels, setLabels] = useState(task?.labels.join(", ") ?? "");
   const update = (part: Partial<Details>) => setDetails({ ...details, ...part });
   const [invalid, setInvalid] = useState(false);
   return (
-    <Sheet {...dialog} title={task ? "Edit task" : "New task"}>
+    <Sheet
+      {...dialog}
+      title={
+        task
+          ? "Edit task"
+          : parent
+            ? parent.plan.level === "epic"
+              ? "New user story"
+              : "New subtask"
+            : "New task"
+      }
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -98,6 +117,7 @@ export function TaskForm({
           const names = uniqueLabels(labels.split(","));
           const input = {
             ...details,
+            ...(hasPlan(plan) || (task && hasPlan(task.plan)) ? { plan } : {}),
             title: details.title.trim(),
             ...(names.length || task?.labels.length ? { labels: names } : {}),
           };
@@ -185,6 +205,7 @@ export function TaskForm({
         <p className="hint" id="label-tip">
           Separate labels with commas.
         </p>
+        <PlanFields plan={plan} update={setPlan} task={task} project={project} busy={dialog.busy} />
         {dialog.error}
         <footer>
           <button type="button" disabled={dialog.busy} className="secondary" onClick={dialog.close}>
@@ -279,6 +300,8 @@ export function TaskDetail({
   clearError,
   capture,
   receipt,
+  inspect,
+  addChild,
   ...dialog
 }: DialogProps & {
   task: Task;
@@ -292,6 +315,8 @@ export function TaskDetail({
   clearError: () => void;
   capture: () => void;
   receipt: string;
+  inspect: (task: Task) => void;
+  addChild: () => void;
 }) {
   const [editing, setEditing] = useState<TaskCheck | "new">();
   const editCheck = (check?: TaskCheck | "new") => {
@@ -325,6 +350,14 @@ export function TaskDetail({
           </p>
         )}
         {task.description && <p className="description">{task.description}</p>}
+        <Breakdown
+          project={project}
+          task={task}
+          inspect={inspect}
+          addChild={addChild}
+          disabled={dialog.busy || !!editing}
+          submit={submit}
+        />
         <TaskChecks
           task={task}
           project={project}

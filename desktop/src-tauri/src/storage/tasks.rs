@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
-use super::{Activity, Store, checks, search, sprints};
+use super::{Activity, Store, checks, planning, search, sprints};
 use crate::domain::{
     Change, Details, Error, Home, Result, Stage, TaskAction, insert_before, now_ms,
 };
@@ -129,6 +129,7 @@ fn add(db: &Connection, project_id: Uuid, details: Details) -> Result<()> {
         ],
     )?;
     search::set_labels(db, id, details.labels)?;
+    planning::save(db, id, details.plan)?;
     check_size(db, &project, Stage::Backlog, position + 1)
 }
 
@@ -249,6 +250,7 @@ impl Store {
                         params![details.title.trim(), details.description, details.kind.code(), details.priority.code(), id.to_string()],
                     )?;
                     search::set_labels(db,id,details.labels)?;
+                    planning::save(db,id,details.plan)?;
                 }
                 TaskAction::Archive {id, archived} => {
                     archive(db, id, archived)?;
@@ -266,6 +268,7 @@ impl Store {
                 TaskAction::SaveCheck {id, check_id, label} => checks::save(db, id, check_id, &label)?,
                 TaskAction::RemoveCheck {id, check_id} => checks::remove(db, id, check_id)?,
                 TaskAction::SetCheck {id, check_id, status} => checks::set_status(db, id, check_id, status)?,
+                TaskAction::SetCriterion {id,index,met} => planning::mark(db,id,index,met)?,
                 TaskAction::ApplyDefinition {id} => checks::apply_definition(db, id)?,
                 TaskAction::Resume {id, confirm_focus} => {
                     let card = locate(db,id)?;

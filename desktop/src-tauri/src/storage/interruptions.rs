@@ -254,6 +254,7 @@ fn interrupted_writes_reopen_as_one_complete_board() {
                 TaskAction::Add {
                     project_id,
                     details: Details {
+                        plan: Default::default(),
                         labels: vec![],
                         title: format!("Card {number}"),
                         description: "x".repeat(4096),

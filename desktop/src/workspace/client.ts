@@ -28,7 +28,17 @@ export interface SavedView {
   name: string;
   filters: Filters;
 }
+export const levelNames = { task: "Task", epic: "Epic", story: "User story", subtask: "Subtask" };
+export type Level = keyof typeof levelNames;
+export interface Plan {
+  level: Level;
+  parentId: string | null;
+  estimateMinutes: number | null;
+  criteria: { description: string; met: boolean }[];
+}
+
 export interface Details {
+  plan?: Plan;
   labels?: string[];
   title: string;
   description: string;
@@ -51,6 +61,7 @@ export interface TaskCheck {
 }
 
 export interface Task extends Details {
+  plan: Plan;
   labels: string[];
   createdAt: number;
   id: string;
@@ -66,6 +77,7 @@ export interface Task extends Details {
 }
 
 export type TaskAction =
+  | { type: "setCriterion"; id: string; index: number; met: boolean }
   | { type: "saveView"; id?: string; name: string; filters: Filters }
   | { type: "removeView"; id: string }
   | { type: "add"; projectId: string; details: Details }
@@ -210,6 +222,10 @@ const messages: Record<string, string> = {
   missingEssential: "Choose at least one essential task before starting a sprint.",
   sprintChanged: "The current sprint changed. Reopen the sprint to see the latest plan.",
   invalidSessionNote: "Remove unsupported characters from the session note and try again.",
+  invalidParent: "Choose a compatible parent in this project. A subtask needs a task or a user story.",
+  hasChildren: "Move the linked items to a compatible parent before changing this level.",
+  invalidEstimate: "Enter a whole number of minutes greater than zero or leave it blank.",
+  invalidCriteria: "Enter a different acceptance criterion on each line.",
   invalidLabels: "Separate labels with commas and use each name once.",
   invalidView: "Check the view name and filters, then try again.",
   duplicateView: "This view name is in use. Choose a different name.",

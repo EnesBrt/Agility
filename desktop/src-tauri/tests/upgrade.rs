@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v6-")
+                .starts_with("before-v7-")
         })
         .collect()
 }
@@ -138,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 6);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 7);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();

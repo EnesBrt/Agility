@@ -86,6 +86,15 @@ fn populate(store: &mut Store) {
     commit(store, movement(a, Ready, None, None));
     commit(store, movement(b, Ready, Some(a), None));
     let mut details = input("Keyboard access");
+    details.plan = agility::domain::Plan {
+        level: agility::domain::Level::Subtask,
+        parent_id: Some(b),
+        estimate_minutes: Some(95),
+        criteria: vec![agility::domain::Criterion {
+            description: "No keyboard trap".into(),
+            met: true,
+        }],
+    };
     details.priority = Priority::High;
     details.labels = vec!["Keyboard".into(), "À vérifier".into()];
     commit(

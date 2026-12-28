@@ -40,7 +40,7 @@ type Panel =
   | { type: "project"; project?: Project }
   | { type: "history"; copies: RecoveryCopy[] }
   | { type: "restore"; preview: Preview; copies?: RecoveryCopy[] }
-  | { type: "create"; project: Project }
+  | { type: "create"; project: Project; parent?: Task }
   | { type: "sprint"; project: Project }
   | { type: "session"; projectId: string; sprint: Sprint }
   | { type: "review"; project: Project; sprint: Sprint }
@@ -483,7 +483,8 @@ export function App() {
     if (panel?.type === "restore") {
       cancelPreview(panel.preview.token);
     } else {
-      show(panel?.type === "confirm" ? panel.back : undefined);
+      if (panel?.type === "create" && panel.parent) inspect(panel.parent);
+      else show(panel?.type === "confirm" ? panel.back : undefined);
     }
   }
 
@@ -685,6 +686,7 @@ export function App() {
       retry.current = undefined;
       setHome(updated);
       if (
+        action.type === "setCriterion" ||
         action.type === "setCheck" ||
         action.type === "saveCheck" ||
         action.type === "removeCheck" ||
@@ -703,6 +705,10 @@ export function App() {
             setNotice(
               task.code + " added to Backlog." + (outsidePlan ? " Edit the plan to include it." : ""),
             );
+            if (panel?.type === "create" && panel.parent && task.plan.parentId === panel.parent.id) {
+              setPanel({ type: "detail", id: panel.parent.id });
+              break;
+            }
             if (page === "Backlog") setResetBacklog((value) => value + 1);
             if (page !== "Home" || !recent)
               setFocus({ id: task.id, index: page === "Sprint" ? undefined : 0 });
@@ -902,11 +908,16 @@ export function App() {
         />
       )}
       {panel?.type === "confirm" && <ConfirmDialog {...dialog} confirm={panel.confirm} />}
-      {panel?.type === "create" && <TaskForm {...dialog} project={panel.project} submit={submit} />}
+      {panel?.type === "create" && (
+        <TaskForm {...dialog} project={panel.project} parent={panel.parent} submit={submit} />
+      )}
       {panel?.type === "edit" && selected && <TaskForm {...dialog} {...selected} submit={submit} />}
       {panel?.type === "move" && selected && <MoveForm {...dialog} {...selected} submit={submit} />}
       {panel?.type === "detail" && selected && (
         <TaskDetail
+          key={selected.task.id}
+          inspect={inspect}
+          addChild={() => show({ type: "create", project: selected.project, parent: selected.task })}
           {...dialog}
           {...selected}
           submit={submit}

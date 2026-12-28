@@ -16,6 +16,7 @@ export const search: Task = {
   title: "Search",
   createdAt: now,
   labels: [],
+  plan: { level: "task", parentId: null, estimateMinutes: null, criteria: [] },
   description: "",
   kind: "idea",
   priority: "normal",

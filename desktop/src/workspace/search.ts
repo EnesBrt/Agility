@@ -1,4 +1,4 @@
-import { priorities, type Filters, type Project, type Task } from "./client";
+import { levelNames, priorities, type Filters, type Project, type Task } from "./client";
 import { currentSprint } from "./sprints";
 
 export const cleanSearch: Filters = {
@@ -31,6 +31,8 @@ export function matchText(query: string) {
         task.code,
         task.title,
         task.description,
+        task.plan.level !== "task" ? levelNames[task.plan.level] : "",
+        ...task.plan.criteria.map((item) => item.description),
         ...task.labels,
         project.name,
         task.note?.lastResult,

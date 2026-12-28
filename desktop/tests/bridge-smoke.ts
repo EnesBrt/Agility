@@ -396,6 +396,13 @@ async function scenario(initial: Home) {
     fireEvent.input(document.querySelector('[aria-describedby="label-tip"]')!, {
       target: { value: "Release, offline, OFFLINE" },
     });
+    await click("Planning · hierarchy, estimate and criteria", ".sheet");
+    const planFields = document.getElementById("task-plan")!;
+    fireEvent.change(planFields.querySelector("select")!, { target: { value: "subtask" } });
+    await until(() => planFields.querySelectorAll("select").length === 2, "no parent control");
+    fireEvent.change(planFields.querySelectorAll("select")[1]!, { target: { value: second.id } });
+    fireEvent.input(planFields.querySelector("input")!, { target: { value: "45" } });
+    fireEvent.input(planFields.querySelector("textarea")!, { target: { value: "Opens offline" } });
     await click("Save changes", ".sheet");
     await until(() => !!document.querySelector(".search-result .task-labels"), "labels missing after edit");
     await click("Save view", ".view-actions");
@@ -473,6 +480,24 @@ async function scenario(initial: Home) {
     document.querySelector(".search-result .task-labels")?.textContent === "Releaseoffline",
     "labels changed after restart",
   );
+  const planned = home.projects[0]?.tasks.find((task) => task.code === "AG-3");
+  check(
+    planned?.plan.parentId === second.id && planned.plan.estimateMinutes === 45,
+    "lost task hierarchy after restart",
+  );
+  document.querySelector<HTMLButtonElement>(".search-result")!.click();
+  await until(() => !!document.querySelector(".criteria input"), "acceptance criteria unavailable");
+  document.querySelector<HTMLInputElement>(".criteria input")!.click();
+  await until(
+    () =>
+      document.querySelector(".task-breakdown .plan-summary")?.textContent?.includes("1/1 accepted") === true,
+    "acceptance result missing",
+  );
+  document.querySelector<HTMLButtonElement>(".parent-link")!.click();
+  await until(() => !!document.querySelector(".child-items button"), "linked subtask unavailable");
+  check(document.querySelector(".child-items")?.textContent?.includes("AG-3"), "wrong subtask");
+  document.querySelector<HTMLButtonElement>('.sheet [aria-label="Close"]')!.click();
+  await until(() => !document.querySelector(".sheet"), "parent did not close");
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");
 }

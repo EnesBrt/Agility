@@ -78,6 +78,8 @@ impl Stage {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Details {
     #[serde(default)]
+    pub plan: super::Plan,
+    #[serde(default)]
     pub labels: Vec<String>,
     pub title: String,
     pub description: String,
@@ -129,6 +131,11 @@ pub enum TaskAction {
         #[serde(default)]
         skip_pending: bool,
     },
+    SetCriterion {
+        id: Uuid,
+        index: u32,
+        met: bool,
+    },
     SaveCheck {
         id: Uuid,
         check_id: Option<Uuid>,
@@ -162,6 +169,7 @@ pub enum TaskAction {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
+    pub plan: super::Plan,
     pub labels: Vec<String>,
     pub created_at: i64,
     pub id: String,

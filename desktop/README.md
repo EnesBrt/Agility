@@ -29,11 +29,19 @@ Use **Projects → Archived** to restore a project with its tasks intact. Use **
 
 ## Find and organize work
 
-Use **Edit task → Labels** to add comma-separated names such as `offline, release`. Repeated names are combined. Backlog and Search look for all the words you type across the project name, task code, title, description, labels and saved resume note. Draft text stays out of results.
+Use **Edit task → Labels** to add comma-separated names such as `offline, release`. Repeated names are combined. Backlog and Search look for all the words you type across the project name, task code, title, description, labels, planning level, acceptance criteria and saved resume note. Draft text stays out of results.
 
 **Search** shows tasks across active projects. Combine a project, status, type, priority and label, then sort by board order, priority, title, creation time or last focus. Choose **Archived tasks** to find individual archived cards. Restore an archived project from **Projects** to search it again. Open any result to work on it or press **M** on an active result to move it. Sorting leaves your board untouched.
 
 Choose **Save view** to name a search. **Saved views** always shows current matches. Adjust filters and choose **Update view** or **Save as new**. Deleting a view keeps its tasks. Labels and saved views travel with your workspace backup.
+
+## Break down work
+
+**New task → Planning** lets you choose the level independently of Idea, Feature or Bug. Keep an ordinary task or choose **Epic**, **User story** or **Subtask**. Use **Add story** from an epic or **Add subtask** from a story or ordinary task. The form fills in the parent and returns to it after saving. A story can stand alone. Each subtask needs one parent in the same project.
+
+Open the parent or any child directly from the task. Progress counts immediate, unarchived children in Done. Archived links stay available with an Archived label. Moving a child leaves its parent's status, note and quality checks intact. Reassign linked children before making an incompatible level change.
+
+Enter an optional estimate in whole minutes. Agility displays longer estimates in hours and minutes. Write one acceptance criterion per line and mark each outcome in task details. Reordering criteria preserves the results. Changing the wording resets that criterion. The project checklist and the decision to mark a task Done stay independent.
 
 ## Plan a sprint
 
@@ -82,9 +90,9 @@ Backups contain sprint plans, session logs, saved reviews and review drafts, pro
 
 ### Upgrading from an earlier version
 
-Agility v0.4.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v6-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.4.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v7-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.4.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.4.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 

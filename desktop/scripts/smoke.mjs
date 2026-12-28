@@ -149,7 +149,7 @@ try {
   for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 6);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 7);
     assert.deepEqual(
       db
         .prepare(
@@ -170,6 +170,11 @@ try {
         .all()
         .map((row) => [row.number, row.note]),
       [[1, "Checked keyboard order"]],
+    );
+    assert.equal(db.prepare("SELECT count(*) AS n FROM acceptance_criteria WHERE met=1").get().n, 1);
+    assert.equal(
+      db.prepare("SELECT estimate_minutes FROM task_plans WHERE level='subtask'").get().estimate_minutes,
+      45,
     );
     assert.equal(db.prepare("SELECT count(*) AS n FROM saved_views").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM task_labels").get().n, 2);
@@ -220,7 +225,7 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels and a saved search.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search and linked acceptance criteria.",
   );
 } finally {
   for (const folder of [assets, root])
