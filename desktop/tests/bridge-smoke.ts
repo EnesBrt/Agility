@@ -504,6 +504,9 @@ async function scenario(initial: Home) {
     first.stage === "done" && !first.draft && home.resumeId === null && project.openCount === 2,
     "incorrect completed task",
   );
+  // The harness uses the disposable device preference for checkpoints.
+  // Tell the native helper that Home is mounted and the window is stable.
+  if (SMOKE_PICKERS) await workspace.appearance("dark");
   const triage = project.columns[4];
   check(
     triage?.name === "Triage" &&

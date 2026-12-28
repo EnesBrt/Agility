@@ -70,7 +70,7 @@ async function launch(executable, checkpoint) {
   });
   const stopped = once(app, "exit");
   try {
-    dialogs?.start(app.pid);
+    let pickerStarted = false;
     const started = Date.now();
     while (true) {
       assert.equal(app.exitCode, null, "The app exited before completing its checks");
@@ -80,10 +80,22 @@ async function launch(executable, checkpoint) {
         "Timed out at native checkpoint " + checkpoint,
       );
       if (dialogs?.error) throw dialogs.error;
-      if (existsSync(join(root, "initialized")) && inspect() === checkpoint) break;
+      if (existsSync(join(root, "initialized"))) {
+        const state = inspect();
+        // The fourth launch starts in light mode and signals dark only
+        // after Home mounts. Avoid inspecting transient GTK startup windows.
+        if (dialogs && !pickerStarted && state === "dark") {
+          dialogs.start(app.pid);
+          pickerStarted = true;
+        }
+        if (state === checkpoint) break;
+      }
       await delay(200);
     }
-    if (dialogs) await dialogs.finish();
+    if (dialogs) {
+      assert(pickerStarted, "The test workspace never signaled picker readiness");
+      await dialogs.finish();
+    }
   } finally {
     dialogs?.dispose();
     if (app.exitCode === null && app.signalCode === null) {
