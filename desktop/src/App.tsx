@@ -46,6 +46,7 @@ export function App() {
   const working = useRef(false);
   const retry = useRef<{ key: string; request: Change } | undefined>(undefined);
   const content = useRef<HTMLElement>(null);
+  const transferTrigger = useRef<HTMLButtonElement | null>(null);
 
   // A native file picker can outlive a render. Guard against a second request
   // synchronously as well as disabling interaction while the first is pending.
@@ -66,6 +67,24 @@ export function App() {
       setProgress(undefined);
     }
   }, []);
+
+  // Making the workspace inert for a native picker blurs the invoking button.
+  // Keep it through previews and retries, but never take focus from a dialog.
+  function transfer(action: () => Promise<void>, status: string) {
+    const trigger = document.activeElement;
+    void perform(() => {
+      if (!panel && trigger instanceof HTMLButtonElement) transferTrigger.current = trigger;
+      return action();
+    }, status);
+  }
+
+  // Wait for React Aria's modal cleanup to re-enable the background.
+  useEffect(() => {
+    if (busy || panel) return;
+    const trigger = transferTrigger.current;
+    transferTrigger.current = null;
+    if (trigger?.isConnected && document.activeElement === document.body) trigger.focus();
+  }, [busy, panel]);
 
   const load = useCallback(
     () =>
@@ -315,13 +334,13 @@ export function App() {
   }
 
   function history() {
-    void perform(async () => {
+    transfer(async () => {
       setPanel({ type: "history", copies: await workspace.recovery() });
     }, "Loading recovery history…");
   }
 
   function restore(recoveryId?: string, copies?: RecoveryCopy[]) {
-    void perform(async () => {
+    transfer(async () => {
       const preview = await workspace.preview(home?.version ?? null, recoveryId);
       if (preview) setPanel({ type: "restore", preview, copies });
     }, "Checking backup…");
@@ -534,7 +553,7 @@ export function App() {
               discard={discard}
               appearance={(value) => void perform(async () => setHome(await workspace.appearance(value)))}
               backup={() =>
-                void perform(async () => {
+                transfer(async () => {
                   const path = await workspace.backup();
                   if (path) setNotice("Backup saved to " + path);
                 }, "Creating and checking backup…")

@@ -1,0 +1,17 @@
+{
+  "identifier": "io.github.enesbrt.agility.dialogcheck",
+  "productName": "Agility Dialog Check",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Agility Dialog Check — Test data only",
+        "width": 1152,
+        "height": 780,
+        "minWidth": 720,
+        "minHeight": 500,
+        "center": true
+      }
+    ]
+  }
+}

@@ -131,6 +131,96 @@ test("appearance is committed before the theme changes and canceled backups are 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+test.each([
+  ["Create backup", "create_backup"],
+  ["Restore backup", "preview_restore"],
+])("canceling %s returns focus so Enter can reopen the picker", async (label, command) => {
+  let cancel!: () => void;
+  const picker = vi.fn(
+    () =>
+      new Promise<null>((resolve) => {
+        cancel = () => resolve(null);
+      }),
+  );
+  const user = mount((cmd) => {
+    if (cmd === "load_home") return populated;
+    if (cmd === command) return picker();
+    throw Error(cmd);
+  });
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  const trigger = screen.getByRole("button", { name: label });
+  trigger.focus();
+  for (const attempt of [1, 2]) {
+    await user.keyboard("{Enter}");
+    expect(picker).toHaveBeenCalledTimes(attempt);
+    expect(trigger.closest("[inert]")).not.toBeNull();
+    // jsdom doesn't blur controls when the webview becomes inert.
+    trigger.blur();
+    cancel();
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(trigger.closest("[inert]")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  }
+});
+
+test("retrying a failed backup returns to its original button after a successful save", async () => {
+  const save = vi.fn().mockRejectedValueOnce("backupExists").mockResolvedValue("checks.agility");
+  const user = mount((cmd) => {
+    if (cmd === "load_home") return populated;
+    if (cmd === "create_backup") return save();
+    throw Error(cmd);
+  });
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  const trigger = screen.getByRole("button", { name: "Create backup" });
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  const error = await screen.findByRole("alert");
+  expect(error).toHaveTextContent("already exists");
+  within(error).getByRole("button", { name: "Retry" }).focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText("Backup saved to checks.agility")).toBeVisible();
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(save).toHaveBeenCalledTimes(2);
+});
+
+test.each(["welcome", "missing workspace", "settings"])(
+  "a restore preview from %s focuses Cancel, then returns to Restore backup",
+  async (start) => {
+    let select!: (file: Preview) => void;
+    const file = new Promise<Preview>((resolve) => {
+      select = resolve;
+    });
+    const handler = vi.fn((cmd: string) => {
+      if (cmd === "load_home") {
+        if (start === "missing workspace") throw "missingWorkspace";
+        return start === "settings" ? populated : empty;
+      }
+      if (cmd === "preview_restore") return file;
+      if (cmd === "cancel_restore") return;
+      throw Error(cmd);
+    });
+    const user = mount(handler);
+    if (start === "settings") await user.click(await screen.findByRole("button", { name: "Settings" }));
+    const trigger = await screen.findByRole("button", { name: "Restore backup" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    trigger.blur();
+    // A native webview cannot focus the background until the modal releases it.
+    const focus = trigger.focus.bind(trigger);
+    vi.spyOn(trigger, "focus").mockImplementation(() => {
+      if (!trigger.closest('[inert], [aria-hidden="true"]')) focus();
+    });
+    select(preview);
+    const dialog = within(await screen.findByRole("dialog"));
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus());
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(handler).toHaveBeenLastCalledWith("cancel_restore", { token: preview.token });
+    expect(handler.mock.calls.some(([cmd]) => cmd === "apply_restore")).toBe(false);
+  },
+);
+
 test("restore requires confirmation bound to a verified preview and supports cancellation", async () => {
   const handler = vi.fn((cmd: string) => {
     switch (cmd) {
@@ -228,6 +318,7 @@ test("a bad recent copy does not block earlier history, and going back releases 
   expect(await screen.findByRole("dialog", { name: "Recovery history" })).toBeVisible();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("button", { name: /Recover previous/ })).toHaveFocus());
   expect(handler.mock.calls.filter(([name]) => name === "apply_restore")).toHaveLength(0);
 });
 

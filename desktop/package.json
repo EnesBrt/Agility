@@ -21,6 +21,7 @@
     "format": "prettier --write src tests scripts vite.config.ts",
     "format:check": "prettier --check src tests scripts vite.config.ts",
     "check": "npm run format:check && npm run test && npm run build && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && npm run test:native",
+    "check:dialogs": "tauri dev --no-watch --config tests/dialogs.json -- --locked",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {

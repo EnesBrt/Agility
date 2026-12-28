@@ -49,6 +49,7 @@ Run these commands inside `desktop/`.
 | Command | Result |
 | --- | --- |
 | `npm run check` | Check formatting, run React tests, type-check, build the interface, run Rust formatting, Clippy and SQLite tests. |
+| `npm run check:dialogs` | Open a separate workspace for hands-on keyboard checks of the native file dialogs. |
 | `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing and completion. Requires a graphical session. |
 | `npm run package` | Build native packages for the host OS. Tauri places them under `src-tauri/target/release/bundle/` by default. |
 | `npm run package:windows` | Build the Windows NSIS installer on Windows. |
@@ -73,6 +74,16 @@ cargo test --locked --no-default-features --manifest-path src-tauri/Cargo.toml -
 ```
 
 [Desktop checks](../.github/workflows/desktop.yml) also transfer synthetic fixtures from macOS to Windows, Windows to Linux and Linux to macOS. Each receiving runner compares the restored workspace against the originating runner’s data, including ordering and timestamps, then undoes the restore. The workflow retains only the example backup and its expected data for one day. It builds packages for testing without publishing installers.
+
+### Check the native file dialogs
+
+Run `npm run check:dialogs` in `desktop/` with the development server stopped. Check that the window says **Agility Dialog Check — Test data only**. It uses the separate identifier `io.github.enesbrt.agility.dialogcheck` and keeps its test data between runs. Use fictional work and a new backup filename.
+
+1. Create a test project and a task. In Settings, tab to **Create backup**. Press Enter, then Escape. Focus should return to **Create backup**. Press Enter again and save a new `.agility` file. Check the reported location.
+2. Tab to **Restore backup**. Press Enter, Escape, then Enter again. The same picker should reopen. Choose the file you just saved.
+3. Check the backup date and project, task and archive counts. **Cancel** should have focus. Press Enter. Focus should return to **Restore backup** and the original board should be unchanged.
+
+Record the OS version, desktop environment and any step where the focus or data differed. Automated tests cover the app's response to picker results. This walkthrough also checks the OS dialogs.
 
 ## Local data
 
