@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Lightning } from "@phosphor-icons/react";
 import { Sheet, type DialogProps } from "./Dialog";
+import { defaultName } from "../workspace/view";
 import type { Project } from "../workspace/client";
 
 const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
@@ -19,6 +20,8 @@ export function QuickCapture({
   changed: () => void;
 }) {
   const [projectId, setProjectId] = useState(initial);
+  const destination = projects.find((p) => p.id === projectId);
+  const backlog = destination ? defaultName(destination, "backlog") : "Backlog";
   const [title, setTitle] = useState("");
   const [invalid, setInvalid] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -67,7 +70,9 @@ export function QuickCapture({
           </p>
         )}
         {projects.length === 1 ? (
-          <p className="hint">{projects[0]?.name} · Backlog</p>
+          <p className="hint">
+            {projects[0]?.name} · {backlog}
+          </p>
         ) : (
           <label>
             Project
@@ -95,7 +100,7 @@ export function QuickCapture({
           </button>
           <button className="primary" type="submit" disabled={dialog.busy}>
             <Lightning aria-hidden />
-            Add to Backlog
+            Add to {backlog}
           </button>
         </footer>
       </form>

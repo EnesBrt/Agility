@@ -61,6 +61,7 @@ fn capture_edit_reorder_archive_and_replay_keep_one_stable_card() {
     let start = store.home().unwrap();
     for title in ["\t \u{2002}", "bad\nname", "a\0b"] {
         let action = TaskAction::Add {
+            proceed_limit: false,
             project_id: p,
             details: input(title),
         };
@@ -73,6 +74,7 @@ fn capture_edit_reorder_archive_and_replay_keep_one_stable_card() {
     }
     let req = change(&start.version);
     let action = TaskAction::Add {
+        proceed_limit: false,
         project_id: p,
         details: input("   Search  "),
     };
@@ -107,6 +109,7 @@ fn capture_edit_reorder_archive_and_replay_keep_one_stable_card() {
     let archived = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: b,
             archived: true,
         },
@@ -117,6 +120,7 @@ fn capture_edit_reorder_archive_and_replay_keep_one_stable_card() {
     let home = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: b,
             archived: false,
         },
@@ -308,6 +312,7 @@ fn switching_is_confirmed_atomic_and_independent_of_recents_or_note_saves() {
     let fallback = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: b,
             archived: true,
         },
@@ -466,6 +471,7 @@ fn archived_work_and_context_transfer_only_after_resolving_drafts_and_restore_en
     let archived = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: a,
             archived: true,
         },
@@ -519,6 +525,7 @@ fn archived_work_and_context_transfer_only_after_resolving_drafts_and_restore_en
     let restored = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: a,
             archived: false,
         },
@@ -543,6 +550,7 @@ fn invalid_anchors_and_a_mid_move_failure_roll_back_focus_order_and_revision_tog
     commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: d,
             archived: true,
         },
@@ -731,6 +739,7 @@ fn changing_priorities_across_projects_preserves_context_and_counts_after_relaun
     let set_aside = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: c,
             archived: true,
         },
@@ -739,6 +748,7 @@ fn changing_priorities_across_projects_preserves_context_and_counts_after_relaun
     let again = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: c,
             archived: false,
         },

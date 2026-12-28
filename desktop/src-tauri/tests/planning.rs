@@ -157,6 +157,7 @@ fn invalid_hierarchy_and_estimates_leave_the_workspace_untouched() {
     let archived = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: parent,
             archived: true,
         },
@@ -176,6 +177,7 @@ fn invalid_hierarchy_and_estimates_leave_the_workspace_untouched() {
     let back = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: parent,
             archived: false,
         },

@@ -23,7 +23,7 @@ import {
   shortSessionCount,
   sprintRows,
 } from "../workspace/sprints";
-import { checkProgress, stageNames } from "../workspace/view";
+import { checkProgress, columnName } from "../workspace/view";
 import { StageLabel } from "./Board";
 import { BlockMark } from "./Dependencies";
 import { blockText } from "../workspace/dependencies";
@@ -104,7 +104,7 @@ function TaskList({
           aria-label={[
             task.code,
             task.title,
-            stageNames[task.stage],
+            columnName(project, task),
             ...(blockText(project, task) ? [blockText(project, task)] : []),
             ...(task.checks.length ? [checkProgress(task).text] : []),
           ].join(", ")}
@@ -122,7 +122,7 @@ function TaskList({
             <BlockMark task={task} project={project} />
             <CheckCount task={task} />
           </strong>
-          <StageLabel stage={task.stage} />
+          <StageLabel stage={task.stage} name={columnName(project, task)} />
           <ArrowRight aria-hidden />
         </button>
       ))}
@@ -188,12 +188,12 @@ function PastSprint({ sprint, tasks }: { sprint: Sprint; tasks: Map<string, Task
       </div>
       {sprint.assessment && <ReviewNotes assessment={sprint.assessment} />}
       <SessionLog sprint={sprint} />
-      {rows.map(({ task, title, stage, optional }) => (
+      {rows.map(({ task, title, stage, optional, columnAtEnd }) => (
         <div className="past-task" key={task.id}>
           <small>{task.code}</small>
           <span>{title}</span>
           <small>{optional ? "Optional" : "Essential"}</small>
-          <StageLabel stage={stage} />
+          <StageLabel stage={stage} name={columnAtEnd} />
         </div>
       ))}
     </details>

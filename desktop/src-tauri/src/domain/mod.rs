@@ -3,12 +3,14 @@ mod planning;
 mod search;
 mod sprints;
 mod tasks;
+mod workflow;
 
 pub use dependencies::*;
 pub use planning::*;
 pub use search::*;
 pub use sprints::*;
 pub use tasks::*;
+pub use workflow::*;
 
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -48,6 +50,8 @@ pub enum Error {
     PendingChecks,
     UpgradeFailed,
     InvalidMove,
+    WipLimit,
+    InvalidWorkflow,
     InvalidNote,
     FocusConflict,
     ExpiredEditor,
@@ -159,6 +163,7 @@ impl ProjectInput {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
+    pub columns: Vec<BoardColumn>,
     pub id: String,
     pub code: String,
     pub name: String,

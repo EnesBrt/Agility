@@ -31,6 +31,7 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 /// clock changes and JavaScript number rounding must not change the winner.
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
+    let mut boards = super::workflow::load(db)?;
     let mut links = super::dependencies::load(db)?;
     let mut plans = super::planning::load(db)?;
     let mut labels = super::search::labels(db)?;
@@ -76,7 +77,10 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         let definition = definitions
             .query_map([&id], |row| row.get(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        let custom = boards.columns.remove(&id);
+        let configured = custom.is_some();
         let mut project = Project {
+            columns: custom.unwrap_or_else(crate::domain::default_columns),
             sprints: sprints.remove(&id).unwrap_or_default(),
             id,
             definition,
@@ -92,6 +96,7 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         while let Some(item) = items.next()? {
             let id: String = item.get(0)?;
             let task = Task {
+                column_id: boards.placements.remove(&id),
                 links: links.remove(&id).unwrap_or_default(),
                 plan: plans.remove(&id).unwrap_or_default(),
                 labels: labels.remove(&id).unwrap_or_default(),
@@ -122,6 +127,21 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
                 }
             }
             project.tasks.push(task);
+        }
+        if configured {
+            let order: HashMap<_, _> = project
+                .columns
+                .iter()
+                .enumerate()
+                .map(|(i, c)| (c.id.as_str(), i + 1))
+                .collect();
+            project.tasks.sort_by_cached_key(|t| {
+                if t.archived {
+                    return 0;
+                }
+                let extra = t.column_id.map(|id| id.to_string());
+                order[extra.as_deref().unwrap_or_else(|| t.stage.code())]
+            });
         }
         if archived {
             result.archived.push(project);

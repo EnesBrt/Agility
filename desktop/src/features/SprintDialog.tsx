@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { ArrowBendDownRight, CaretDown, MagnifyingGlass } from "@phosphor-icons/react";
 import type { Project, Review, SprintAction } from "../workspace/client";
 import { carryOver, currentSprint, localDay } from "../workspace/sprints";
-import { stageNames } from "../workspace/view";
+import { columnName } from "../workspace/view";
 import { Sheet, type DialogProps } from "./Dialog";
 
 export function SprintDialog({
@@ -250,7 +250,7 @@ export function SprintDialog({
                         />
                         <span>
                           <small>
-                            {task.code} · {stageNames[task.stage]}
+                            {task.code} · {columnName(project, task)}
                           </small>
                           {task.title}
                         </span>

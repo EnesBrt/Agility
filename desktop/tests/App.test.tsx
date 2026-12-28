@@ -3,6 +3,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import { defaultColumns } from "../src/workspace/view";
 import { App } from "../src/App";
 import type { Home, Preview } from "../src/workspace/client";
 
@@ -21,6 +22,7 @@ const project = {
   code: "AG",
   name: "Agility",
   goal: "Ship the app",
+  columns: defaultColumns(),
   definition: [],
   sprints: [],
   openCount: 0,

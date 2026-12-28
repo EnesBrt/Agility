@@ -103,6 +103,7 @@ fn completion_releases_only_satisfied_work_and_reopening_blocks_again() {
     commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: c,
             archived: true,
         },
@@ -111,6 +112,7 @@ fn completion_releases_only_satisfied_work_and_reopening_blocks_again() {
     commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: c,
             archived: false,
         },
@@ -199,6 +201,7 @@ fn archived_targets_can_be_removed_and_cyclic_backups_never_load() {
     let before = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: c,
             archived: true,
         },

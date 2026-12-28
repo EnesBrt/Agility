@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { WarningCircle, X } from "@phosphor-icons/react";
+import { SlidersHorizontal, WarningCircle, X } from "@phosphor-icons/react";
 import { isTauri } from "@tauri-apps/api/core";
 import { ProjectDialog } from "./features/Dialog";
 import { RecoveryDialog, RestoreDialog } from "./features/Recovery";
 import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
 import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
+import { WorkflowDialog } from "./features/Workflow";
+import { affectsBoard, limitWarnings, type BoardAction } from "./workspace/workflow";
 import { LinksDialog } from "./features/Dependencies";
 import { blockers, becomesAvailable } from "./workspace/dependencies";
 import { SearchPage, ViewDialog, type ViewEditor } from "./features/Search";
@@ -18,7 +20,16 @@ import { SprintReview } from "./features/SprintReview";
 import { LogSessionDialog, SessionTime } from "./features/WorkSessions";
 import { currentSprint, hasReview } from "./workspace/sprints";
 import { NoteSession } from "./workspace/notes";
-import { column, countLabel, locate, pendingChecks, stageNames } from "./workspace/view";
+import {
+  column,
+  columnKey,
+  columnName,
+  defaultName,
+  countLabel,
+  locate,
+  pendingChecks,
+  stageNames,
+} from "./workspace/view";
 import {
   messageFor,
   workspace,
@@ -38,6 +49,7 @@ import {
 
 type Panel =
   | { type: "shortcuts" }
+  | { type: "workflow"; project: Project }
   | { type: "view"; editor: ViewEditor }
   | { type: "project"; project?: Project }
   | { type: "history"; copies: RecoveryCopy[] }
@@ -58,6 +70,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string>();
   const [notice, setNotice] = useState("");
+  const [capacity, setCapacity] = useState<Confirmation>();
   const [captureProject, setCaptureProject] = useState<string>();
   const [resetBacklog, setResetBacklog] = useState(0);
   const [failure, setFailure] = useState<{ reason: unknown; retry: () => void }>();
@@ -181,6 +194,7 @@ export function App() {
       !home ||
       working.current ||
       captureProject ||
+      capacity ||
       event.altKey ||
       event.defaultPrevented ||
       event.isComposing ||
@@ -286,7 +300,7 @@ export function App() {
           Reload
         </button>
       ) : captureProject ||
-        (panel && ["project", "create", "edit", "move", "view", "links"].includes(panel.type)) ? (
+        (panel && ["project", "create", "edit", "move", "view", "links", "workflow"].includes(panel.type)) ? (
         <button type="submit">Retry</button>
       ) : (
         home && (
@@ -436,12 +450,34 @@ export function App() {
     });
   }
 
-  function saveCapture(projectId: string, title: string) {
+  // Keep the source form mounted while the limit warning is open, including
+  // a quick capture nested inside a partially edited checklist.
+  function checkCapacity(action: BoardAction, proceed: () => void) {
+    const warnings = limitWarnings(current, action);
+    if (!warnings.length) return false;
+    setCapacity({
+      title: warnings.length === 1 ? "Exceed column limit?" : "Exceed column limits?",
+      message:
+        "This change would put more tasks in a column than planned. You can continue once and keep the limits in place.",
+      items: warnings,
+      button: "Allow this change",
+      cancelLabel: "Go back",
+      accept: () => {
+        setCapacity(undefined);
+        proceed();
+      },
+    });
+    return true;
+  }
+
+  function saveCapture(projectId: string, title: string, proceedLimit = false) {
     const action: TaskAction = {
       type: "add",
       projectId,
+      ...(proceedLimit ? { proceedLimit } : {}),
       details: { title, description: "", kind: "idea", priority: "normal" },
     };
+    if (checkCapacity(action, () => saveCapture(projectId, title, true))) return;
     void perform(async () => {
       const updated = await workspace.task(change(action), action);
       retry.current = undefined;
@@ -449,7 +485,8 @@ export function App() {
       setCaptureProject(undefined);
       const destination = updated.projects.find((p) => p.id === projectId);
       const task = destination && column(destination, "backlog").at(-1);
-      if (task) setNotice(task.code + " added to Backlog.");
+      if (task && destination)
+        setNotice(task.code + " added to " + defaultName(destination, "backlog") + ".");
     });
   }
 
@@ -624,6 +661,11 @@ export function App() {
   }
 
   function submit(action: TaskAction, onSaved?: () => void) {
+    if (
+      affectsBoard(action) &&
+      checkCapacity(action, () => submit({ ...action, proceedLimit: true }, onSaved))
+    )
+      return;
     const id = "id" in action ? (action.id ?? "") : "";
     const index = Array.from(
       document.querySelectorAll(".task-card,.row-title,.sprint-task,.search-result"),
@@ -640,7 +682,12 @@ export function App() {
         ) {
           const entry = locate(current, action.id);
           if (!entry) throw "staleWorkspace";
-          const target = action.type === "resume" ? "resume it" : "move it to " + stageNames[action.stage];
+          const target =
+            action.type === "resume"
+              ? "resume it"
+              : "move it to " +
+                (entry.project.columns.find((c) => c.id === (action.columnId ?? action.stage))?.name ??
+                  stageNames[action.stage]);
           confirm({
             title: "Continue with blocked work?",
             button: "Proceed anyway",
@@ -729,10 +776,14 @@ export function App() {
         case "add": {
           const saved = updated.projects.find((p) => p.id === action.projectId);
           const task = saved && column(saved, "backlog").at(-1);
-          if (task) {
+          if (task && saved) {
             const outsidePlan = page === "Sprint" && saved && currentSprint(saved);
             setNotice(
-              task.code + " added to Backlog." + (outsidePlan ? " Edit the plan to include it." : ""),
+              task.code +
+                " added to " +
+                defaultName(saved, "backlog") +
+                "." +
+                (outsidePlan ? " Edit the plan to include it." : ""),
             );
             if (panel?.type === "create" && panel.parent && task.plan.parentId === panel.parent.id) {
               setPanel({ type: "detail", id: panel.parent.id });
@@ -747,7 +798,7 @@ export function App() {
         case "move": {
           const moved = locate(updated, action.id);
           if (moved) {
-            const group = column(moved.project, action.stage);
+            const group = column(moved.project, columnKey(moved.task));
             const position = group.findIndex((item) => item.id === action.id) + 1;
             const released =
               action.stage === "done" && locate(current, action.id)?.task.stage !== "done"
@@ -756,7 +807,7 @@ export function App() {
             setNotice(
               [
                 moved.task.code,
-                stageNames[action.stage],
+                columnName(moved.project, moved.task),
                 position + " of " + group.length,
                 released.length
                   ? "Now available · " +
@@ -783,8 +834,15 @@ export function App() {
           setFocus({ id, index: Math.max(0, index) });
           break;
         case "archive":
-          setNotice(action.archived ? "Task archived." : "Task restored to Backlog.");
+          setNotice(
+            action.archived
+              ? "Task archived."
+              : "Task restored to " + defaultName(locate(updated, id)!.project, "backlog") + ".",
+          );
           setFocus({ id, index: Math.max(0, index) });
+          break;
+        case "configureBoard":
+          setNotice("Board updated.");
           break;
         case "setLinks":
           setPanel({ type: "detail", id: action.id });
@@ -805,7 +863,7 @@ export function App() {
     selected: project.resumeId ?? undefined,
     onOpen: inspect,
     onAdd: add,
-    onMove: (task, stage, before) => submit({ type: "move", id: task.id, stage, before }),
+    onMove: (task, stage, before, columnId) => submit({ type: "move", id: task.id, stage, before, columnId }),
     onMoveDialog: (task) => show({ type: "move", id: task.id }),
   };
 
@@ -885,18 +943,15 @@ export function App() {
             <>
               <header className="page-head board-head">
                 <h1>Project board</h1>
-                <span>{countLabel(project.openCount)}</span>
+                <div className="board-actions">
+                  <span>{countLabel(project.openCount)}</span>
+                  <button className="secondary" onClick={() => show({ type: "workflow", project })}>
+                    <SlidersHorizontal aria-hidden />
+                    Customize board
+                  </button>
+                </div>
               </header>
               <SprintStrip project={project} open={() => go("Sprint")} />
-              <div className="board-tools">
-                <span>
-                  Drag a card or press <kbd>M</kbd> to move it.
-                </span>
-                <span>
-                  Use <kbd>{/Mac/.test(navigator.platform) ? "Option" : "Alt"}</kbd> + arrow keys to reorder
-                  or change columns.
-                </span>
-              </div>
               <Board {...board} />
             </>
           ) : (
@@ -926,6 +981,14 @@ export function App() {
           view={panel.editor.view}
           changed={() => setFailure(undefined)}
           save={(name) => saveView(panel.editor, name)}
+        />
+      )}
+      {panel?.type === "workflow" && (
+        <WorkflowDialog
+          {...dialog}
+          project={panel.project}
+          save={submit}
+          changed={() => setFailure(undefined)}
         />
       )}
       {panel?.type === "shortcuts" && <Shortcuts {...dialog} />}
@@ -1019,6 +1082,9 @@ export function App() {
           initial={captureProject}
           save={saveCapture}
         />
+      )}
+      {capacity && (
+        <ConfirmDialog close={() => setCapacity(undefined)} error={null} busy={false} confirm={capacity} />
       )}
       {restoreDialog}
     </div>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { checkProgress, countLabel } from "../workspace/view";
+import { columnName } from "../workspace/view";
 import { StageLabel } from "./Board";
 import { BlockMark } from "./Dependencies";
 import { NoteLines, When } from "./NoteLines";
@@ -190,7 +191,7 @@ export function ProjectHome({
           {task ? (
             <>
               <div className="context">
-                <StageLabel stage={task.stage} />
+                <StageLabel stage={task.stage} name={columnName(current, task)} />
                 <button
                   className="hero-code"
                   aria-label={"Open task " + task.code}

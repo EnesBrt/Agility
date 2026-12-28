@@ -96,6 +96,7 @@ export function sprintRows(sprint: Sprint, tasks: Map<string, Task>) {
             optional: item.optional,
             title: item.titleAtEnd ?? task.title,
             stage: item.stageAtEnd ?? task.stage,
+            columnAtEnd: item.columnAtEnd,
           },
         ]
       : [];

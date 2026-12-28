@@ -9,7 +9,7 @@ import {
   type TaskAction,
 } from "../workspace/client";
 import { canLink, family, hasPlan, planText, readCriteria } from "../workspace/planning";
-import { stageNames } from "../workspace/view";
+import { columnName } from "../workspace/view";
 
 export function PlanFields({
   plan,
@@ -210,7 +210,7 @@ export function Breakdown({
                   {child.code} · {child.title}
                 </span>
                 <small className={child.stage === "done" && !child.archived ? "done" : ""}>
-                  {child.archived ? "Archived" : stageNames[child.stage]}
+                  {child.archived ? "Archived" : columnName(project, child)}
                 </small>
               </button>
             ))}

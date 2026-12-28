@@ -115,8 +115,16 @@ pub enum TaskAction {
     RemoveView {
         id: Uuid,
     },
+    ConfigureBoard {
+        project_id: Uuid,
+        columns: Vec<super::BoardColumn>,
+        #[serde(default)]
+        proceed_limit: bool,
+    },
     Add {
         project_id: Uuid,
+        #[serde(default)]
+        proceed_limit: bool,
         details: Details,
     },
     Edit {
@@ -125,6 +133,9 @@ pub enum TaskAction {
     },
     Move {
         id: Uuid,
+        column_id: Option<Uuid>,
+        #[serde(default)]
+        proceed_limit: bool,
         stage: Stage,
         before: Option<Uuid>,
         confirm_focus: Option<Uuid>,
@@ -167,6 +178,8 @@ pub enum TaskAction {
     },
     Archive {
         id: Uuid,
+        #[serde(default)]
+        proceed_limit: bool,
         archived: bool,
     },
     DiscardDraft {
@@ -177,6 +190,7 @@ pub enum TaskAction {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
+    pub column_id: Option<Uuid>,
     pub links: super::Links,
     pub plan: super::Plan,
     pub labels: Vec<String>,

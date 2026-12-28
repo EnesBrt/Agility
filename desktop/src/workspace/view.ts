@@ -1,4 +1,12 @@
-import type { Fields, Home, Project, Stage, Task } from "./client";
+import {
+  stages,
+  type BoardColumn,
+  type Fields,
+  type Home,
+  type Project,
+  type Stage,
+  type Task,
+} from "./client";
 
 export const stageNames: Record<Stage, string> = {
   backlog: "Backlog",
@@ -9,8 +17,15 @@ export const stageNames: Record<Stage, string> = {
 };
 
 export const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
-export const column = (project: Project, stage: Stage) =>
-  project.tasks.filter((item) => !item.archived && item.stage === stage);
+export const defaultColumns = (): BoardColumn[] =>
+  stages.map((stage) => ({ id: stage, stage, name: stageNames[stage], limit: null }));
+export const columnKey = (task: Task) => task.columnId ?? task.stage;
+export const column = (project: Project, id: string) =>
+  project.tasks.filter((t) => !t.archived && columnKey(t) === id);
+export const columnName = (project: Project, task: Task) =>
+  project.columns.find((c) => c.id === columnKey(task))?.name ?? stageNames[task.stage];
+export const defaultName = (project: Project, stage: Stage) =>
+  project.columns.find((c) => c.id === stage)?.name ?? stageNames[stage];
 
 export function locate(home: Home, id: string | null) {
   if (!id) return;

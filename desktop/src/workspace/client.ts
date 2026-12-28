@@ -4,6 +4,7 @@ export type Appearance = "system" | "light" | "dark";
 
 export const stages = ["backlog", "ready", "in_progress", "testing", "done"] as const;
 export type Stage = (typeof stages)[number];
+export type BoardColumn = { id: string; stage: Stage; name: string; limit: number | null };
 export const kinds = ["idea", "feature", "bug"] as const;
 export const priorities = ["low", "normal", "high"] as const;
 
@@ -67,6 +68,7 @@ export interface Links {
   unblock: string;
 }
 export interface Task extends Details {
+  columnId: string | null;
   links: Links;
   plan: Plan;
   labels: string[];
@@ -84,16 +86,19 @@ export interface Task extends Details {
 }
 
 export type TaskAction =
+  | { type: "configureBoard"; projectId: string; columns: BoardColumn[]; proceedLimit?: boolean }
   | { type: "setCriterion"; id: string; index: number; met: boolean }
   | { type: "saveView"; id?: string; name: string; filters: Filters }
   | { type: "removeView"; id: string }
-  | { type: "add"; projectId: string; details: Details }
+  | { type: "add"; projectId: string; details: Details; proceedLimit?: boolean }
   | { type: "edit"; id: string; details: Details }
-  | { type: "archive"; id: string; archived: boolean }
+  | { type: "archive"; id: string; archived: boolean; proceedLimit?: boolean }
   | { type: "discardDraft"; id: string }
   | { type: "setLinks"; id: string; links: Links }
   | {
       type: "move";
+      columnId?: string;
+      proceedLimit?: boolean;
       id: string;
       proceedBlocked?: boolean;
       stage: Stage;
@@ -132,7 +137,7 @@ export interface Sprint {
   endedAt: number | null;
   sessions: WorkSession[];
   assessment: Assessment | null;
-  items: (Selection & { titleAtEnd: string | null; stageAtEnd: Stage | null })[];
+  items: (Selection & { titleAtEnd: string | null; stageAtEnd: Stage | null; columnAtEnd?: string | null })[];
 }
 
 export type SprintAction =
@@ -151,6 +156,7 @@ export type SprintAction =
   | { type: "review"; projectId: string; id: string; assessment: Assessment; end: boolean };
 
 export interface Project {
+  columns: BoardColumn[];
   id: string;
   code: string;
   name: string;
@@ -255,6 +261,8 @@ const messages: Record<string, string> = {
   pendingChecks: "Review the remaining checks before marking this task done.",
   upgradeFailed:
     "Agility couldn’t upgrade the workspace. Check available space and folder permissions, then try again.",
+  wipLimit: "This column would exceed its limit. Check the board and try again.",
+  invalidWorkflow: "Use different column names, keep each original stage and enter positive whole limits.",
   invalidMove: "That position is no longer available. Choose another position.",
   invalidNote: "Add some text, or choose Clear note to remove the saved note.",
   expiredEditor: "This editor is out of date. Copy your changes before reopening the note.",

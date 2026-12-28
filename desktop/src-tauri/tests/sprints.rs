@@ -212,6 +212,7 @@ fn closing_and_carrying_forward_preserve_history_and_live_task_state_independent
     let archived = commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: b,
             archived: true,
         },
@@ -237,6 +238,7 @@ fn scope_is_project_local_and_duplicate_archived_or_stale_selections_fail_atomic
     commit(
         &mut store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: c,
             archived: true,
         },

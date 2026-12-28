@@ -5,7 +5,7 @@ Agility is a local desktop workspace for solo development. A new installation st
 ## Use the workspace
 
 1. Create a project, then choose **New task**. A title alone creates an Idea with Normal priority at the end of Backlog. Open the card to add a description, change its priority or start work.
-2. **Backlog** lists open tasks in board order. **Board** includes Backlog, Ready, In Progress, Testing and Done. Drag a card or open **Move** to change its position. Cards can skip stages, go back for fixes or reopen from Done.
+2. **Backlog** lists open tasks in board order. **Board** starts with Backlog, Ready, In Progress, Testing and Done. Drag a card or open **Move** to change its position. Cards can skip stages, go back for fixes or reopen from Done.
 3. **Pause task** leaves the card in place. Write a last result, next action or plain-text reference if useful. **Home** offers the last task started or resumed across projects, with your next action first. Click the task code to inspect it. Starting another task while one is in focus asks before switching.
 4. **Resume task** opens that card on its board. Completing it removes it from Home and the open count. A restart ends active focus, so returning never records an automatic pause.
 
@@ -29,7 +29,7 @@ Use **Projects → Archived** to restore a project with its tasks intact. Use **
 
 ## Find and organize work
 
-Use **Edit task → Labels** to add comma-separated names such as `offline, release`. Repeated names are combined. Backlog and Search look for all the words you type across the project name, task code, title, description, labels, planning level, acceptance criteria and saved resume note. Draft text stays out of results.
+Use **Edit task → Labels** to add comma-separated names such as `offline, release`. Repeated names are combined. Backlog and Search look for all the words you type across the project name, task code, title, description, column name, labels, planning level, acceptance criteria, blocker notes and saved resume note. Draft text stays out of results.
 
 **Search** shows tasks across active projects. Combine a project, status, type, priority and label, then sort by board order, priority, title, creation time or last focus. Choose **Archived tasks** to find individual archived cards. Restore an archived project from **Projects** to search it again. Open any result to work on it or press **M** on an active result to move it. Sorting leaves your board untouched.
 
@@ -50,6 +50,16 @@ Open **Dependencies and blockers** on a task. Select any prerequisites in the sa
 For a delay outside the board, record the reason and an optional next step. **Clear manual blocker** removes that note when you save. The task stays blocked until every prerequisite reaches Done and the manual blocker is cleared. A parent link by itself imposes no work order.
 
 Home, the board, the backlog, sprint lists and search results show the first blocker. **Search → Availability** filters open tasks. Inspect **Required by** to see what will become available after you finish, or what still has other blockers. Choose **Proceed anyway** to work on a blocked task. Agility keeps the links, focus-switch prompts and checklist confirmation in place.
+
+## Customize the board
+
+Open **Board → Customize board**. Rename a column, use the arrows to reorder it or add a column. Each project keeps its own layout. For example, add **Review**, select **Testing** as its stage and set its work-in-progress (WIP) limit to **1**. Move it next to Testing and choose **Save board**. On wider boards, use the left and right controls or scroll horizontally.
+
+Each column has a stage that stays fixed after saving. The five original columns can be renamed and moved. New columns can share any stage. In Progress and Testing support pause and resume. Every Done column completes work, counts towards sprint progress and clears satisfied dependencies. The status filter in Search matches the underlying stage. Search by name to narrow it to one column.
+
+A blank limit allows any number of tasks. A count of **1/1** means a column is full. Agility warns before a move, a new task, a restore from the archive or a layout change would exceed a limit. Choose **Go back** to revise the change or **Allow this change** to proceed once. The limit stays in place. You can reorder cards in an overfull column without another warning.
+
+Remove an extra column or choose **Reset to defaults** to preview where the cards will go. Saving appends them to the original column for their stage in board order. Existing cards keep their order. New and restored tasks enter the original Backlog column under its current name. Closed sprints retain the column names recorded at review.
 
 ## Plan a sprint
 
@@ -94,13 +104,13 @@ For example, a sprint to find saved pages offline might finish with all essentia
 2. On the destination computer, choose **Restore backup**. Compare the date, example project and totals for projects, tasks, sprints, logged sessions and reviews. Totals include saved drafts. The Reviews column shows how many are drafts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
 3. To undo a restore, open **Settings → Recover previous workspace**. Preview any dated copy, newest first. If a copy cannot be read, select an earlier one. If Agility finds the workspace file missing at startup, **Recovery history** opens the same list.
 
-Backups contain sprint plans, session logs, saved reviews and review drafts, project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
+Backups include board layouts and limits, task positions, dependencies and blockers, hierarchy, estimates, criteria, labels, saved views, sprint plans, session logs, reviews and drafts, project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
 
 ### Upgrading from an earlier version
 
-Agility v0.5.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v8-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.5.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v9-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.5.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.5.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 
@@ -122,7 +132,7 @@ Run these commands inside `desktop/`.
 | --- | --- |
 | `npm run check` | Check formatting, run React tests, type-check, build the interface, run Rust formatting, Clippy and SQLite tests. |
 | `npm run check:dialogs` | Open a separate workspace for hands-on keyboard checks of the native file dialogs. |
-| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, individual checks, session logging and correction, review drafts, outcomes, carry-over and a goal-only sprint. Requires a graphical session. |
+| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, individual checks, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, saved searches, planning, dependencies, custom columns, scrolling and limit warnings. Requires a graphical session. |
 | `npm run package` | Build native packages for the host OS. Tauri places them under `src-tauri/target/release/bundle/` by default. |
 | `npm run package:windows` | Build the Windows NSIS installer on Windows. |
 | `npm run package:linux` | Build the Debian package on Linux. |

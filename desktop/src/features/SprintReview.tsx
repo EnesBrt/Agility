@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import type { Assessment, GoalOutcome, Project, Sprint } from "../workspace/client";
 import { hasReview, outcomeLabels, progress, sessionCount, sprintRows } from "../workspace/sprints";
-import { stageNames } from "../workspace/view";
+import { columnName } from "../workspace/view";
 import { Sheet, type DialogProps } from "./Dialog";
 import { SessionLog } from "./WorkSessions";
 
@@ -26,7 +26,7 @@ export function ReviewNotes({ assessment }: { assessment: Assessment }) {
   );
 }
 
-function TaskResults({ rows }: { rows: ReturnType<typeof sprintRows> }) {
+function TaskResults({ rows, project }: { rows: ReturnType<typeof sprintRows>; project: Project }) {
   const essential = progress(rows);
   const optional = rows.filter((row) => row.optional);
   const extraDone = optional.filter((row) => row.stage === "done").length;
@@ -42,14 +42,14 @@ function TaskResults({ rows }: { rows: ReturnType<typeof sprintRows> }) {
         </small>
       </summary>
       <ul aria-label="Task results">
-        {rows.map(({ task, title, stage, optional }) => (
+        {rows.map(({ task, title, optional }) => (
           <li key={task.id}>
             <small>{task.code}</small>
             <span>
               {title}
               {optional && <small> · Optional</small>}
             </span>
-            <small>{stageNames[stage]}</small>
+            <small>{columnName(project, task)}</small>
           </li>
         ))}
       </ul>
@@ -100,7 +100,7 @@ export function SprintReview({
         <div className="review-context">
           <h3>{sprint.goal}</h3>
           <p className="session-caption">{sessionCount(sprint)}</p>
-          <TaskResults rows={rows} />
+          <TaskResults rows={rows} project={project} />
           <SessionLog sprint={sprint} />
           <p className="hint">
             Ending the sprint keeps each card in its column with its notes and checks.

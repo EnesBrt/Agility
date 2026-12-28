@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../src/App";
 import type { Home, Task } from "../src/workspace/client";
-import { emptyFields } from "../src/workspace/view";
+import { defaultColumns, emptyFields } from "../src/workspace/view";
 
 export const now = Date.now();
 export const day = 86400000;
@@ -16,6 +16,7 @@ export const search: Task = {
   title: "Search",
   createdAt: now,
   labels: [],
+  columnId: null,
   links: { dependsOn: [], reason: "", unblock: "" },
   plan: { level: "task", parentId: null, estimateMinutes: null, criteria: [] },
   description: "",
@@ -76,6 +77,7 @@ export function snapshot(
         name: "Agility",
         code: "AG",
         goal: "Ship it",
+        columns: defaultColumns(),
         definition: [],
         sprints: [],
         tasks,

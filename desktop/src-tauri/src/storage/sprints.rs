@@ -12,7 +12,7 @@ use crate::domain::{
 pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
     let mut items: HashMap<String, Vec<SprintItem>> = HashMap::new();
     let mut scope = db.prepare(
-        "SELECT i.sprint_id, i.task_id, i.optional, i.stage_at_end, i.title_at_end
+        "SELECT i.sprint_id, i.task_id, i.optional, i.stage_at_end, i.title_at_end, i.column_at_end
          FROM sprint_items i JOIN tasks t ON t.id = i.task_id
          ORDER BY i.sprint_id, i.optional, t.number",
     )?;
@@ -24,6 +24,7 @@ pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
             optional: row.get(2)?,
             stage_at_end: stage.as_deref().map(Stage::parse).transpose()?,
             title_at_end: row.get(4)?,
+            column_at_end: row.get(5)?,
         });
     }
 
@@ -151,8 +152,11 @@ fn save_review(db: &Connection, key: &str, assessment: Assessment, end: bool) ->
     )?;
     if end {
         db.execute(
-            "UPDATE sprint_items SET (title_at_end, stage_at_end) =
-             (SELECT title, stage FROM tasks WHERE id = sprint_items.task_id) WHERE sprint_id = ?1",
+            "UPDATE sprint_items SET (title_at_end, stage_at_end, column_at_end) =
+             (SELECT t.title, t.stage, c.name FROM tasks t
+              LEFT JOIN task_columns p ON p.task_id=t.id
+              LEFT JOIN workflow_columns c ON c.project_id=t.project_id AND c.id=coalesce(p.column_id,t.stage)
+              WHERE t.id=sprint_items.task_id) WHERE sprint_id = ?1",
             [key],
         )?;
         db.execute(

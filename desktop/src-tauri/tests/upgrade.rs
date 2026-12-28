@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v8-")
+                .starts_with("before-v9-")
         })
         .collect()
 }
@@ -138,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 8);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 9);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();
@@ -350,52 +350,100 @@ fn version_four_migration_preserves_both_sides_of_sprint_foreign_keys_and_old_fi
     );
 }
 
+fn recent_workspace(path: &Path, schema: usize, portable: bool) {
+    legacy(path, portable);
+    let db = Connection::open(path).unwrap();
+    for migration in [
+        include_str!("../migrations/002_checklists.sql"),
+        include_str!("../migrations/003_sprints.sql"),
+        include_str!("../migrations/004_work_sessions.sql"),
+        include_str!("../migrations/005_sprint_reviews.sql"),
+        include_str!("../migrations/006_search.sql"),
+        include_str!("../migrations/007_planning.sql"),
+        include_str!("../migrations/008_dependencies.sql"),
+    ]
+    .iter()
+    .take(schema - 1)
+    {
+        db.execute_batch(migration).unwrap();
+    }
+    db.pragma_update(None, "user_version", schema as i64)
+        .unwrap();
+    if schema >= 6 {
+        db.execute_batch(
+            "INSERT INTO saved_views(id,name,query,project_id,status,kind,priority,label,sort) VALUES ('cecf42c4-e60a-4bca-9835-78a43297f7fe','Test','Active',NULL,'all',NULL,NULL,NULL,'board');
+             INSERT INTO task_labels VALUES ('d15a44ea-e9ec-47dc-9008-e04cd9f22d0d',0,'offline');",
+        ).unwrap();
+    }
+    if schema >= 7 {
+        db.execute(
+            "INSERT INTO task_plans VALUES (?1,'story',NULL,45)",
+            [ACTIVE],
+        )
+        .unwrap();
+    }
+    if schema >= 8 {
+        db.execute_batch(
+            "UPDATE saved_views SET availability='blocked';
+             INSERT INTO dependencies
+                SELECT t.id,p.id,0 FROM tasks t JOIN tasks p ON p.number=3 WHERE t.number=1;
+             INSERT INTO blockers SELECT id,'Device needed','Ask the lab' FROM tasks WHERE number=1;
+             INSERT INTO acceptance_criteria SELECT id,0,'Runs offline',1 FROM tasks WHERE number=1;"
+        ).unwrap();
+    }
+}
+
 #[test]
-fn recent_backups_upgrade_saved_views_without_adding_filters_or_modifying_the_source() {
+fn upgrading_the_latest_live_workspace_keeps_drafts_and_blocked_work_in_the_original_columns() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join(LIVE);
+    recent_workspace(&path, 8, false);
+    let store = Store::open(dir.path()).unwrap();
+    let home = store.home().unwrap();
+    let project = &home.projects[0];
+    assert_eq!(project.columns, agility::domain::default_columns());
+    assert!(project.tasks.iter().all(|t| t.column_id.is_none()));
+    let task = &project.tasks[1];
+    assert_eq!(task.id, ACTIVE);
+    assert_eq!(task.stage, Stage::Testing);
+    assert_eq!(task.links.depends_on[0].to_string(), project.tasks[0].id);
+    assert_eq!(task.links.unblock, "Ask the lab");
+    assert!(task.plan.criteria[0].met);
+    assert_eq!(
+        task.draft.as_ref().unwrap().fields.next_action,
+        "Unconfirmed"
+    );
+    assert_eq!(home.resume_id.as_deref(), Some(ACTIVE));
+    assert_eq!(
+        home.views[0].filters.availability,
+        Some(agility::domain::Availability::Blocked)
+    );
+    drop(store);
+    let before = copies(dir.path());
+    assert_eq!(before.len(), 1);
+    assert_eq!(version(&Connection::open(&before[0]).unwrap()), 8);
+    assert_eq!(version(&Connection::open(&path).unwrap()), 9);
+    let reopened = Store::open(dir.path()).unwrap();
+    assert_eq!(reopened.home().unwrap().projects, home.projects);
+    assert_eq!(copies(dir.path()), before);
+}
+
+#[test]
+fn recent_backups_preserve_saved_views_and_source_files() {
     let tmp = tempdir().unwrap();
     let mut store = Store::open(&tmp.path().join("live")).unwrap();
-    for schema in 5..=7 {
+    for schema in 5..=8 {
         let path = tmp.path().join(format!("version-{schema}.agility"));
-        legacy(&path, true);
-        let db = Connection::open(&path).unwrap();
-        for migration in [
-            include_str!("../migrations/002_checklists.sql"),
-            include_str!("../migrations/003_sprints.sql"),
-            include_str!("../migrations/004_work_sessions.sql"),
-            include_str!("../migrations/005_sprint_reviews.sql"),
-            include_str!("../migrations/006_search.sql"),
-            include_str!("../migrations/007_planning.sql"),
-        ]
-        .iter()
-        .take(schema - 1)
-        {
-            db.execute_batch(migration).unwrap();
-        }
-        db.pragma_update(None, "user_version", schema as i64)
-            .unwrap();
-        if schema >= 6 {
-            db.execute_batch(
-                "INSERT INTO saved_views VALUES ('cecf42c4-e60a-4bca-9835-78a43297f7fe','Test','Active',NULL,'all',NULL,NULL,NULL,'board');
-                 INSERT INTO task_labels VALUES ('d15a44ea-e9ec-47dc-9008-e04cd9f22d0d',0,'offline');",
-            ).unwrap();
-        }
-        if schema >= 7 {
-            db.execute(
-                "INSERT INTO task_plans VALUES (?1,'story',NULL,45)",
-                [ACTIVE],
-            )
-            .unwrap();
-        }
-        drop(db);
+        recent_workspace(&path, schema, true);
         let bytes = fs::read(&path).unwrap();
         let preview = store.preview_restore(&path).unwrap();
         let result = store.apply_restore(preview.token).unwrap();
         assert_eq!(result.views.len(), usize::from(schema >= 6));
-        assert!(
-            result
-                .views
-                .iter()
-                .all(|v| v.filters.availability.is_none())
+        assert!(result.views.iter().all(|v| v.filters.availability
+            == (schema >= 8).then_some(agility::domain::Availability::Blocked)));
+        assert_eq!(
+            result.projects[0].columns,
+            agility::domain::default_columns()
         );
         let task = result.projects[0]
             .tasks
@@ -404,7 +452,8 @@ fn recent_backups_upgrade_saved_views_without_adding_filters_or_modifying_the_so
             .unwrap();
         assert_eq!(task.labels.len(), usize::from(schema >= 6));
         assert_eq!(task.plan.estimate_minutes, (schema >= 7).then_some(45));
-        assert!(task.links.depends_on.is_empty());
+        assert_eq!(task.links.depends_on.len(), usize::from(schema >= 8));
+        assert_eq!(task.plan.criteria.len(), usize::from(schema >= 8));
         assert_eq!(fs::read(&path).unwrap(), bytes);
     }
 }

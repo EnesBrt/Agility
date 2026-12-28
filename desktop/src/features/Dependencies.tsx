@@ -9,7 +9,7 @@ import {
   wouldCycle,
   becomesAvailable,
 } from "../workspace/dependencies";
-import { stageNames } from "../workspace/view";
+import { columnName } from "../workspace/view";
 import { matchText } from "../workspace/search";
 
 type Entry = { project: Project; task: Task };
@@ -130,7 +130,7 @@ export function LinksDialog({
                   ? "Would create a cycle"
                   : item.archived
                     ? "Archived"
-                    : stageNames[item.stage]}
+                    : columnName(project, item)}
               </small>
             </button>
           ))}
@@ -246,7 +246,11 @@ export function TaskLinks({
             {needs.map((item) =>
               link(
                 item,
-                item.stage === "done" ? "Done" : item.archived ? "Restore or unlink" : stageNames[item.stage],
+                item.stage === "done"
+                  ? "Done"
+                  : item.archived
+                    ? "Restore or unlink"
+                    : columnName(project, item),
               ),
             )}
           </div>

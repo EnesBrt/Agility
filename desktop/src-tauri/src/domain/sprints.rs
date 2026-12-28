@@ -142,6 +142,7 @@ pub struct SprintItem {
     pub optional: bool,
     pub stage_at_end: Option<Stage>,
     pub title_at_end: Option<String>,
+    pub column_at_end: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]

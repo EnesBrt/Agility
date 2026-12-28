@@ -51,6 +51,68 @@ async function click(label: string, scope?: string) {
   button(label, scope)!.click();
 }
 
+// Configure a second Backlog column and use the actual Move form. A canceled
+// limit warning must keep the selected destination and the database unchanged.
+async function checkWorkflow(secondId: string, thirdId: string) {
+  await click("Board", ".rail");
+  await click("Customize board", ".board-actions");
+  await click("Add column", ".workflow-form");
+  await until(() => document.querySelectorAll(".column-editor").length === 6, "new column missing");
+  const extra = document.querySelectorAll(".column-editor")[4]!;
+  fireEvent.input(extra.querySelector("input[type=text]")!, { target: { value: "Triage" } });
+  fireEvent.change(extra.querySelector("select")!, { target: { value: "backlog" } });
+  fireEvent.input(extra.querySelector("input[type=number]")!, { target: { value: "1" } });
+  const dialog = extra.closest<HTMLElement>(".modal")!;
+  check(dialog.scrollWidth <= dialog.clientWidth + 1, "board settings overflow at minimum size");
+  await click("Save board", ".workflow-form");
+  const selector = '.lane[aria-label="Triage"]';
+  await until(() => !!document.querySelector(selector), "custom column not shown");
+  const key = document.querySelector<HTMLElement>(selector)!.dataset.column;
+  check(key && key !== "backlog", "missing custom column identity");
+  const grid = document.querySelector<HTMLElement>(".board.extended")!;
+  const forward = '[aria-label="Scroll board right"]:enabled';
+  await until(() => !!document.querySelector(forward), "missing scroll controls");
+  document.querySelector<HTMLButtonElement>(forward)!.click();
+  check(grid.scrollLeft > 0, "board did not scroll right");
+  const back = '[aria-label="Scroll board left"]:enabled';
+  await until(() => !!document.querySelector(back), "no way back to first column");
+  document.querySelector<HTMLButtonElement>(back)!.click();
+  check(grid.scrollLeft <= 1, "board did not scroll left");
+  const choose = async (id: string) => {
+    document.getElementById("task-" + id)!.click();
+    await click("Move", ".sheet");
+    await until(() => !!document.querySelector('.sheet[aria-label="Move task"] select'), "move not open");
+    const field = document.querySelector<HTMLSelectElement>('.sheet[aria-label="Move task"] select')!;
+    fireEvent.change(field, { target: { value: key } });
+    await click("Move task", ".sheet");
+    return field;
+  };
+  await choose(secondId);
+  await until(
+    () => !!document.querySelector(selector + " .task-card") && !document.querySelector(".sheet"),
+    "card did not arrive in Triage",
+  );
+  check(
+    document.querySelector(selector + " .column-count.full")?.textContent === "1/1",
+    "missing full column count",
+  );
+  const selected = await choose(thirdId);
+  await click("Go back", ".sheet");
+  await until(() => document.querySelectorAll(".sheet").length === 1, "limit warning stayed open");
+  check(selected.isConnected && selected.value === key, "limit warning lost selected destination");
+  await click("Cancel", ".sheet");
+  await until(() => !document.querySelector(".sheet"), "move did not close");
+  const board = document.querySelector<HTMLElement>(".board.extended")!;
+  check(
+    board.scrollWidth > board.clientWidth && board.getBoundingClientRect().right <= window.innerWidth + 1,
+    "extra columns do not scroll within the workspace",
+  );
+  check(
+    document.querySelector(selector + " .task-card")?.id === "task-" + secondId,
+    "wrong custom placement",
+  );
+}
+
 // The runner operates only the platform file choosers. Here we check the
 // embedded webview, including focus changes that do not mutate the DOM.
 async function checkPickers() {
@@ -434,12 +496,23 @@ async function scenario(initial: Home) {
     fireEvent.input(document.querySelector(".sheet input")!, { target: { value: "Export check" } });
     await click("Save view", ".sheet");
     await until(() => !!document.querySelector('[aria-label="Saved views"]'), "saved view not shown");
+    await checkWorkflow(second.id, third.id);
     await workspace.appearance("light");
     return;
   }
   check(
     first.stage === "done" && !first.draft && home.resumeId === null && project.openCount === 2,
     "incorrect completed task",
+  );
+  const triage = project.columns[4];
+  check(
+    triage?.name === "Triage" &&
+      triage.stage === "backlog" &&
+      triage.limit === 1 &&
+      second.columnId === triage.id &&
+      third.columnId === null &&
+      second.stage === "backlog",
+    "lost board order, limit or task placement on restart",
   );
   check(!document.body.textContent?.includes("Resume task"), "Home offered completed task");
   check(

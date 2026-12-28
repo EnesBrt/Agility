@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
-use super::{Activity, Store, checks, dependencies, planning, search, sprints};
+use super::{Activity, Store, checks, dependencies, planning, search, sprints, workflow};
 use crate::domain::{
     Change, Details, Error, Home, Result, Stage, TaskAction, insert_before, now_ms,
 };
@@ -41,7 +41,7 @@ fn slot(value: usize) -> Result<i64> {
     i64::try_from(value).map_err(|_| Error::InvalidWorkspace)
 }
 
-fn column(db: &Connection, project: &str, stage: Stage) -> Result<Vec<String>> {
+pub(super) fn column(db: &Connection, project: &str, stage: Stage) -> Result<Vec<String>> {
     let mut stmt = db.prepare_cached(
         "SELECT id, position FROM tasks WHERE project_id = ?1 AND stage = ?2
          AND archived_at_ms IS NULL ORDER BY position",
@@ -70,7 +70,11 @@ fn check_size(db: &Connection, project: &str, stage: Stage, size: usize) -> Resu
     Ok(())
 }
 
-fn rewrite(db: &Connection, project: &str, groups: &[(Stage, Vec<String>)]) -> Result<()> {
+pub(super) fn rewrite(
+    db: &Connection,
+    project: &str,
+    groups: &[(Stage, Vec<String>)],
+) -> Result<()> {
     // SQLite checks the unique slot index immediately. Park every affected
     // column above both live ranges before assigning any final positions.
     let total: usize = groups.iter().map(|(_, ids)| ids.len()).sum();
@@ -156,6 +160,12 @@ fn archive(db: &Connection, id: Uuid, archived: bool) -> Result<()> {
     }
 }
 
+struct Destination {
+    stage: Stage,
+    column_id: Option<Uuid>,
+    before: Option<Uuid>,
+}
+
 impl Activity {
     pub(super) fn release(&mut self, id: Uuid) {
         if self.focus == Some(id) {
@@ -198,13 +208,17 @@ impl Activity {
         db: &Connection,
         next: i64,
         id: Uuid,
-        stage: Stage,
-        before: Option<Uuid>,
+        location: Location,
+        destination: Destination,
         confirmed: Option<Uuid>,
     ) -> Result<bool> {
-        let location = locate(db, id)?;
-        location.require_open()?;
+        let Destination {
+            stage,
+            column_id,
+            before,
+        } = destination;
         let project = &location.project;
+        let changed_column = workflow::place(db, project, id, stage, column_id, before)?;
         let key = id.to_string();
         let mut source = column(db, project, location.stage)?;
         let original = source
@@ -214,7 +228,9 @@ impl Activity {
         source.remove(original);
         if stage == location.stage {
             if insert_before(&mut source, &key, before)? == original {
-                return Ok(false);
+                // A move between two columns in a single stage can leave the
+                // underlying position intact while changing the board.
+                return Ok(changed_column);
             }
             rewrite(db, project, &[(stage, source)])?;
         } else {
@@ -235,63 +251,142 @@ impl Activity {
     }
 }
 
+fn apply_task(
+    db: &Connection,
+    next: i64,
+    activity: &mut Activity,
+    action: TaskAction,
+) -> Result<bool> {
+    let capacity = workflow::Capacity::watch(db, &action)?;
+    match action {
+        TaskAction::ConfigureBoard {
+            project_id,
+            columns,
+            ..
+        } => workflow::configure(db, project_id, columns)?,
+        TaskAction::SaveView { id, name, filters } => search::save(db, id, &name, filters)?,
+        TaskAction::RemoveView { id } => search::remove(db, id)?,
+        TaskAction::Add {
+            project_id,
+            details,
+            ..
+        } => add(db, project_id, details)?,
+        TaskAction::Edit { id, details } => {
+            details.validate()?;
+            locate(db, id)?.require_open()?;
+            db.execute(
+                "UPDATE tasks SET title = ?1, description = ?2, kind = ?3, priority = ?4
+                 WHERE id = ?5",
+                params![
+                    details.title.trim(),
+                    details.description,
+                    details.kind.code(),
+                    details.priority.code(),
+                    id.to_string()
+                ],
+            )?;
+            search::set_labels(db, id, details.labels)?;
+            planning::save(db, id, details.plan)?;
+        }
+        TaskAction::Archive { id, archived, .. } => {
+            db.execute(
+                "DELETE FROM task_columns WHERE task_id=?1",
+                [id.to_string()],
+            )?;
+            archive(db, id, archived)?;
+            if archived {
+                sprints::remove_from_plan(db, id, false)?;
+            }
+            activity.release(id);
+        }
+        TaskAction::Move {
+            id,
+            stage,
+            column_id,
+            before,
+            confirm_focus,
+            skip_pending,
+            proceed_blocked,
+            ..
+        } => {
+            let source = locate(db, id)?;
+            source.require_open()?;
+            let changing_stage = stage != source.stage;
+            if changing_stage && (stage.eligible() || stage == Stage::Done) {
+                dependencies::guard(db, id, proceed_blocked)?;
+            }
+            if skip_pending && stage != Stage::Done {
+                return Err(Error::InvalidMove);
+            }
+            let destination = Destination {
+                stage,
+                column_id,
+                before,
+            };
+            if !activity.move_card(db, next, id, source, destination, confirm_focus)? {
+                return Ok(false);
+            }
+            if changing_stage {
+                checks::on_move(db, id, stage, skip_pending)?;
+                if stage == Stage::Done {
+                    sprints::remove_from_plan(db, id, true)?;
+                }
+            }
+        }
+        TaskAction::SaveCheck {
+            id,
+            check_id,
+            label,
+        } => checks::save(db, id, check_id, &label)?,
+        TaskAction::RemoveCheck { id, check_id } => checks::remove(db, id, check_id)?,
+        TaskAction::SetCheck {
+            id,
+            check_id,
+            status,
+        } => checks::set_status(db, id, check_id, status)?,
+        TaskAction::SetLinks { id, links } => dependencies::save(db, id, links)?,
+        TaskAction::SetCriterion { id, index, met } => planning::mark(db, id, index, met)?,
+        TaskAction::ApplyDefinition { id } => checks::apply_definition(db, id)?,
+        TaskAction::Resume {
+            id,
+            confirm_focus,
+            proceed_blocked,
+        } => {
+            let card = locate(db, id)?;
+            card.require_open()?;
+            if !card.stage.eligible() {
+                return Err(Error::InvalidMove);
+            }
+            dependencies::guard(db, id, proceed_blocked)?;
+            activity.activate(db, id, confirm_focus, next)?;
+            db.execute(
+                "UPDATE projects SET last_open_rev = ?1 WHERE id = ?2",
+                params![next, card.project],
+            )?;
+        }
+        TaskAction::DiscardDraft { id } => {
+            if db.execute(
+                "DELETE FROM note_drafts WHERE task_id = ?1",
+                [id.to_string()],
+            )? != 1
+            {
+                return Err(Error::StaleWorkspace);
+            }
+            if activity.editor.is_some_and(|editor| editor.id == id) {
+                activity.editor = None;
+            }
+        }
+    }
+    if let Some(capacity) = capacity {
+        capacity.check(db)?;
+    }
+    Ok(true)
+}
+
 impl Store {
     pub fn task_action(&mut self, change: Change, action: TaskAction) -> Result<Home> {
         self.mutate(change, |db, next, activity| {
-            match action {
-                TaskAction::SaveView {id,name,filters}=>search::save(db,id,&name,filters)?,
-                TaskAction::RemoveView {id}=>search::remove(db,id)?,
-                TaskAction::Add {project_id, details} => add(db, project_id, details)?,
-                TaskAction::Edit {id,details} => {
-                    details.validate()?;
-                    locate(db,id)?.require_open()?;
-                    db.execute(
-                        "UPDATE tasks SET title = ?1, description = ?2, kind = ?3, priority = ?4 WHERE id = ?5",
-                        params![details.title.trim(), details.description, details.kind.code(), details.priority.code(), id.to_string()],
-                    )?;
-                    search::set_labels(db,id,details.labels)?;
-                    planning::save(db,id,details.plan)?;
-                }
-                TaskAction::Archive {id, archived} => {
-                    archive(db, id, archived)?;
-                    if archived { sprints::remove_from_plan(db, id, false)?; }
-                    activity.release(id);
-                }
-                TaskAction::Move {id,stage,before,confirm_focus,skip_pending,proceed_blocked} => {
-                    if (stage.eligible() || stage==Stage::Done) && locate(db,id)?.stage!=stage {
-                        dependencies::guard(db,id,proceed_blocked)?;
-                    }
-                    if skip_pending && stage != Stage::Done { return Err(Error::InvalidMove); }
-                    if !activity.move_card(db, next, id, stage, before, confirm_focus)? {
-                        return Ok(false);
-                    }
-                    checks::on_move(db, id, stage, skip_pending)?;
-                    if stage == Stage::Done { sprints::remove_from_plan(db, id, true)?; }
-                }
-                TaskAction::SaveCheck {id, check_id, label} => checks::save(db, id, check_id, &label)?,
-                TaskAction::RemoveCheck {id, check_id} => checks::remove(db, id, check_id)?,
-                TaskAction::SetCheck {id, check_id, status} => checks::set_status(db, id, check_id, status)?,
-                TaskAction::SetLinks {id,links} => dependencies::save(db,id,links)?,
-                TaskAction::SetCriterion {id,index,met} => planning::mark(db,id,index,met)?,
-                TaskAction::ApplyDefinition {id} => checks::apply_definition(db, id)?,
-                TaskAction::Resume {id, confirm_focus, proceed_blocked} => {
-                    let card = locate(db,id)?;
-                    card.require_open()?;
-                    if !card.stage.eligible() { return Err(Error::InvalidMove); }
-                    dependencies::guard(db,id,proceed_blocked)?;
-                    activity.activate(db,id,confirm_focus,next)?;
-                    db.execute("UPDATE projects SET last_open_rev = ?1 WHERE id = ?2",params![next,card.project])?;
-                }
-                TaskAction::DiscardDraft {id} => {
-                    if db.execute("DELETE FROM note_drafts WHERE task_id = ?1",[id.to_string()])? != 1 {
-                        return Err(Error::StaleWorkspace);
-                    }
-                    if activity.editor.is_some_and(|editor| editor.id == id) {
-                        activity.editor = None;
-                    }
-                }
-            }
-            Ok(true)
+            apply_task(db, next, activity, action)
         })?;
         self.home()
     }

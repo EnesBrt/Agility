@@ -45,6 +45,8 @@ fn move_last(store: &mut Store) {
         .task_action(
             change(store),
             TaskAction::Move {
+                column_id: None,
+                proceed_limit: false,
                 proceed_blocked: false,
                 id: tasks.last().unwrap().id.parse().unwrap(),
                 stage: Stage::Backlog,
@@ -214,6 +216,8 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
             .task_action(
                 change(&store),
                 TaskAction::Move {
+                    column_id: None,
+                    proceed_limit: false,
                     proceed_blocked: false,
                     id,
                     stage: Stage::Testing,
@@ -254,6 +258,7 @@ fn interrupted_writes_reopen_as_one_complete_board() {
             .task_action(
                 change(&store),
                 TaskAction::Add {
+                    proceed_limit: false,
                     project_id,
                     details: Details {
                         plan: Default::default(),

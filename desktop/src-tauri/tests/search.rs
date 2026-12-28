@@ -122,6 +122,7 @@ fn a_backup_with_bad_search_data_cannot_be_previewed() {
     commit(
         &mut store,
         TaskAction::Add {
+            proceed_limit: false,
             project_id: p,
             details,
         },

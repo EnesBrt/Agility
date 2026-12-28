@@ -32,6 +32,8 @@ pub fn movement(
     confirm_focus: Option<Uuid>,
 ) -> TaskAction {
     TaskAction::Move {
+        column_id: None,
+        proceed_limit: false,
         proceed_blocked: false,
         id,
         stage,
@@ -69,6 +71,7 @@ pub fn add(store: &mut Store, project_id: Uuid, title: &str) -> Uuid {
     let home = commit(
         store,
         TaskAction::Add {
+            proceed_limit: false,
             project_id,
             details: input(title),
         },

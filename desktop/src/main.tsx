@@ -10,6 +10,7 @@ import "./features/sprint.css";
 import "./features/search.css";
 import "./features/planning.css";
 import "./features/dependencies.css";
+import "./features/columns.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

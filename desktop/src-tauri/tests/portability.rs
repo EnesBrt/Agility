@@ -85,6 +85,31 @@ fn populate(store: &mut Store) {
     let done = add(store, current, "Set up database");
     commit(store, movement(a, Ready, None, None));
     commit(store, movement(b, Ready, Some(a), None));
+    let key = uuid::Uuid::new_v4();
+    let mut columns = agility::domain::default_columns();
+    columns[3].name = "Verification".into();
+    columns.insert(
+        2,
+        agility::domain::BoardColumn {
+            id: key.to_string(),
+            stage: Ready,
+            name: "Pick next".into(),
+            limit: Some(1),
+        },
+    );
+    commit(
+        store,
+        TaskAction::ConfigureBoard {
+            project_id: current,
+            columns,
+            proceed_limit: false,
+        },
+    );
+    let mut target = movement(b, Ready, None, None);
+    if let TaskAction::Move { column_id, .. } = &mut target {
+        *column_id = Some(key);
+    }
+    commit(store, target);
     let mut details = input("Keyboard access");
     details.plan = agility::domain::Plan {
         level: agility::domain::Level::Subtask,
@@ -129,6 +154,7 @@ fn populate(store: &mut Store) {
     commit(
         store,
         TaskAction::Archive {
+            proceed_limit: false,
             id: archived,
             archived: true,
         },

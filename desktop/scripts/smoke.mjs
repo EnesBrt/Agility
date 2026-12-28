@@ -149,7 +149,7 @@ try {
   for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 8);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 9);
     assert.deepEqual(
       db
         .prepare(
@@ -175,6 +175,16 @@ try {
     assert.equal(
       db.prepare("SELECT estimate_minutes FROM task_plans WHERE level='subtask'").get().estimate_minutes,
       45,
+    );
+    assert.equal(db.prepare("SELECT count(*) AS n FROM workflow_columns").get().n, 6);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM task_columns").get().n, 1);
+    assert.equal(
+      db
+        .prepare(
+          "SELECT t.number FROM tasks t JOIN task_columns p ON t.id=p.task_id JOIN workflow_columns c ON c.project_id=p.project_id AND c.id=p.column_id WHERE c.name='Triage' AND c.wip_limit=1 AND c.position=4 AND c.stage=t.stage",
+        )
+        .get().number,
+      2,
     );
     assert.equal(db.prepare("SELECT count(*) AS n FROM dependencies").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM blockers").get().n, 1);
@@ -227,7 +237,7 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies and a canceled blocked move.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling and a canceled WIP overrun.",
   );
 } finally {
   for (const folder of [assets, root])

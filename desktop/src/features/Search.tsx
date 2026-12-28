@@ -10,7 +10,7 @@ import {
   type Task,
 } from "../workspace/client";
 import { cleanSearch, searchTasks, uniqueLabels } from "../workspace/search";
-import { label, stageNames } from "../workspace/view";
+import { columnName, label, stageNames } from "../workspace/view";
 import { Sheet, type DialogProps } from "./Dialog";
 import { BlockMark } from "./Dependencies";
 import { blockText } from "../workspace/dependencies";
@@ -251,7 +251,7 @@ export function SearchPage({
               project.name,
               label(task.kind),
               label(task.priority) + " priority",
-              task.archived ? "Archived" : stageNames[task.stage],
+              task.archived ? "Archived" : columnName(project, task),
               blockText(project, task),
               planText(task),
               ...task.labels,
@@ -283,7 +283,11 @@ export function SearchPage({
               <PlanSummary task={task} />
               <Labels labels={task.labels} limit={4} />
             </span>
-            {task.archived ? <span>Archived</span> : <StageLabel stage={task.stage} />}
+            {task.archived ? (
+              <span>Archived</span>
+            ) : (
+              <StageLabel stage={task.stage} name={columnName(project, task)} />
+            )}
           </button>
         ))}
         {results.length > limit && (

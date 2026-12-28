@@ -15,7 +15,6 @@ import {
 import {
   kinds,
   priorities,
-  stages,
   type Details,
   type Plan,
   type Project,
@@ -24,7 +23,7 @@ import {
   type TaskAction,
   type TaskCheck,
 } from "../workspace/client";
-import { column, label, stageNames } from "../workspace/view";
+import { column, columnKey, columnName, defaultName, label, stageNames } from "../workspace/view";
 import { sprintRoles } from "../workspace/sprints";
 import { Sheet, type DialogProps } from "./Dialog";
 import { StageLabel } from "./Board";
@@ -131,7 +130,7 @@ export function TaskForm({
         }}
       >
         <p className="hint">
-          {project.name} · {stageNames[task?.stage ?? "backlog"]}
+          {project.name} · {task ? columnName(project, task) : defaultName(project, "backlog")}
         </p>
         <label>
           Title
@@ -228,18 +227,25 @@ export function MoveForm({
   submit,
   ...dialog
 }: DialogProps & { task: Task; project: Project; submit: Submit }) {
-  const [stage, setStage] = useState(task.stage);
+  const [key, setKey] = useState(columnKey(task));
+  const target = project.columns.find((c) => c.id === key)!;
   const [before, setBefore] = useState(() => {
-    const group = column(project, task.stage);
+    const group = column(project, columnKey(task));
     return group[group.findIndex((item) => item.id === task.id) + 1]?.id ?? "";
   });
-  const others = column(project, stage).filter((item) => item.id !== task.id);
+  const others = column(project, key).filter((item) => item.id !== task.id);
   return (
     <Sheet {...dialog} title="Move task">
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          submit({ type: "move", id: task.id, stage, before: before || undefined });
+          submit({
+            type: "move",
+            id: task.id,
+            stage: target.stage,
+            columnId: key === target.stage ? undefined : key,
+            before: before || undefined,
+          });
         }}
       >
         <p className="hint">
@@ -249,20 +255,26 @@ export function MoveForm({
           Column
           <select
             autoFocus
-            value={stage}
+            value={key}
             disabled={dialog.busy}
             onChange={(e) => {
-              setStage(e.target.value as Stage);
+              setKey(e.target.value);
               setBefore("");
             }}
           >
-            {stages.map((value) => (
-              <option key={value} value={value}>
-                {stageNames[value]}
+            {project.columns.map((col) => (
+              <option key={col.id} value={col.id}>
+                {col.name}
+                {col.name !== stageNames[col.stage] ? " · " + stageNames[col.stage] : ""}
               </option>
             ))}
           </select>
         </label>
+        {target.limit !== null && (
+          <p className="hint">
+            {column(project, key).length} tasks · Limit {target.limit}
+          </p>
+        )}
         <label>
           Position
           <select value={before} disabled={dialog.busy} onChange={(e) => setBefore(e.target.value)}>
@@ -337,7 +349,11 @@ export function TaskDetail({
     >
       <div className="detail" aria-busy={dialog.busy}>
         <div className="metadata">
-          {task.archived ? <strong>Archived</strong> : <StageLabel stage={task.stage} />}
+          {task.archived ? (
+            <strong>Archived</strong>
+          ) : (
+            <StageLabel stage={task.stage} name={columnName(project, task)} />
+          )}
           <span>
             {label(task.kind)} · {label(task.priority)} priority
           </span>
@@ -426,7 +442,7 @@ export function TaskDetail({
             {task.archived ? (
               <button className="primary" onClick={archive}>
                 <ArrowCounterClockwise />
-                Restore to Backlog
+                Restore to {defaultName(project, "backlog")}
               </button>
             ) : task.stage === "done" ? (
               <button className="primary" onClick={() => move("in_progress")}>
@@ -437,12 +453,14 @@ export function TaskDetail({
               <>
                 {task.stage === "backlog" && (
                   <button className="secondary" onClick={() => move("ready")}>
-                    Mark ready
+                    {defaultName(project, "ready") === "Ready"
+                      ? "Mark ready"
+                      : "Move to " + defaultName(project, "ready")}
                   </button>
                 )}
                 {task.stage === "in_progress" && (
                   <button className="secondary" onClick={() => move("testing")}>
-                    Move to Testing
+                    Move to {defaultName(project, "testing")}
                     <ArrowRight />
                   </button>
                 )}
@@ -473,7 +491,9 @@ export function TaskDetail({
                 {testing && (
                   <button className="primary" onClick={() => move("done")}>
                     <Check />
-                    Mark done
+                    {defaultName(project, "done") === "Done"
+                      ? "Mark done"
+                      : "Mark done · " + defaultName(project, "done")}
                   </button>
                 )}
               </>

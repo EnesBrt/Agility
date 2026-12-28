@@ -10,6 +10,7 @@ mod search;
 mod sprints;
 mod tasks;
 mod validate;
+mod workflow;
 
 use std::collections::HashSet;
 use std::fs::{self, File, TryLockError};
@@ -34,6 +35,7 @@ static STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/006_search.sql")),
     M::up(include_str!("../../migrations/007_planning.sql")),
     M::up(include_str!("../../migrations/008_dependencies.sql")),
+    M::up(include_str!("../../migrations/009_workflows.sql")),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

@@ -1,5 +1,6 @@
 import { levelNames, priorities, type Filters, type Project, type Task } from "./client";
 import { blocked } from "./dependencies";
+import { columnName } from "./view";
 import { currentSprint } from "./sprints";
 
 export const cleanSearch: Filters = {
@@ -32,6 +33,7 @@ export function matchText(query: string) {
       [
         task.code,
         task.title,
+        columnName(project, task),
         task.description,
         task.links.reason,
         task.links.unblock,

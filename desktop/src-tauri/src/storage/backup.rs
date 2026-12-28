@@ -98,7 +98,8 @@ fn count(db: &Connection, sql: &str) -> Result<i64> {
 // Bind the typed SQLite values into the live database, never attach a selected file.
 pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> {
     target.execute_batch(
-        "DELETE FROM dependencies; DELETE FROM blockers;
+        "DELETE FROM task_columns; DELETE FROM workflow_columns;
+         DELETE FROM dependencies; DELETE FROM blockers;
          DELETE FROM acceptance_criteria; DELETE FROM task_plans;
          DELETE FROM saved_views; DELETE FROM task_labels;
          DELETE FROM sprint_reviews; DELETE FROM work_sessions; DELETE FROM sprint_items; DELETE FROM sprints;
@@ -110,6 +111,8 @@ pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> 
         ("workspace_meta", 5),
         ("projects", 8),
         ("tasks", 15),
+        ("workflow_columns", 6),
+        ("task_columns", 3),
         ("task_plans", 4),
         ("acceptance_criteria", 4),
         ("task_labels", 3),
@@ -119,7 +122,7 @@ pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> 
         ("project_checks", 3),
         ("task_checks", 6),
         ("sprints", 8),
-        ("sprint_items", 5),
+        ("sprint_items", 6),
         ("work_sessions", 5),
         ("sprint_reviews", 4),
         ("resume_notes", 5),

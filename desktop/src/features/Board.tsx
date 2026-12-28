@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent, KeyboardEvent } from "react";
+import type { PointerEvent, KeyboardEvent, RefObject } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle,
   CircleNotch,
   Diamond,
@@ -12,8 +14,8 @@ import {
   Triangle,
   ArrowCounterClockwise,
 } from "@phosphor-icons/react";
-import { stages, type Stage, type Task, type Project } from "../workspace/client";
-import { checkProgress, column, label, stageNames } from "../workspace/view";
+import { type Stage, type Task, type Project } from "../workspace/client";
+import { checkProgress, column, columnKey, columnName, label, stageNames } from "../workspace/view";
 import { sprintRoles, type SprintRole } from "../workspace/sprints";
 import { BlockMark } from "./Dependencies";
 import { blockText } from "../workspace/dependencies";
@@ -31,16 +33,19 @@ const stageIcons = {
   done: CheckCircle,
 };
 
-export function StageLabel({ stage }: { stage: Stage }) {
+export function StageLabel({ stage, name }: { stage: Stage; name?: string | null }) {
   const Icon = stageIcons[stage];
   return (
-    <span className="stage">
+    <span
+      className="stage"
+      title={name && name !== stageNames[stage] ? stageNames[stage] + " stage" : undefined}
+    >
       <Icon
         aria-hidden
         weight={stage === "in_progress" ? "bold" : "regular"}
         className={stage === "in_progress" ? "working" : stage === "done" ? "done" : ""}
       />
-      {stageNames[stage]}
+      {name ?? stageNames[stage]}
     </span>
   );
 }
@@ -79,7 +84,7 @@ export type BoardProps = {
   project: Project;
   selected?: string;
   onOpen: (task: Task) => void;
-  onMove: (task: Task, stage: Stage, before?: string) => void;
+  onMove: (task: Task, stage: Stage, before?: string, columnId?: string) => void;
   onMoveDialog: (task: Task) => void;
 };
 
@@ -92,36 +97,98 @@ function shortcuts(event: KeyboardEvent, props: BoardProps, task: Task, visible?
   if (!event.altKey || !event.key.startsWith("Arrow")) return;
   event.preventDefault();
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-    const destination = stages[stages.indexOf(task.stage) + (event.key === "ArrowLeft" ? -1 : 1)];
-    if (destination) props.onMove(task, destination);
+    const index = props.project.columns.findIndex((c) => c.id === columnKey(task));
+    const destination = props.project.columns[index + (event.key === "ArrowLeft" ? -1 : 1)];
+    if (destination)
+      props.onMove(
+        task,
+        destination.stage,
+        undefined,
+        destination.id === destination.stage ? undefined : destination.id,
+      );
   } else {
-    const group = column(props.project, task.stage);
+    const group = column(props.project, columnKey(task));
     const list = visible ?? group;
     const up = event.key === "ArrowUp";
     const neighbor = list[list.indexOf(task) + (up ? -1 : 1)];
     if (!neighbor) return;
     // A search hides cards but does not renumber positions in the full column.
     const before = up ? neighbor : group[group.indexOf(neighbor) + 1];
-    props.onMove(task, task.stage, before?.id);
+    props.onMove(task, task.stage, before?.id, task.columnId ?? undefined);
   }
+}
+
+// Desktop scrollbars can stay hidden until the first scroll gesture.
+function ScrollColumns({ board, count }: { board: RefObject<HTMLDivElement | null>; count: number }) {
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
+  useEffect(() => {
+    const node = board.current!;
+    const measure = () => {
+      setLeft(node.scrollLeft > 1);
+      setRight(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    node.addEventListener("scroll", measure);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener("scroll", measure);
+    };
+  }, [board, count]);
+  if (!left && !right) return null;
+  function pan(direction: number) {
+    const node = board.current!;
+    const first = node.children[0]!.getBoundingClientRect();
+    const second = node.children[1]!.getBoundingClientRect();
+    node.scrollLeft += direction * (second.left - first.left);
+  }
+  return (
+    <div className="column-nav" role="group" aria-label="Scroll board">
+      <button
+        className="icon"
+        type="button"
+        disabled={!left}
+        onClick={() => pan(-1)}
+        aria-label="Scroll board left"
+      >
+        <ArrowLeft aria-hidden />
+      </button>
+      <span>{count} columns</span>
+      <button
+        className="icon"
+        type="button"
+        disabled={!right}
+        onClick={() => pan(1)}
+        aria-label="Scroll board right"
+      >
+        <ArrowRight aria-hidden />
+      </button>
+    </div>
+  );
 }
 
 type Pointer = Pick<PointerEvent<HTMLButtonElement>, "clientX" | "clientY" | "currentTarget">;
 
 export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void }) {
   const { project, onOpen, onMove, selected, compact } = props;
+  const boardRef = useRef<HTMLDivElement>(null);
+  const extended = project.columns.length > 5;
   const roles = sprintRoles(project);
   const origin = useRef<{
     pointer: number;
     x: number;
     y: number;
     scroll: number;
+    left: number;
+    maxLeft: number;
     limit: number;
     last: Pointer;
   } | null>(null);
   const suppressClick = useRef(false);
   const [dragging, setDragging] = useState<{ id: string; x: number; y: number }>();
-  const [drop, setDrop] = useState<{ stage: Stage; index: number; before?: string }>();
+  const [drop, setDrop] = useState<{ stage: Stage; key: string; index: number; before?: string }>();
 
   // Use pointer capture for desktop WebViews, which may swallow native HTML
   // drop events. Every gesture addresses a stable card in the full column.
@@ -140,6 +207,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
       });
       return {
         stage: lane.dataset.stage as Stage,
+        key: lane.dataset.column!,
         index: index < 0 ? others.length : index,
         before: others[index]?.dataset.task,
       };
@@ -161,11 +229,22 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
         last.clientY < edge ? last.clientY - edge : Math.max(0, last.clientY - (window.innerHeight - edge));
       const speed = Math.sign(distance) * Math.min(14, Math.ceil(Math.abs(distance) / 3));
       const top = Math.max(0, Math.min(active.limit, window.scrollY + speed));
-      if (top !== window.scrollY) {
-        window.scrollTo(0, top);
+      const board = last.currentTarget.closest<HTMLElement>(".board")!;
+      const bounds = board.getBoundingClientRect();
+      const deltaX =
+        last.clientX < bounds.left + edge
+          ? last.clientX - bounds.left - edge
+          : Math.max(0, last.clientX - bounds.right + edge);
+      const left = Math.min(
+        active.maxLeft,
+        Math.max(0, board.scrollLeft + Math.sign(deltaX) * Math.min(14, Math.ceil(Math.abs(deltaX) / 3))),
+      );
+      if (top !== window.scrollY || left !== board.scrollLeft) {
+        if (top !== window.scrollY) window.scrollTo(0, top);
+        board.scrollLeft = left;
         setDragging({
           id: draggingId,
-          x: last.clientX - active.x,
+          x: last.clientX - active.x + board.scrollLeft - active.left,
           y: last.clientY - active.y + window.scrollY - active.scroll,
         });
         setDrop(destination(last));
@@ -187,7 +266,10 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
     suppressClick.current = false;
     if (e.pointerType === "touch") return; // Leave touch scrolling and tap-to-Move intact.
     const { clientX, clientY, currentTarget } = e;
+    const board = currentTarget.closest<HTMLElement>(".board")!;
     origin.current = {
+      left: board.scrollLeft,
+      maxLeft: Math.max(0, board.scrollWidth - board.clientWidth),
       pointer: e.pointerId,
       x: clientX,
       y: clientY,
@@ -212,31 +294,58 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
     const next = destination(e);
     if (finish) {
       clear();
-      if (next && (next.stage !== task.stage || next.index !== column(project, task.stage).indexOf(task))) {
-        onMove(task, next.stage, next.before);
+      if (
+        next &&
+        (next.key !== columnKey(task) || next.index !== column(project, columnKey(task)).indexOf(task))
+      ) {
+        onMove(task, next.stage, next.before, next.key === next.stage ? undefined : next.key);
       }
       return;
     }
     start.last = { clientX: e.clientX, clientY: e.clientY, currentTarget: e.currentTarget };
-    setDragging({ id: task.id, x, y: y + window.scrollY - start.scroll });
+    const board = e.currentTarget.closest<HTMLElement>(".board")!;
+    setDragging({ id: task.id, x: x + board.scrollLeft - start.left, y: y + window.scrollY - start.scroll });
     setDrop(next);
   }
 
-  return (
-    <div className={"board" + (compact ? " compact" : "")}>
-      {stages.map((stage) => {
-        const tasks = column(project, stage);
-        const target = drop?.stage === stage ? drop : undefined;
+  const grid = (
+    <div
+      ref={boardRef}
+      className={"board" + (compact ? " compact" : "") + (extended ? " extended" : "")}
+      style={
+        extended
+          ? { gridTemplateColumns: "repeat(" + project.columns.length + ",minmax(12rem,1fr))" }
+          : undefined
+      }
+    >
+      {project.columns.map(({ id, stage, name, limit }) => {
+        const tasks = column(project, id);
+        const target = drop?.key === id ? drop : undefined;
         return (
           <section
-            key={stage}
+            key={id}
+            data-column={id}
             className={"lane" + (target ? " receiving" : "")}
             data-stage={stage}
-            aria-label={stageNames[stage]}
+            aria-label={name}
           >
             <h3>
-              <StageLabel stage={stage} />
-              {!compact && <small>{tasks.length}</small>}
+              <StageLabel stage={stage} name={name} />
+              {limit !== null ? (
+                <small
+                  className={
+                    "column-count" + (tasks.length > limit ? " over" : tasks.length === limit ? " full" : "")
+                  }
+                  aria-label={
+                    tasks.length + " tasks, limit " + limit + (tasks.length > limit ? ", over limit" : "")
+                  }
+                  title={"Work in progress · " + tasks.length + " of " + limit}
+                >
+                  {tasks.length}/{limit}
+                </small>
+              ) : (
+                !compact && <small>{tasks.length}</small>
+              )}
             </h3>
             {tasks.map((task) => (
               <button
@@ -259,7 +368,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   task.code,
                   task.title,
                   label(task.priority) + " priority",
-                  stageNames[task.stage],
+                  name,
                   ...(task.checks.length ? [checkProgress(task).text] : []),
                   roles.get(task.id)?.label,
                   blockText(props.project, task),
@@ -302,17 +411,37 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
               </button>
             ))}
             {target && !target.before && <div className="drop-end" />}
-            {!tasks.length && stage === "backlog" && (
+            {!tasks.length && id === "backlog" && (
               <button className="add-to-lane" onClick={props.onAdd}>
                 <Plus />
-                Add to Backlog
+                Add to {name}
               </button>
             )}
-            {!tasks.length && !compact && stage !== "backlog" && <span className="empty-lane">No tasks</span>}
+            {!tasks.length && !compact && id !== "backlog" && <span className="empty-lane">No tasks</span>}
           </section>
         );
       })}
     </div>
+  );
+  const scroll = extended && <ScrollColumns board={boardRef} count={project.columns.length} />;
+  return (
+    <>
+      {compact ? (
+        scroll
+      ) : (
+        <div className="board-tools">
+          <span>
+            Drag a card or press <kbd>M</kbd> to move it.
+          </span>
+          <span>
+            Use <kbd>{/Mac/.test(navigator.platform) ? "Option" : "Alt"}</kbd> + arrow keys to reorder or
+            change columns.
+          </span>
+          {scroll}
+        </div>
+      )}
+      {grid}
+    </>
   );
 }
 
@@ -368,13 +497,13 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
           )}
         </div>
       )}
-      {(archived ? ["Archived" as const] : stages).map((stage) => {
-        const tasks = visible.filter((t) => archived || t.stage === stage);
+      {(archived ? [null] : project.columns).map((lane) => {
+        const tasks = visible.filter((t) => !lane || columnKey(t) === lane.id);
         return (
           tasks.length > 0 && (
-            <section className="list-group" key={stage}>
+            <section className="list-group" key={lane?.id ?? "archived"}>
               <h3>
-                {stage === "Archived" ? "Archived tasks" : <StageLabel stage={stage} />}
+                {!lane ? "Archived tasks" : <StageLabel stage={lane.stage} name={lane.name} />}
                 <small>{tasks.length}</small>
               </h3>
               {tasks.map((t) => (
@@ -387,7 +516,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                       t.title,
                       label(t.kind),
                       label(t.priority) + " priority",
-                      archived ? "Archived" : stageNames[t.stage],
+                      archived ? "Archived" : columnName(project, t),
                       ...(t.checks.length ? [checkProgress(t).text] : []),
                       roles.get(t.id)?.label,
                       blockText(project, t),

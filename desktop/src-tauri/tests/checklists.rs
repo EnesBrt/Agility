@@ -59,6 +59,8 @@ fn mark(home: &Home, id: Uuid, index: usize, status: CheckStatus) -> TaskAction 
 
 fn finish_skipping(id: Uuid) -> TaskAction {
     Move {
+        column_id: None,
+        proceed_limit: false,
         proceed_blocked: false,
         id,
         stage: Done,
@@ -291,11 +293,19 @@ fn custom_checks_have_stable_owners_and_edits_reset_the_result() {
     );
     assert_eq!(card(&renamed, id).checks[0].status, Pending);
     commit(&mut store, custom(id, "Next"));
-    commit(&mut store, Archive { id, archived: true });
+    commit(
+        &mut store,
+        Archive {
+            proceed_limit: false,
+            id,
+            archived: true,
+        },
+    );
     rejected(&mut store, RemoveCheck { id, check_id }, Error::InvalidTask);
     let open = commit(
         &mut store,
         Archive {
+            proceed_limit: false,
             id,
             archived: false,
         },
