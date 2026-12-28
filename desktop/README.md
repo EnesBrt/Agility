@@ -43,6 +43,14 @@ Open the parent or any child directly from the task. Progress counts immediate, 
 
 Enter an optional estimate in whole minutes. Agility displays longer estimates in hours and minutes. Write one acceptance criterion per line and mark each outcome in task details. Reordering criteria preserves the results. Changing the wording resets that criterion. The project checklist and the decision to mark a task Done stay independent.
 
+## Dependencies and blockers
+
+Open **Dependencies and blockers** on a task. Select any prerequisites in the same project and choose **Save links**. Each link applies in one direction. Circular links are disabled. An unfinished prerequisite stays a blocker if archived. Restore it, complete it or unlink it. A Done prerequisite clears that part of the block until reopened.
+
+For a delay outside the board, record the reason and an optional next step. **Clear manual blocker** removes that note when you save. The task stays blocked until every prerequisite reaches Done and the manual blocker is cleared. A parent link by itself imposes no work order.
+
+Home, the board, the backlog, sprint lists and search results show the first blocker. **Search → Availability** filters open tasks. Inspect **Required by** to see what will become available after you finish, or what still has other blockers. Choose **Proceed anyway** to work on a blocked task. Agility keeps the links, focus-switch prompts and checklist confirmation in place.
+
 ## Plan a sprint
 
 Each project can have one draft or active sprint. You can keep using the board without a sprint.
@@ -90,9 +98,9 @@ Backups contain sprint plans, session logs, saved reviews and review drafts, pro
 
 ### Upgrading from an earlier version
 
-Agility v0.4.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v7-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.5.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v8-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.4.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.5.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 

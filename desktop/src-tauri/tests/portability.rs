@@ -103,6 +103,7 @@ fn populate(store: &mut Store) {
             id: None,
             name: "Open checks".into(),
             filters: Filters {
+                availability: Some(agility::domain::Availability::Blocked),
                 query: "access".into(),
                 project_id: Some(current),
                 status: "open".into(),
@@ -114,6 +115,17 @@ fn populate(store: &mut Store) {
         },
     );
     commit(store, TaskAction::Edit { id: a, details });
+    commit(
+        store,
+        TaskAction::SetLinks {
+            id: a,
+            links: agility::domain::Links {
+                depends_on: vec![b, done],
+                reason: "Waiting on review".into(),
+                unblock: "Check the next device".into(),
+            },
+        },
+    );
     commit(
         store,
         TaskAction::Archive {

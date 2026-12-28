@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
-use super::{Activity, Store, checks, planning, search, sprints};
+use super::{Activity, Store, checks, dependencies, planning, search, sprints};
 use crate::domain::{
     Change, Details, Error, Home, Result, Stage, TaskAction, insert_before, now_ms,
 };
@@ -257,7 +257,10 @@ impl Store {
                     if archived { sprints::remove_from_plan(db, id, false)?; }
                     activity.release(id);
                 }
-                TaskAction::Move {id,stage,before,confirm_focus,skip_pending} => {
+                TaskAction::Move {id,stage,before,confirm_focus,skip_pending,proceed_blocked} => {
+                    if (stage.eligible() || stage==Stage::Done) && locate(db,id)?.stage!=stage {
+                        dependencies::guard(db,id,proceed_blocked)?;
+                    }
                     if skip_pending && stage != Stage::Done { return Err(Error::InvalidMove); }
                     if !activity.move_card(db, next, id, stage, before, confirm_focus)? {
                         return Ok(false);
@@ -268,12 +271,14 @@ impl Store {
                 TaskAction::SaveCheck {id, check_id, label} => checks::save(db, id, check_id, &label)?,
                 TaskAction::RemoveCheck {id, check_id} => checks::remove(db, id, check_id)?,
                 TaskAction::SetCheck {id, check_id, status} => checks::set_status(db, id, check_id, status)?,
+                TaskAction::SetLinks {id,links} => dependencies::save(db,id,links)?,
                 TaskAction::SetCriterion {id,index,met} => planning::mark(db,id,index,met)?,
                 TaskAction::ApplyDefinition {id} => checks::apply_definition(db, id)?,
-                TaskAction::Resume {id, confirm_focus} => {
+                TaskAction::Resume {id, confirm_focus, proceed_blocked} => {
                     let card = locate(db,id)?;
                     card.require_open()?;
                     if !card.stage.eligible() { return Err(Error::InvalidMove); }
+                    dependencies::guard(db,id,proceed_blocked)?;
                     activity.activate(db,id,confirm_focus,next)?;
                     db.execute("UPDATE projects SET last_open_rev = ?1 WHERE id = ?2",params![next,card.project])?;
                 }

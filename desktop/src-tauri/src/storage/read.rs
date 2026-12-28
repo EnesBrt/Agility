@@ -31,6 +31,7 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 /// clock changes and JavaScript number rounding must not change the winner.
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
+    let mut links = super::dependencies::load(db)?;
     let mut plans = super::planning::load(db)?;
     let mut labels = super::search::labels(db)?;
     let mut sprints = super::sprints::load(db)?;
@@ -91,6 +92,7 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         while let Some(item) = items.next()? {
             let id: String = item.get(0)?;
             let task = Task {
+                links: links.remove(&id).unwrap_or_default(),
                 plan: plans.remove(&id).unwrap_or_default(),
                 labels: labels.remove(&id).unwrap_or_default(),
                 created_at: item.get(20)?,

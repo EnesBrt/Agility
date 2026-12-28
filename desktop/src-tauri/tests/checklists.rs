@@ -59,6 +59,7 @@ fn mark(home: &Home, id: Uuid, index: usize, status: CheckStatus) -> TaskAction 
 
 fn finish_skipping(id: Uuid) -> TaskAction {
     Move {
+        proceed_blocked: false,
         id,
         stage: Done,
         before: None,

@@ -1,0 +1,109 @@
+.block-mark,
+.row-title .block-mark,
+.sprint-task .block-mark,
+.search-summary .block-mark {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  gap: 0.38rem;
+  align-items: flex-start;
+  margin-block: 0.45rem;
+  text-align: left;
+  color: light-dark(#864317, #ffbf88);
+  font-weight: 615;
+  font-size: max(0.94rem, 13px);
+  line-height: 1.35;
+}
+.block-mark > span,
+.row-title .block-mark > span {
+  font-size: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.task-card .block-mark > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.task-links,
+.link-editor h3 {
+  margin-top: 1.05rem;
+}
+.task-links h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0.35rem;
+  font-size: 1.06rem;
+}
+.manual-blocker {
+  border-radius: 0.65rem;
+  background: light-dark(#fbecd9, #352c2a);
+  padding: 0.95rem 1.15rem;
+  overflow-wrap: anywhere;
+}
+.manual-blocker h4 {
+  margin-top: 0;
+  color: light-dark(#864317, #ffbf88);
+}
+.manual-blocker p {
+  white-space: pre-wrap;
+}
+.manual-blocker p + p {
+  margin-top: 0.5rem;
+}
+.chosen-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 0.8rem 0;
+}
+.chosen-links button {
+  max-width: 100%;
+  min-height: 2.4rem;
+  font-size: 1rem;
+  background: var(--wash);
+  padding: 0.55rem 0.75rem;
+  color: var(--accent);
+  text-align: left;
+}
+.link-choices {
+  max-height: min(13rem, 30vh);
+  overflow-y: auto;
+  margin: -0.35rem 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  padding: 0.35rem;
+}
+.link-choices .hint {
+  padding: 0.55rem;
+}
+.link-choices button,
+.linked-items button {
+  width: 100%;
+  min-height: 2.8rem;
+  font-size: 1.04rem;
+  justify-content: space-between;
+  padding: 0.55rem 0.6rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.link-choices button:hover:not(:disabled),
+.linked-items button:hover {
+  background: var(--wash);
+}
+.link-choices button:focus-visible {
+  outline-offset: -2px;
+}
+.link-choices small,
+.linked-items small {
+  color: var(--muted);
+  max-width: 44%;
+  flex-shrink: 0;
+  font-size: 0.95rem;
+  text-align: right;
+}
+.link-editor h3 {
+  font-size: 1.2rem;
+}

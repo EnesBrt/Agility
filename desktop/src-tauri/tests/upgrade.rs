@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v7-")
+                .starts_with("before-v8-")
         })
         .collect()
 }
@@ -138,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 7);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 8);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();
@@ -348,4 +348,63 @@ fn version_four_migration_preserves_both_sides_of_sprint_foreign_keys_and_old_fi
             .exists([])
             .unwrap()
     );
+}
+
+#[test]
+fn recent_backups_upgrade_saved_views_without_adding_filters_or_modifying_the_source() {
+    let tmp = tempdir().unwrap();
+    let mut store = Store::open(&tmp.path().join("live")).unwrap();
+    for schema in 5..=7 {
+        let path = tmp.path().join(format!("version-{schema}.agility"));
+        legacy(&path, true);
+        let db = Connection::open(&path).unwrap();
+        for migration in [
+            include_str!("../migrations/002_checklists.sql"),
+            include_str!("../migrations/003_sprints.sql"),
+            include_str!("../migrations/004_work_sessions.sql"),
+            include_str!("../migrations/005_sprint_reviews.sql"),
+            include_str!("../migrations/006_search.sql"),
+            include_str!("../migrations/007_planning.sql"),
+        ]
+        .iter()
+        .take(schema - 1)
+        {
+            db.execute_batch(migration).unwrap();
+        }
+        db.pragma_update(None, "user_version", schema as i64)
+            .unwrap();
+        if schema >= 6 {
+            db.execute_batch(
+                "INSERT INTO saved_views VALUES ('cecf42c4-e60a-4bca-9835-78a43297f7fe','Test','Active',NULL,'all',NULL,NULL,NULL,'board');
+                 INSERT INTO task_labels VALUES ('d15a44ea-e9ec-47dc-9008-e04cd9f22d0d',0,'offline');",
+            ).unwrap();
+        }
+        if schema >= 7 {
+            db.execute(
+                "INSERT INTO task_plans VALUES (?1,'story',NULL,45)",
+                [ACTIVE],
+            )
+            .unwrap();
+        }
+        drop(db);
+        let bytes = fs::read(&path).unwrap();
+        let preview = store.preview_restore(&path).unwrap();
+        let result = store.apply_restore(preview.token).unwrap();
+        assert_eq!(result.views.len(), usize::from(schema >= 6));
+        assert!(
+            result
+                .views
+                .iter()
+                .all(|v| v.filters.availability.is_none())
+        );
+        let task = result.projects[0]
+            .tasks
+            .iter()
+            .find(|task| task.id == ACTIVE)
+            .unwrap();
+        assert_eq!(task.labels.len(), usize::from(schema >= 6));
+        assert_eq!(task.plan.estimate_minutes, (schema >= 7).then_some(45));
+        assert!(task.links.depends_on.is_empty());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+    }
 }

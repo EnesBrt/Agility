@@ -129,7 +129,13 @@ pub enum TaskAction {
         before: Option<Uuid>,
         confirm_focus: Option<Uuid>,
         #[serde(default)]
+        proceed_blocked: bool,
+        #[serde(default)]
         skip_pending: bool,
+    },
+    SetLinks {
+        id: Uuid,
+        links: super::Links,
     },
     SetCriterion {
         id: Uuid,
@@ -156,6 +162,8 @@ pub enum TaskAction {
     Resume {
         id: Uuid,
         confirm_focus: Option<Uuid>,
+        #[serde(default)]
+        proceed_blocked: bool,
     },
     Archive {
         id: Uuid,
@@ -169,6 +177,7 @@ pub enum TaskAction {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
+    pub links: super::Links,
     pub plan: super::Plan,
     pub labels: Vec<String>,
     pub created_at: i64,

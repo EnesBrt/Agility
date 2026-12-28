@@ -1,8 +1,10 @@
+mod dependencies;
 mod planning;
 mod search;
 mod sprints;
 mod tasks;
 
+pub use dependencies::*;
 pub use planning::*;
 pub use search::*;
 pub use sprints::*;
@@ -37,6 +39,10 @@ pub enum Error {
     InvalidParent,
     HasChildren,
     InvalidCriteria,
+    InvalidBlocker,
+    InvalidDependency,
+    DependencyCycle,
+    BlockedTask,
     InvalidCheck,
     DuplicateCheck,
     PendingChecks,

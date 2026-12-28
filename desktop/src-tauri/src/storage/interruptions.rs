@@ -45,6 +45,7 @@ fn move_last(store: &mut Store) {
         .task_action(
             change(store),
             TaskAction::Move {
+                proceed_blocked: false,
                 id: tasks.last().unwrap().id.parse().unwrap(),
                 stage: Stage::Backlog,
                 before: Some(tasks[0].id.parse().unwrap()),
@@ -213,6 +214,7 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
             .task_action(
                 change(&store),
                 TaskAction::Move {
+                    proceed_blocked: false,
                     id,
                     stage: Stage::Testing,
                     before: None,

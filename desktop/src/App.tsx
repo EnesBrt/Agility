@@ -6,6 +6,8 @@ import { RecoveryDialog, RestoreDialog } from "./features/Recovery";
 import { ProjectHome, Projects, Settings, Welcome } from "./features/Pages";
 import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
+import { LinksDialog } from "./features/Dependencies";
+import { blockers, becomesAvailable } from "./workspace/dependencies";
 import { SearchPage, ViewDialog, type ViewEditor } from "./features/Search";
 import { QuickCapture, Shortcuts, pageKeys } from "./features/Productivity";
 import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from "./features/TaskDialogs";
@@ -44,7 +46,7 @@ type Panel =
   | { type: "sprint"; project: Project }
   | { type: "session"; projectId: string; sprint: Sprint }
   | { type: "review"; project: Project; sprint: Sprint }
-  | { type: "detail" | "edit" | "move"; id: string }
+  | { type: "detail" | "edit" | "move" | "links"; id: string }
   | { type: "note"; session: NoteSession; pause: boolean }
   | { type: "confirm"; confirm: Confirmation; back?: Panel };
 
@@ -283,7 +285,8 @@ export function App() {
         <button type="button" onClick={() => void load()}>
           Reload
         </button>
-      ) : captureProject || (panel && ["project", "create", "edit", "move", "view"].includes(panel.type)) ? (
+      ) : captureProject ||
+        (panel && ["project", "create", "edit", "move", "view", "links"].includes(panel.type)) ? (
         <button type="submit">Retry</button>
       ) : (
         home && (
@@ -483,13 +486,14 @@ export function App() {
     if (panel?.type === "restore") {
       cancelPreview(panel.preview.token);
     } else {
-      if (panel?.type === "create" && panel.parent) inspect(panel.parent);
+      if (panel?.type === "links") show({ type: "detail", id: panel.id });
+      else if (panel?.type === "create" && panel.parent) inspect(panel.parent);
       else show(panel?.type === "confirm" ? panel.back : undefined);
     }
   }
 
   function confirm(details: Confirmation) {
-    show({ type: "confirm", confirm: details, back: panel });
+    show({ type: "confirm", confirm: details, back: panel?.type === "confirm" ? panel.back : panel });
   }
 
   function saveSprint(action: SprintAction) {
@@ -630,6 +634,31 @@ export function App() {
         updated = await workspace.task(change(action), action);
       } catch (reason) {
         if (
+          reason === "blockedTask" &&
+          (action.type === "move" || action.type === "resume") &&
+          !action.proceedBlocked
+        ) {
+          const entry = locate(current, action.id);
+          if (!entry) throw "staleWorkspace";
+          const target = action.type === "resume" ? "resume it" : "move it to " + stageNames[action.stage];
+          confirm({
+            title: "Continue with blocked work?",
+            button: "Proceed anyway",
+            cancelLabel: "Go back",
+            message: (
+              <>
+                <strong>
+                  {entry.task.code} · {entry.task.title}
+                </strong>{" "}
+                still has blockers. If you {target}, its dependencies and blocker notes will stay in place.
+              </>
+            ),
+            items: blockers(entry.project, entry.task),
+            accept: () => submit({ ...action, proceedBlocked: true }),
+          });
+          return;
+        }
+        if (
           reason === "pendingChecks" &&
           action.type === "move" &&
           action.stage === "done" &&
@@ -720,8 +749,26 @@ export function App() {
           if (moved) {
             const group = column(moved.project, action.stage);
             const position = group.findIndex((item) => item.id === action.id) + 1;
+            const released =
+              action.stage === "done" && locate(current, action.id)?.task.stage !== "done"
+                ? becomesAvailable(moved.project, moved.task)
+                : [];
             setNotice(
-              [moved.task.code, stageNames[action.stage], position + " of " + group.length].join(" · "),
+              [
+                moved.task.code,
+                stageNames[action.stage],
+                position + " of " + group.length,
+                released.length
+                  ? "Now available · " +
+                    released
+                      .slice(0, 3)
+                      .map((t) => t.code)
+                      .join(", ") +
+                    (released.length > 3 ? " and " + (released.length - 3) + " more" : "")
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
             );
             setFocus({ id: action.id, index: Math.max(0, index) });
           }
@@ -738,6 +785,10 @@ export function App() {
         case "archive":
           setNotice(action.archived ? "Task archived." : "Task restored to Backlog.");
           setFocus({ id, index: Math.max(0, index) });
+          break;
+        case "setLinks":
+          setPanel({ type: "detail", id: action.id });
+          setNotice("Dependencies and blockers saved.");
           break;
         case "removeView":
           setNotice("View deleted.");
@@ -910,6 +961,9 @@ export function App() {
       {panel?.type === "confirm" && <ConfirmDialog {...dialog} confirm={panel.confirm} />}
       {panel?.type === "create" && (
         <TaskForm {...dialog} project={panel.project} parent={panel.parent} submit={submit} />
+      )}
+      {panel?.type === "links" && selected && (
+        <LinksDialog {...dialog} {...selected} save={submit} changed={() => setFailure(undefined)} />
       )}
       {panel?.type === "edit" && selected && <TaskForm {...dialog} {...selected} submit={submit} />}
       {panel?.type === "move" && selected && <MoveForm {...dialog} {...selected} submit={submit} />}

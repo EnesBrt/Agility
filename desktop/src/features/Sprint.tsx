@@ -25,6 +25,8 @@ import {
 } from "../workspace/sprints";
 import { checkProgress, stageNames } from "../workspace/view";
 import { StageLabel } from "./Board";
+import { BlockMark } from "./Dependencies";
+import { blockText } from "../workspace/dependencies";
 import { CheckCount } from "./Checks";
 import { SessionLog } from "./WorkSessions";
 import { ReviewNotes } from "./SprintReview";
@@ -80,7 +82,13 @@ export function SprintStrip({ project, open }: { project: Project; open: () => v
 
 type Interactions = { onOpen: (task: Task) => void; onMoveDialog: (task: Task) => void };
 
-function TaskList({ title, tasks, onOpen, onMoveDialog }: Interactions & { title: string; tasks: Task[] }) {
+function TaskList({
+  project,
+  title,
+  tasks,
+  onOpen,
+  onMoveDialog,
+}: Interactions & { project: Project; title: string; tasks: Task[] }) {
   if (!tasks.length) return null;
   return (
     <section className="sprint-list" aria-label={title}>
@@ -97,6 +105,7 @@ function TaskList({ title, tasks, onOpen, onMoveDialog }: Interactions & { title
             task.code,
             task.title,
             stageNames[task.stage],
+            ...(blockText(project, task) ? [blockText(project, task)] : []),
             ...(task.checks.length ? [checkProgress(task).text] : []),
           ].join(", ")}
           aria-keyshortcuts="M"
@@ -110,6 +119,7 @@ function TaskList({ title, tasks, onOpen, onMoveDialog }: Interactions & { title
           <small>{task.code}</small>
           <strong>
             {task.title}
+            <BlockMark task={task} project={project} />
             <CheckCount task={task} />
           </strong>
           <StageLabel stage={task.stage} />
@@ -288,11 +298,13 @@ export function SprintPage({
           </section>
           {active && <SessionLog key={sprint.id} sprint={sprint} remove={(entry) => remove(sprint, entry)} />}
           <TaskList
+            project={project}
             title="Essential"
             tasks={rows.filter((row) => !row.optional).map((row) => row.task)}
             {...interactions}
           />
           <TaskList
+            project={project}
             title="Optional"
             tasks={rows.filter((row) => row.optional).map((row) => row.task)}
             {...interactions}
@@ -336,7 +348,7 @@ export function SprintPage({
             </div>
             <img src="/sapphire-bird.png" alt="" draggable={false} />
           </section>
-          {!past.length && <TaskList title="Open tasks" tasks={open} {...interactions} />}
+          {!past.length && <TaskList project={project} title="Open tasks" tasks={open} {...interactions} />}
         </>
       )}
       {past.length > 0 && (

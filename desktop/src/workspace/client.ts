@@ -15,6 +15,7 @@ export const sortNames = {
   recent: "Last worked on",
 };
 export interface Filters {
+  availability: "blocked" | "available" | null;
   query: string;
   projectId: string | null;
   status: Stage | "all" | "open" | "archived" | "planned";
@@ -60,7 +61,13 @@ export interface TaskCheck {
   fromProject: boolean;
 }
 
+export interface Links {
+  dependsOn: string[];
+  reason: string;
+  unblock: string;
+}
 export interface Task extends Details {
+  links: Links;
   plan: Plan;
   labels: string[];
   createdAt: number;
@@ -84,12 +91,21 @@ export type TaskAction =
   | { type: "edit"; id: string; details: Details }
   | { type: "archive"; id: string; archived: boolean }
   | { type: "discardDraft"; id: string }
-  | { type: "move"; id: string; stage: Stage; before?: string; confirmFocus?: string; skipPending?: boolean }
+  | { type: "setLinks"; id: string; links: Links }
+  | {
+      type: "move";
+      id: string;
+      proceedBlocked?: boolean;
+      stage: Stage;
+      before?: string;
+      confirmFocus?: string;
+      skipPending?: boolean;
+    }
   | { type: "saveCheck"; id: string; checkId?: string; label: string }
   | { type: "removeCheck"; id: string; checkId: string }
   | { type: "setCheck"; id: string; checkId: string; status: TaskCheck["status"] }
   | { type: "applyDefinition"; id: string }
-  | { type: "resume"; id: string; confirmFocus?: string };
+  | { type: "resume"; id: string; confirmFocus?: string; proceedBlocked?: boolean };
 
 export interface Edit {
   id: string;
@@ -222,6 +238,10 @@ const messages: Record<string, string> = {
   missingEssential: "Choose at least one essential task before starting a sprint.",
   sprintChanged: "The current sprint changed. Reopen the sprint to see the latest plan.",
   invalidSessionNote: "Remove unsupported characters from the session note and try again.",
+  invalidDependency: "Choose a different task from this project.",
+  dependencyCycle: "That link would create a circular dependency. Choose another task.",
+  invalidBlocker: "Describe the blocker on one line or clear both blocker fields.",
+  blockedTask: "Review the blocker before continuing.",
   invalidParent: "Choose a compatible parent in this project. A subtask needs a task or a user story.",
   hasChildren: "Move the linked items to a compatible parent before changing this level.",
   invalidEstimate: "Enter a whole number of minutes greater than zero or leave it blank.",

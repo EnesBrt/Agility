@@ -405,6 +405,30 @@ async function scenario(initial: Home) {
     fireEvent.input(planFields.querySelector("textarea")!, { target: { value: "Opens offline" } });
     await click("Save changes", ".sheet");
     await until(() => !!document.querySelector(".search-result .task-labels"), "labels missing after edit");
+    document.querySelector<HTMLButtonElement>(".search-result")!.click();
+    await click("Dependencies and blockers", ".sheet");
+    await until(() => !!document.querySelector(".link-editor input"), "missing dependency editor");
+    const requirement = Array.from(document.querySelectorAll<HTMLButtonElement>(".link-choices button")).find(
+      (el) => el.textContent?.includes("AG-2"),
+    );
+    check(requirement, "missing prerequisite");
+    requirement.click();
+    fireEvent.input(document.querySelector(".link-editor input:not([type])")!, {
+      target: { value: "Test device unavailable" },
+    });
+    fireEvent.input(document.querySelector(".link-editor textarea")!, {
+      target: { value: "Check in the lab" },
+    });
+    await click("Save links", ".link-editor");
+    await until(() => !!document.querySelector(".task-links .manual-blocker"), "manual blocker missing");
+    await click("Start task", ".sheet");
+    await click("Go back", ".sheet");
+    await until(
+      () => !!document.querySelector(".task-links .manual-blocker"),
+      "canceled move lost its details",
+    );
+    document.querySelector<HTMLButtonElement>('.sheet [aria-label="Close"]')!.click();
+    await until(() => !document.querySelector(".sheet"), "task did not close");
     await click("Save view", ".view-actions");
     await until(() => !!document.querySelector(".sheet input"), "missing view name");
     fireEvent.input(document.querySelector(".sheet input")!, { target: { value: "Export check" } });
@@ -484,6 +508,13 @@ async function scenario(initial: Home) {
   check(
     planned?.plan.parentId === second.id && planned.plan.estimateMinutes === 45,
     "lost task hierarchy after restart",
+  );
+  check(
+    planned.links.dependsOn[0] === second.id &&
+      planned.links.unblock === "Check in the lab" &&
+      planned.stage === "backlog" &&
+      document.querySelector(".search-result .block-mark")?.textContent?.includes("Test device unavailable"),
+    "blocker or position changed across restart",
   );
   document.querySelector<HTMLButtonElement>(".search-result")!.click();
   await until(() => !!document.querySelector(".criteria input"), "acceptance criteria unavailable");

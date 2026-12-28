@@ -163,6 +163,7 @@ fn pause_restart_resume_test_retry_finish_and_reopen_preserve_confirmed_context(
     assert_eq!(reopened.projects, paused.projects);
     assert_eq!(reopened.resume_id, paused.resume_id);
     let resume = TaskAction::Resume {
+        proceed_blocked: false,
         id: a,
         confirm_focus: None,
     };
@@ -257,6 +258,7 @@ fn switching_is_confirmed_atomic_and_independent_of_recents_or_note_saves() {
             .task_action(
                 change(&retried.version),
                 TaskAction::Resume {
+                    proceed_blocked: false,
                     id: a,
                     confirm_focus: None
                 }
@@ -273,6 +275,7 @@ fn switching_is_confirmed_atomic_and_independent_of_recents_or_note_saves() {
     let first = commit(
         &mut store,
         TaskAction::Resume {
+            proceed_blocked: false,
             id: a,
             confirm_focus: None,
         },
@@ -292,6 +295,7 @@ fn switching_is_confirmed_atomic_and_independent_of_recents_or_note_saves() {
     let second = commit(
         &mut store,
         TaskAction::Resume {
+            proceed_blocked: false,
             id: b,
             confirm_focus: None,
         },
@@ -487,6 +491,7 @@ fn archived_work_and_context_transfer_only_after_resolving_drafts_and_restore_en
         .task_action(
             change(&active.version),
             TaskAction::Resume {
+                proceed_blocked: false,
                 id: b,
                 confirm_focus: None,
             },

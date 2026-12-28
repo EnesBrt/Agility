@@ -1,4 +1,5 @@
 import { levelNames, priorities, type Filters, type Project, type Task } from "./client";
+import { blocked } from "./dependencies";
 import { currentSprint } from "./sprints";
 
 export const cleanSearch: Filters = {
@@ -9,6 +10,7 @@ export const cleanSearch: Filters = {
   priority: null,
   label: null,
   sort: "board",
+  availability: null,
 };
 
 export function uniqueLabels(values: string[]) {
@@ -31,6 +33,8 @@ export function matchText(query: string) {
         task.code,
         task.title,
         task.description,
+        task.links.reason,
+        task.links.unblock,
         task.plan.level !== "task" ? levelNames[task.plan.level] : "",
         ...task.plan.criteria.map((item) => item.description),
         ...task.labels,
@@ -56,6 +60,13 @@ export function searchTasks(projects: Project[], filters: Filters) {
       if (status === "open" && task.stage === "done") continue;
       if (planned && !planned.has(task.id)) continue;
       if (!["open", "all", "planned", "archived"].includes(status) && task.stage !== status) continue;
+      if (
+        filters.availability &&
+        (task.archived ||
+          task.stage === "done" ||
+          blocked(project, task) !== (filters.availability === "blocked"))
+      )
+        continue;
       if (kind && task.kind !== kind) continue;
       if (priority && task.priority !== priority) continue;
       if (label && !task.labels.some((item) => item.toLowerCase() === label.toLowerCase())) continue;

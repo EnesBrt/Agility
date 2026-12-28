@@ -32,6 +32,7 @@ pub fn movement(
     confirm_focus: Option<Uuid>,
 ) -> TaskAction {
     TaskAction::Move {
+        proceed_blocked: false,
         id,
         stage,
         before,

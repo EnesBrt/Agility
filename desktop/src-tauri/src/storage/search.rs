@@ -1,4 +1,6 @@
-use crate::domain::{Error, Filters, Kind, Priority, Result, SavedView, ViewOrder, valid_label};
+use crate::domain::{
+    Availability, Error, Filters, Kind, Priority, Result, SavedView, ViewOrder, valid_label,
+};
 use rusqlite::{Connection, params};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
@@ -44,10 +46,15 @@ pub(super) fn set_labels(db: &Connection, id: Uuid, labels: Vec<String>) -> Resu
 pub(super) fn views(db: &Connection) -> Result<Vec<SavedView>> {
     let mut result = Vec::new();
     let mut seen = HashSet::new();
-    let mut stmt = db.prepare(
-        "SELECT id, name, query, project_id, status, kind, priority, label, sort
-         FROM saved_views ORDER BY name COLLATE NOCASE, id",
-    )?;
+    // Earlier workspaces are validated before their migrations run.
+    let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    let mut stmt = db.prepare(if version >= 8 {
+        "SELECT id, name, query, project_id, status, kind, priority, label, sort, availability
+         FROM saved_views ORDER BY name COLLATE NOCASE, id"
+    } else {
+        "SELECT id, name, query, project_id, status, kind, priority, label, sort, NULL
+         FROM saved_views ORDER BY name COLLATE NOCASE, id"
+    })?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
@@ -57,6 +64,11 @@ pub(super) fn views(db: &Connection) -> Result<Vec<SavedView>> {
         }
         let filters = Filters {
             query: row.get(2)?,
+            availability: row
+                .get::<_, Option<String>>(9)?
+                .as_deref()
+                .map(Availability::parse)
+                .transpose()?,
             project_id: row
                 .get::<_, Option<String>>(3)?
                 .map(|s| Uuid::parse_str(&s).map_err(|_| Error::InvalidWorkspace))
@@ -112,8 +124,8 @@ pub(super) fn save(db: &Connection, id: Option<Uuid>, name: &str, filters: Filte
         return Err(Error::DuplicateView);
     }
     db.execute(
-        "INSERT INTO saved_views (id,name,query,project_id,status,kind,priority,label,sort)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+        "INSERT INTO saved_views (id,name,query,project_id,status,kind,priority,label,sort,availability)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
         params![
             id.unwrap_or_else(Uuid::new_v4).to_string(),
             name,
@@ -123,7 +135,7 @@ pub(super) fn save(db: &Connection, id: Option<Uuid>, name: &str, filters: Filte
             filters.kind.map(Kind::code),
             filters.priority.map(Priority::code),
             filters.label,
-            filters.sort.code()
+            filters.sort.code(), filters.availability.map(Availability::code)
         ],
     )?;
     Ok(())

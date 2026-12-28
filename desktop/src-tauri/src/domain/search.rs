@@ -15,6 +15,7 @@ codes!(ViewOrder {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Filters {
     pub query: String,
+    pub availability: Option<super::Availability>,
     pub project_id: Option<Uuid>,
     pub status: String,
     pub kind: Option<Kind>,

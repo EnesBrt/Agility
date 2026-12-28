@@ -152,6 +152,9 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 7 {
         super::planning::load(db)?;
     }
+    if version >= 8 {
+        super::dependencies::load(db)?;
+    }
     Ok(version)
 }
 

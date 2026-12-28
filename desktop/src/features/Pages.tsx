@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { checkProgress, countLabel } from "../workspace/view";
 import { StageLabel } from "./Board";
+import { BlockMark } from "./Dependencies";
 import { NoteLines, When } from "./NoteLines";
 import {
   Archive,
@@ -224,6 +225,7 @@ export function ProjectHome({
                 )}
               </div>
               <h1>{task.title}</h1>
+              <BlockMark task={task} project={current} />
               {task.note ? (
                 <NoteLines note={task.note} nextFirst />
               ) : (

@@ -15,6 +15,8 @@ import {
 import { stages, type Stage, type Task, type Project } from "../workspace/client";
 import { checkProgress, column, label, stageNames } from "../workspace/view";
 import { sprintRoles, type SprintRole } from "../workspace/sprints";
+import { BlockMark } from "./Dependencies";
+import { blockText } from "../workspace/dependencies";
 import { PlanSummary } from "./Planning";
 import { planText } from "../workspace/planning";
 import { Labels } from "./Labels";
@@ -260,6 +262,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   stageNames[task.stage],
                   ...(task.checks.length ? [checkProgress(task).text] : []),
                   roles.get(task.id)?.label,
+                  blockText(props.project, task),
                   planText(task),
                   ...task.labels,
                 ]
@@ -287,6 +290,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   <PriorityMark task={task} />
                 </span>
                 <strong>{task.title}</strong>
+                <BlockMark task={task} project={props.project} />
                 {!compact && <PlanSummary task={task} />}
                 {!compact && <Labels labels={task.labels} limit={2} />}
                 <CheckCount task={task} />
@@ -386,6 +390,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                       archived ? "Archived" : stageNames[t.stage],
                       ...(t.checks.length ? [checkProgress(t).text] : []),
                       roles.get(t.id)?.label,
+                      blockText(project, t),
                       planText(t),
                       ...t.labels,
                     ]
@@ -402,6 +407,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                     <TaskCode task={t} role={roles.get(t.id)} />
                     <strong>
                       {t.title}
+                      <BlockMark task={t} project={project} />
                       <PlanSummary task={t} />
                       <Labels labels={t.labels} limit={3} />
                       <CheckCount task={t} />

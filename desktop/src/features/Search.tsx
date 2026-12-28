@@ -12,6 +12,8 @@ import {
 import { cleanSearch, searchTasks, uniqueLabels } from "../workspace/search";
 import { label, stageNames } from "../workspace/view";
 import { Sheet, type DialogProps } from "./Dialog";
+import { BlockMark } from "./Dependencies";
+import { blockText } from "../workspace/dependencies";
 import { PlanSummary } from "./Planning";
 import { planText } from "../workspace/planning";
 import { Labels } from "./Labels";
@@ -158,6 +160,17 @@ export function SearchPage({
           </select>
         </label>
         <label>
+          Availability
+          <select
+            value={filters.availability ?? ""}
+            onChange={(e) => update({ availability: (e.target.value || null) as Filters["availability"] })}
+          >
+            <option value="">Any</option>
+            <option value="blocked">Blocked</option>
+            <option value="available">Available</option>
+          </select>
+        </label>
+        <label>
           Type
           <select
             value={filters.kind ?? ""}
@@ -239,6 +252,7 @@ export function SearchPage({
               label(task.kind),
               label(task.priority) + " priority",
               task.archived ? "Archived" : stageNames[task.stage],
+              blockText(project, task),
               planText(task),
               ...task.labels,
             ]
@@ -265,6 +279,7 @@ export function SearchPage({
               <span>
                 {project.name} · {label(task.kind)} · {label(task.priority)} priority
               </span>
+              <BlockMark project={project} task={task} />
               <PlanSummary task={task} />
               <Labels labels={task.labels} limit={4} />
             </span>

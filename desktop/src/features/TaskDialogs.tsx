@@ -6,6 +6,7 @@ import {
   ArrowsDownUp,
   Check,
   Lightning,
+  LinkSimple,
   NotePencil,
   Pause,
   PencilSimple,
@@ -30,6 +31,7 @@ import { StageLabel } from "./Board";
 import { NoteLines, When } from "./NoteLines";
 import { Labels } from "./Labels";
 import { uniqueLabels } from "../workspace/search";
+import { TaskLinks } from "./Dependencies";
 import { Breakdown, PlanFields } from "./Planning";
 import { childLevel, emptyPlan, hasPlan } from "../workspace/planning";
 import { TaskChecks } from "./Checks";
@@ -308,7 +310,7 @@ export function TaskDetail({
   project: Project;
   focused: boolean;
   submit: Submit;
-  open: (view: "edit" | "move") => void;
+  open: (view: "edit" | "move" | "links") => void;
   archive: () => void;
   note: (pause?: boolean) => void;
   discard: () => void;
@@ -350,6 +352,7 @@ export function TaskDetail({
           </p>
         )}
         {task.description && <p className="description">{task.description}</p>}
+        <TaskLinks task={task} project={project} inspect={inspect} disabled={dialog.busy || !!editing} />
         <Breakdown
           project={project}
           task={task}
@@ -408,6 +411,10 @@ export function TaskDetail({
               <button className="subtle" onClick={capture} aria-keyshortcuts="Meta+N Control+N">
                 <Lightning aria-hidden />
                 Quick capture
+              </button>
+              <button className="subtle" onClick={() => open("links")}>
+                <LinkSimple aria-hidden />
+                Dependencies and blockers
               </button>
               <button className="subtle" onClick={archive}>
                 <Archive />

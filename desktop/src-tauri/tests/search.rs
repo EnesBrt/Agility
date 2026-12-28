@@ -13,6 +13,7 @@ fn view(project: Uuid, name: &str, id: Option<Uuid>) -> TaskAction {
         id,
         name: name.into(),
         filters: Filters {
+            availability: Some(agility::domain::Availability::Available),
             query: "Café".into(),
             project_id: Some(project),
             kind: Some(Kind::Feature),
