@@ -1,10 +1,9 @@
 # Only address native dialog controls belonging to the isolated smoke process.
 param(
-    [Parameter(Mandatory)][int]$AppProcessId,
     [Parameter(Mandatory)][string]$Backup
 )
 $ErrorActionPreference = 'Stop'
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $AppProcessId -le 0) {
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
     throw 'An isolated runner is required.'
 }
 
@@ -98,6 +97,11 @@ public static class AgilityPicker {
     }
 }
 '@
+# The parent launches its disposable webview only after this helper is ready.
+[Console]::Out.WriteLine('Agility picker ready')
+[Console]::Out.Flush()
+[int]$AppProcessId = [Console]::In.ReadLine()
+if ($AppProcessId -le 0) { throw 'Missing the smoke workspace process ID.' }
 Write-Output "Waiting for the smoke workspace's file picker."
 $previous = [IntPtr]::Zero
 foreach ($i in 0..3) {

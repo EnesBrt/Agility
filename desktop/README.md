@@ -165,7 +165,7 @@ Run `npm run check:dialogs` in `desktop/` with the development server stopped. C
 2. Tab to **Restore backup**. Press Enter, Escape, then Enter again. The same picker should reopen. Choose the file you just saved.
 3. Check the backup date and project, task and archive counts. **Cancel** should have focus. Press Enter. Focus should return to **Restore backup** and the original board should be unchanged.
 
-Record the OS version, desktop environment and any step where focus or data differed. The hosted Windows and Linux smoke tests exercise the actual file choosers using a separate temporary project. They cancel and reopen each dialog, save a new backup, compare the preview totals and cancel the preview. The app verifies that keyboard focus returns and that the live revision stays unchanged. Windows uses UI Automation to select controls. Linux uses keyboard input on an isolated Xvfb display. Local smoke runs leave the desktop alone. Use the manual walkthrough to check physical keyboards, desktop themes and window managers.
+Record the OS version, desktop environment and any step where focus or data differed. The hosted Windows and Linux smoke tests exercise the actual file choosers using a separate temporary project. They cancel and reopen each dialog, save a new backup, compare the preview totals and cancel the preview. The app verifies that keyboard focus returns and that the live revision stays unchanged. The Windows helper waits for its test process ID and operates only that process’s native dialog controls. Linux uses keyboard input on an isolated Xvfb display. Local smoke runs leave the desktop alone. Use the manual walkthrough to check physical keyboards, desktop themes and window managers.
 
 ## Local data
 

@@ -11,7 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { build } from "vite";
-import { checkPickers, nativePickers } from "./test-pickers.mjs";
+import { preparePickers, nativePickers } from "./test-pickers.mjs";
 
 const windows = process.platform === "win32";
 const id = "io.github.enesbrt.agility.smoke" + randomUUID().replaceAll("-", "");
@@ -55,6 +55,9 @@ function inspect() {
 }
 
 async function launch(executable, checkpoint) {
+  // The fourth launch can export a backup. Compile its helper first so that
+  // the dialog and focus deadlines only measure the actual interactions.
+  const dialogs = checkpoint === "system" && nativePickers ? await preparePickers() : undefined;
   const app = spawn(executable, [], {
     stdio: "inherit",
     // Restrict only the app's environment. Keep the host and build tools unchanged.
@@ -66,10 +69,8 @@ async function launch(executable, checkpoint) {
     },
   });
   const stopped = once(app, "exit");
-  // Only the fourth launch has completed its task notes and can export a backup.
-  let dialogs;
   try {
-    if (checkpoint === "system" && nativePickers) dialogs = checkPickers(app.pid);
+    dialogs?.start(app.pid);
     const started = Date.now();
     while (true) {
       assert.equal(app.exitCode, null, "The app exited before completing its checks");
