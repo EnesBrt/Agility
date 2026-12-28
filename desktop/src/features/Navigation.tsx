@@ -52,6 +52,7 @@ export function Toolbar({
   projects,
   busy,
   failed,
+  notice,
   create,
   open,
   add,
@@ -61,6 +62,7 @@ export function Toolbar({
   projects: Project[];
   busy: boolean;
   failed: boolean;
+  notice: string;
   create: () => void;
   open: (project: Project) => void;
   add: () => void;
@@ -113,9 +115,9 @@ export function Toolbar({
         <strong>Agility</strong>
       )}
       <span className="section-name">{page}</span>
-      <small role="status" className={show ? "save-state" : "save-state full"}>
+      <small role="status" className={show && !notice ? "save-state" : "save-state full"}>
         {!busy && !failed && <CheckCircle weight="fill" aria-hidden />}
-        {busy ? "Working…" : failed ? "Check workspace" : "Saved locally"}
+        {busy ? "Working…" : failed ? "Check workspace" : notice || "Saved locally"}
       </small>
       {show && (
         <button className="add-task" disabled={busy} aria-keyshortcuts="Meta+N Control+N" onClick={add}>

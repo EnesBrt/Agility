@@ -1,6 +1,6 @@
 [package]
 name = "agility"
-version = "0.2.2"
+version = "0.2.3"
 description = "A local workspace for solo software development"
 edition = "2024"
 rust-version = "1.94"

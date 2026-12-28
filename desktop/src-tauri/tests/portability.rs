@@ -4,8 +4,8 @@ mod common;
 
 use agility::{
     domain::{
-        Appearance, CheckStatus, Error, Fields, Finish, Home, NoteChange, Priority, ProjectInput,
-        Review, Selection, SprintAction, Stage::*, TaskAction,
+        Appearance, Assessment, CheckStatus, Error, Fields, Finish, GoalOutcome, Home, NoteChange,
+        Priority, ProjectInput, Review, Selection, SprintAction, Stage::*, TaskAction,
     },
     storage::Store,
 };
@@ -123,9 +123,15 @@ fn populate(store: &mut Store) {
     store
         .sprint_action(
             change(&completed.version),
-            SprintAction::End {
+            SprintAction::Review {
                 project_id: current,
                 id: prior.projects[0].sprints[0].id.parse().unwrap(),
+                assessment: Assessment {
+                    outcome: Some(GoalOutcome::Partial),
+                    result: "Data persists.\nKeyboard work remains.".into(),
+                    improvement: "Try the full workflow earlier".into(),
+                },
+                end: true,
             },
         )
         .unwrap();
@@ -176,7 +182,7 @@ fn populate(store: &mut Store) {
                 project_id: current,
                 id: None,
                 goal: "Vérifier la récupération · 東京".into(),
-                review: Review::Sessions { count: 5 },
+                review: Review::Goal {},
                 items: vec![
                     Selection {
                         task_id: active,
@@ -193,6 +199,21 @@ fn populate(store: &mut Store) {
         .unwrap();
     let home = log_session(store, &home, "Essai de reprise\n東京");
     let home = log_session(store, &home, "");
+    let home = store
+        .sprint_action(
+            change(&home.version),
+            SprintAction::Review {
+                project_id: current,
+                id: home.projects[0].sprints[0].id.parse().unwrap(),
+                assessment: Assessment {
+                    outcome: None,
+                    result: "Reprise vérifiée · 東京".into(),
+                    improvement: "".into(),
+                },
+                end: false,
+            },
+        )
+        .unwrap();
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));
@@ -290,6 +311,21 @@ fn import(directory: &Path, from: &str) {
         )
         .unwrap();
     let before = log_session(&mut store, &before, "Keep this session on undo");
+    let before = store
+        .sprint_action(
+            change(&before.version),
+            SprintAction::Review {
+                project_id: previous,
+                id: before.projects[0].sprints[0].id.parse().unwrap(),
+                assessment: Assessment {
+                    outcome: Some(GoalOutcome::Unmet),
+                    result: "".into(),
+                    improvement: "Keep this draft".into(),
+                },
+                end: false,
+            },
+        )
+        .unwrap();
     let original = contents(root, &before);
 
     let preview = store.preview_restore(&incoming).unwrap();
@@ -297,6 +333,8 @@ fn import(directory: &Path, from: &str) {
     assert_eq!(preview.first_project.as_deref(), Some("Agilité 🪁"));
     assert_eq!((preview.sprints, preview.ended_sprints), (3, 1));
     assert_eq!(preview.work_sessions, 3);
+    assert_eq!(preview.reviews, 2);
+    assert_eq!(preview.review_drafts, 1);
     assert_eq!(
         (
             preview.projects,
@@ -335,6 +373,8 @@ fn import(directory: &Path, from: &str) {
     let previous = store.preview_recovery(history[0].id).unwrap();
     assert_eq!((previous.sprints, previous.ended_sprints), (1, 0));
     assert_eq!(previous.work_sessions, 1);
+    assert_eq!(previous.reviews, 1);
+    assert_eq!(previous.review_drafts, 1);
     let recovered = store.apply_restore(previous.token).unwrap();
     assert_eq!(contents(root, &recovered), original);
     assert_eq!(recovered.appearance, Appearance::Light);

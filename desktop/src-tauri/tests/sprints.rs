@@ -2,7 +2,8 @@ mod common;
 
 use agility::{
     domain::{
-        Error, Finish, Home, NoteChange, Review, Selection, SprintAction, Stage::*, TaskAction,
+        Assessment, Error, Finish, GoalOutcome, Home, NoteChange, Review, Selection, SprintAction,
+        Stage::*, TaskAction,
     },
     storage::Store,
 };
@@ -23,6 +24,30 @@ fn plan(project_id: Uuid, id: Option<Uuid>, start: bool, items: &[(Uuid, bool)])
             .map(|&(task_id, optional)| Selection { task_id, optional })
             .collect(),
     }
+}
+
+fn review(
+    project_id: Uuid,
+    id: Uuid,
+    outcome: Option<GoalOutcome>,
+    result: &str,
+    improvement: &str,
+    end: bool,
+) -> SprintAction {
+    SprintAction::Review {
+        project_id,
+        id,
+        assessment: Assessment {
+            outcome,
+            result: result.into(),
+            improvement: improvement.into(),
+        },
+        end,
+    }
+}
+
+fn close(project_id: Uuid, id: Uuid) -> SprintAction {
+    review(project_id, id, Some(GoalOutcome::Met), "", "", true)
 }
 
 fn sprint(store: &mut Store, action: SprintAction) -> Home {
@@ -74,11 +99,7 @@ fn a_draft_survives_restart_and_starting_does_not_move_or_focus_any_card() {
     assert_eq!(saved.items.len(), 2);
     assert!(saved.items[1].optional);
     reject(&mut store, draft, Error::SprintChanged);
-    reject(
-        &mut store,
-        SprintAction::End { project_id: p, id },
-        Error::SprintChanged,
-    );
+    reject(&mut store, close(p, id), Error::SprintChanged);
     drop(store);
     let mut store = Store::open(root.path()).unwrap();
     assert_eq!(store.home().unwrap().projects, home.projects);
@@ -153,7 +174,7 @@ fn closing_and_carrying_forward_preserve_history_and_live_task_state_independent
         plan(p, Some(id), true, &[(a, true), (b, false)]),
         Error::InvalidScope,
     );
-    let end = SprintAction::End { project_id: p, id };
+    let end = close(p, id);
     let request = change(&working.version);
     let ended = store.sprint_action(request.clone(), end.clone()).unwrap();
     let replay = store.sprint_action(request, end.clone()).unwrap();
@@ -241,18 +262,8 @@ fn scope_is_project_local_and_duplicate_archived_or_stale_selections_fail_atomic
     let both = sprint(&mut store, plan(second, None, true, &[(b, false)]));
     let second_id = current(&both);
     assert_eq!(both.projects[1].sprints[0].number, 1);
-    reject(
-        &mut store,
-        SprintAction::End {
-            project_id: p,
-            id: second_id,
-        },
-        Error::SprintChanged,
-    );
-    let end = SprintAction::End {
-        project_id: second,
-        id: second_id,
-    };
+    reject(&mut store, close(p, second_id), Error::SprintChanged);
+    let end = close(second, second_id);
     assert_eq!(
         store
             .sprint_action(change(&first.version), end.clone())
@@ -496,7 +507,7 @@ fn only_the_matching_active_sprint_accepts_new_sessions_or_corrections() {
     store
         .set_project_archived(change(&archived.version), p, false)
         .unwrap();
-    sprint(&mut store, SprintAction::End { project_id: p, id });
+    sprint(&mut store, close(p, id));
     reject(&mut store, log(p, id, ""), Error::SprintChanged);
     reject(
         &mut store,
@@ -547,6 +558,235 @@ fn a_damaged_session_or_one_in_a_draft_cannot_be_imported() {
             Error::InvalidBackup,
             "{sql}"
         );
+    }
+    assert_eq!(store.home().unwrap().projects, before.projects);
+}
+
+fn goal_plan(p: Uuid, id: Option<Uuid>, start: bool, task: Uuid, goal: &str) -> SprintAction {
+    SprintAction::Save {
+        project_id: p,
+        id,
+        start,
+        goal: goal.into(),
+        review: Review::Goal {},
+        items: vec![Selection {
+            task_id: task,
+            optional: false,
+        }],
+    }
+}
+
+#[test]
+fn a_goal_cycle_and_unfinished_review_survive_restarts_without_any_assumed_outcome() {
+    let tmp = tempdir().unwrap();
+    let mut store = Store::open(tmp.path()).unwrap();
+    let p = project(&mut store, "Search");
+    let a = add(&mut store, p, "Search by name");
+    let goal = "Find a saved item";
+    let draft = sprint(&mut store, goal_plan(p, None, false, a, goal));
+    let id = current(&draft);
+    let save = review(
+        p,
+        id,
+        None,
+        "  It works\nTry a second language  ",
+        "   ",
+        false,
+    );
+    reject(&mut store, save.clone(), Error::SprintChanged);
+    let start = sprint(&mut store, goal_plan(p, Some(id), true, a, goal));
+    assert_eq!(start.projects[0].sprints[0].review, Review::Goal {});
+    let focused = commit(&mut store, movement(a, InProgress, None, None));
+    let working = sprint(&mut store, log(p, id, "Verify the keyboard"));
+    let request = change(&working.version);
+    let saved = store.sprint_action(request.clone(), save.clone()).unwrap();
+    let retry = store.sprint_action(request, save.clone()).unwrap();
+    assert_eq!(saved.version, retry.version);
+    assert_eq!(saved.projects, retry.projects);
+    assert_eq!(saved.focus_id, focused.focus_id);
+    assert_eq!(saved.projects[0].tasks, focused.projects[0].tasks);
+    let active = &saved.projects[0].sprints[0];
+    assert!(active.ended_at.is_none());
+    assert!(active.items[0].stage_at_end.is_none());
+    assert_eq!(
+        active.assessment,
+        Some(Assessment {
+            outcome: None,
+            result: "It works\nTry a second language".into(),
+            improvement: "".into(),
+        })
+    );
+    drop(store);
+    let mut store = Store::open(tmp.path()).unwrap();
+    assert_eq!(store.home().unwrap().projects, saved.projects);
+    let done = commit(&mut store, movement(a, Done, None, None));
+    assert_eq!(done.projects[0].sprints[0], *active);
+    reject(
+        &mut store,
+        review(p, id, None, "Not ready", "", true),
+        Error::MissingOutcome,
+    );
+    let action = review(
+        p,
+        id,
+        Some(GoalOutcome::Partial),
+        "  Missing accents  ",
+        "  Test in French\nand English  ",
+        true,
+    );
+    let end = change(&done.version);
+    let closed = store.sprint_action(end.clone(), action.clone()).unwrap();
+    assert_eq!(
+        closed.projects,
+        store.sprint_action(end, action.clone()).unwrap().projects
+    );
+    let frozen = &closed.projects[0].sprints[0];
+    assert_eq!(
+        frozen.assessment,
+        Some(Assessment {
+            outcome: Some(GoalOutcome::Partial),
+            result: "Missing accents".into(),
+            improvement: "Test in French\nand English".into(),
+        })
+    );
+    assert_eq!(frozen.items[0].stage_at_end, Some(Done));
+    assert_eq!(frozen.sessions, active.sessions);
+    assert_eq!(closed.projects[0].tasks, done.projects[0].tasks);
+    reject(&mut store, save, Error::SprintChanged);
+    reject(&mut store, action, Error::SprintChanged);
+    commit(&mut store, movement(a, Ready, None, None));
+    let next = sprint(&mut store, plan(p, None, true, &[(a, false)]));
+    assert_eq!(next.projects[0].sprints[1], *frozen);
+    assert!(next.projects[0].sprints[0].assessment.is_none());
+    drop(store);
+    assert_eq!(
+        Store::open(tmp.path()).unwrap().home().unwrap().projects,
+        next.projects
+    );
+}
+
+#[test]
+fn changing_planning_mode_keeps_the_draft_but_a_new_goal_requires_its_own_outcome() {
+    let tmp = tempdir().unwrap();
+    let mut store = Store::open(tmp.path()).unwrap();
+    let p = project(&mut store, "Search");
+    let a = add(&mut store, p, "Search by name");
+    let started = sprint(&mut store, plan(p, None, true, &[(a, false)]));
+    let id = current(&started);
+    let saved = sprint(
+        &mut store,
+        review(
+            p,
+            id,
+            Some(GoalOutcome::Unmet),
+            "Check case",
+            "Use a smaller sample",
+            false,
+        ),
+    );
+    let same = sprint(
+        &mut store,
+        goal_plan(p, Some(id), true, a, &started.projects[0].sprints[0].goal),
+    );
+    assert_eq!(
+        same.projects[0].sprints[0].assessment,
+        saved.projects[0].sprints[0].assessment
+    );
+    let changed = sprint(
+        &mut store,
+        goal_plan(p, Some(id), true, a, "Find an older item"),
+    );
+    let notes = changed.projects[0].sprints[0].assessment.as_ref().unwrap();
+    assert_eq!(notes.outcome, None);
+    assert_eq!(notes.result, "Check case");
+    assert_eq!(notes.improvement, "Use a smaller sample");
+    let cleared = sprint(&mut store, review(p, id, None, " ", "", false));
+    assert_eq!(cleared.projects[0].sprints[0].assessment, None);
+    assert!(cleared.projects[0].sprints[0].ended_at.is_none());
+    reject(
+        &mut store,
+        review(p, id, None, "", "", false),
+        Error::InvalidAssessment,
+    );
+    sprint(
+        &mut store,
+        review(p, id, Some(GoalOutcome::Met), "", "", false),
+    );
+    let new_goal = sprint(&mut store, plan(p, Some(id), true, &[(a, false)]));
+    assert_eq!(new_goal.projects[0].sprints[0].assessment, None);
+    let stopped = sprint(
+        &mut store,
+        review(p, id, Some(GoalOutcome::Changed), "", "", true),
+    );
+    assert_eq!(
+        stopped.projects[0].sprints[0].items[0].stage_at_end,
+        Some(Backlog)
+    );
+    assert_eq!(stopped.projects[0].tasks, started.projects[0].tasks);
+}
+
+#[test]
+fn invalid_reviews_stale_goals_and_cross_project_writes_never_close_or_rewrite_a_sprint() {
+    let tmp = tempdir().unwrap();
+    let mut store = Store::open(tmp.path()).unwrap();
+    let p = project(&mut store, "Search");
+    let a = add(&mut store, p, "Search by name");
+    let started = sprint(&mut store, goal_plan(p, None, true, a, "Show results"));
+    let id = current(&started);
+    let keep = sprint(&mut store, review(p, id, None, "Saved", "", false));
+    for (result, improvement) in [("\0", ""), ("Result", "No\0te")] {
+        reject(
+            &mut store,
+            review(p, id, Some(GoalOutcome::Met), result, improvement, true),
+            Error::InvalidAssessment,
+        );
+    }
+    let q = project(&mut store, "Other");
+    let b = add(&mut store, q, "Separate task");
+    sprint(&mut store, plan(q, None, true, &[(b, false)]));
+    reject(
+        &mut store,
+        review(q, id, None, "Wrong", "", false),
+        Error::SprintChanged,
+    );
+    assert_eq!(
+        store
+            .sprint_action(change(&keep.version), close(p, id))
+            .unwrap_err(),
+        Error::StaleWorkspace
+    );
+    assert_eq!(store.home().unwrap().projects[1], keep.projects[0]);
+    assert!(serde_json::from_str::<Review>(r#"{"type":"goal","count":2}"#).is_err());
+    assert!(
+        serde_json::from_str::<Assessment>(r#"{"outcome":"done","result":"","improvement":""}"#)
+            .is_err()
+    );
+}
+
+#[test]
+fn review_backups_reject_drafts_on_unstarted_plans_and_unfinished_or_malformed_results() {
+    let root = tempdir().unwrap();
+    let mut store = Store::open(&root.path().join("live")).unwrap();
+    let p = project(&mut store, "Search");
+    let a = add(&mut store, p, "Search");
+    let started = sprint(&mut store, goal_plan(p, None, true, a, "Find items"));
+    let id = current(&started);
+    let before = sprint(
+        &mut store,
+        review(p, id, None, "Work in progress", "", false),
+    );
+    for (i, sql) in [
+        "UPDATE sprints SET started_at_ms = NULL",
+        "UPDATE sprints SET ended_at_ms = 3; UPDATE sprint_items SET title_at_end = 'Search', stage_at_end = 'backlog'",
+        "UPDATE sprint_reviews SET improvement = 'note' || char(0)",
+        "UPDATE sprint_reviews SET result = '   '",
+        "UPDATE sprint_reviews SET result = CAST(x'ff' AS TEXT)",
+        "PRAGMA ignore_check_constraints = ON; UPDATE sprint_reviews SET outcome = 'unknown'",
+    ].into_iter().enumerate() {
+        let file = root.path().join(format!("damaged-{i}.agility"));
+        store.create_backup(&file).unwrap();
+        Connection::open(&file).unwrap().execute_batch(sql).unwrap();
+        assert_eq!(store.preview_restore(&file).unwrap_err(), Error::InvalidBackup, "{sql}");
     }
     assert_eq!(store.home().unwrap().projects, before.projects);
 }

@@ -2,7 +2,9 @@ use rusqlite::Connection;
 use uuid::Uuid;
 
 use super::{MIGRATIONS, STEPS};
-use crate::domain::{Error, Fields, Result, Review, check_label, session_note, sprint_goal};
+use crate::domain::{
+    Assessment, Error, Fields, GoalOutcome, Result, Review, check_label, session_note, sprint_goal,
+};
 
 const APPLICATION_ID: i64 = 0x41474C59;
 // UTC millisecond timestamps through the end of year 9999.
@@ -140,7 +142,35 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 4 {
         sessions(db)?;
     }
+    if version >= 5 {
+        reviews(db)?;
+    }
     Ok(version)
+}
+
+fn reviews(db: &Connection) -> Result<()> {
+    let mut stmt = db.prepare(
+        "SELECT s.started_at_ms IS NOT NULL, s.ended_at_ms IS NOT NULL, r.outcome, r.result, r.improvement
+         FROM sprint_reviews r JOIN sprints s ON s.id = r.sprint_id",
+    )?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let assessment = Assessment {
+            outcome: row
+                .get::<_, Option<String>>(2)?
+                .as_deref()
+                .map(GoalOutcome::parse)
+                .transpose()?,
+            result: row.get(3)?,
+            improvement: row.get(4)?,
+        };
+        verify(
+            row.get(0)?
+                && !assessment.empty()
+                && assessment.normalize(row.get(1)?) == Ok(assessment),
+        )?;
+    }
+    Ok(())
 }
 
 fn sessions(db: &Connection) -> Result<()> {

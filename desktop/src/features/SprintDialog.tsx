@@ -19,7 +19,7 @@ export function SprintDialog({
   const active = plan?.startedAt != null;
   const review = plan?.review;
   const [goal, setGoal] = useState(plan?.goal ?? "");
-  const [byDate, setByDate] = useState(review?.type === "date");
+  const [mode, setMode] = useState<Review["type"]>(review?.type ?? "sessions");
   const [date, setDate] = useState(review?.type === "date" ? review.date : "");
   const [sessions, setSessions] = useState(review?.type === "sessions" ? String(review.count) : "5");
   const [selected, setSelected] = useState(
@@ -65,7 +65,12 @@ export function SprintDialog({
       scope.current?.focus();
       return;
     }
-    const target: Review = byDate ? { type: "date", date } : { type: "sessions", count: Number(sessions) };
+    const target: Review =
+      mode === "goal"
+        ? { type: "goal" }
+        : mode === "date"
+          ? { type: "date", date }
+          : { type: "sessions", count: Number(sessions) };
     save({
       type: "save",
       projectId: project.id,
@@ -110,25 +115,32 @@ export function SprintDialog({
               Enter a goal for this sprint.
             </p>
           )}
-          <div className="field-row">
+          {plan?.assessment?.outcome && goal.trim() !== plan.goal && (
+            <p className="hint" role="status">
+              Changing the goal clears the draft outcome. Your review notes stay.
+            </p>
+          )}
+          <div className={"field-row" + (mode === "goal" ? " goal-only" : "")}>
             <label>
               Plan by
               <span className="sprint-select">
                 <select
                   disabled={dialog.busy}
-                  value={byDate ? "date" : "sessions"}
+                  value={mode}
+                  aria-describedby="review-hint"
                   onChange={(event) => {
-                    setByDate(event.target.value === "date");
+                    setMode(event.target.value as Review["type"]);
                     changed();
                   }}
                 >
                   <option value="sessions">Work sessions</option>
                   <option value="date">Calendar date</option>
+                  <option value="goal">Goal only</option>
                 </select>
                 <CaretDown aria-hidden />
               </span>
             </label>
-            {byDate ? (
+            {mode === "date" ? (
               <label>
                 Review date
                 <input
@@ -145,7 +157,7 @@ export function SprintDialog({
                   }}
                 />
               </label>
-            ) : (
+            ) : mode === "sessions" ? (
               <label>
                 Session target
                 <input
@@ -163,14 +175,16 @@ export function SprintDialog({
                   }}
                 />
               </label>
-            )}
+            ) : null}
           </div>
           <p className="hint" id="review-hint">
-            {byDate
-              ? date && date < localDay() && !keptDate
-                ? "That date has passed. Choose today or a later day."
-                : "You decide when to end the sprint, even if the date passes."
-              : "Log each session when you finish working. Days away don’t count."}
+            {mode === "goal"
+              ? "Review when you can demonstrate the result or when the goal changes. No date or session target is required."
+              : mode === "date"
+                ? date && date < localDay() && !keptDate
+                  ? "That date has passed. Choose today or a later day."
+                  : "You decide when to end the sprint, even if the date passes."
+                : "Log each session when you finish working. Days away don’t count."}
           </p>
         </div>
         <div className="plan-tasks">

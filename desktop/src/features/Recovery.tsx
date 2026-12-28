@@ -55,7 +55,15 @@ export function RecoveryDialog({
 
 type Totals = Pick<
   Preview,
-  "projects" | "archivedProjects" | "tasks" | "archivedTasks" | "sprints" | "endedSprints" | "workSessions"
+  | "projects"
+  | "archivedProjects"
+  | "tasks"
+  | "archivedTasks"
+  | "sprints"
+  | "endedSprints"
+  | "workSessions"
+  | "reviews"
+  | "reviewDrafts"
 >;
 
 function totals(home: Home): Totals {
@@ -68,18 +76,27 @@ function totals(home: Home): Totals {
     sprints: 0,
     endedSprints: 0,
     workSessions: 0,
+    reviews: 0,
+    reviewDrafts: 0,
   };
   for (const project of projects) {
     counts.tasks += project.tasks.length;
     counts.sprints += project.sprints.length;
     counts.endedSprints += project.sprints.filter((sprint) => sprint.endedAt !== null).length;
-    for (const sprint of project.sprints) counts.workSessions += sprint.sessions.length;
+    for (const sprint of project.sprints) {
+      counts.workSessions += sprint.sessions.length;
+      if (sprint.assessment) {
+        counts.reviews++;
+        if (sprint.endedAt === null) counts.reviewDrafts++;
+      }
+    }
     for (const task of project.tasks) if (task.archived) counts.archivedTasks++;
   }
   return counts;
 }
 
 function SummaryRow({ label, data }: { label: string; data: Totals }) {
+  const drafts = data.reviewDrafts + (data.reviewDrafts === 1 ? " draft" : " drafts");
   return (
     <tr>
       <th scope="row">{label}</th>
@@ -96,6 +113,10 @@ function SummaryRow({ label, data }: { label: string; data: Totals }) {
         <small>{data.endedSprints} ended</small>
       </td>
       <td>{data.workSessions}</td>
+      <td aria-label={data.reviews + " total, " + drafts}>
+        {data.reviews}
+        <small>{drafts}</small>
+      </td>
     </tr>
   );
 }
@@ -130,6 +151,7 @@ export function RestoreDialog({
             <th scope="col">Tasks</th>
             <th scope="col">Sprints</th>
             <th scope="col">Sessions</th>
+            <th scope="col">Reviews</th>
           </tr>
         </thead>
         <tbody>

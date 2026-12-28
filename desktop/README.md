@@ -26,11 +26,11 @@ Use **Projects → Archived** to restore a project with its tasks intact. Use **
 
 Each project can have one draft or active sprint. You can keep using the board without a sprint.
 
-1. Open **Sprint → Plan sprint** and write one goal. For an interrupted schedule, choose **Work sessions** and estimate how many sessions you have. The default is five. Choose **Calendar date** to set a review day instead. Neither target ends the sprint automatically.
-2. Choose **Save draft** to leave and return via **Continue planning**. A draft can contain just the goal and target. **Cancel** or Escape drops unsaved changes. Use **New task** to add a card to Backlog, then select it in the planner.
+1. Open **Sprint → Plan sprint** and write one goal. Choose **Work sessions** to review after a number of work sessions, starting at five. **Calendar date** sets a review day. **Goal only** lets you review when you can demonstrate the result or when the goal changes. All three keep the sprint open until you end it.
+2. Choose **Save draft** to leave and return via **Continue planning**. A goal is enough to save a draft. **Cancel** or Escape drops unsaved changes. Use **New task** to add a card to Backlog, then select it in the planner.
 3. Select open tasks and mark any extras **Optional**. Choose **Start sprint** with at least one essential task. Planning keeps the current task in focus and leaves all cards, checks and notes in place.
 4. On Home or Board, open the sprint summary to see the plan. A filled flag marks essential work and an outlined flag marks optional work. Only essential tasks in Done count toward progress. You can open a task or press **M** to move it from the sprint list. **Edit sprint** lets you adjust the goal, target and remaining work.
-5. Choose **End sprint** to save the result. **Past sprints** keeps each task’s title and column at that moment. When planning the next sprint, **Carry over** selects work left unfinished in the previous sprint that is still open today. Review the selections and remove anything you want to leave for later.
+5. Choose **Review sprint** to assess the goal. After closing, use **Plan sprint → Carry over** to select work left unfinished in the previous sprint that is still open today. Remove anything you want to leave for later.
 
 Finishing a task before a draft starts removes it from the draft. A task completed during an active sprint stays in its group until reopened. Archiving a task removes it from the current plan. Restoring it returns it to Backlog. Earlier sprint results stay intact.
 
@@ -40,7 +40,16 @@ When you finish a block of work, choose **Sprint → Log session**. Add an optio
 
 **Session log** shows the newest entry first, with the time you recorded it. To correct a mistake during an active sprint, choose the trash button beside that entry and confirm **Remove session**. This removes its session note and leaves task notes and checks intact.
 
-Reaching the target is a reminder to review. Keep working, adjust the target, or finish the sprint when ready. Calendar plans also accept sessions. **Edit sprint** preserves the log when switching plans. Ending a sprint makes its log read-only in **Past sprints**. The next sprint starts at zero.
+Reaching the target is a reminder to review. Keep working, adjust the target, or finish the sprint when ready. Calendar and goal-only plans also accept sessions. **Edit sprint** preserves the log when switching plans. Ending a sprint makes its log read-only in **Past sprints**. The next sprint starts at zero.
+
+### Review a sprint
+
+1. Choose **Sprint → Review sprint** whenever you’re ready. Expand **Task results** to see the cards in each group and **Session log** to reread any entries. Try the feature before assessing the goal. All the planned tasks can be Done while the result still needs work.
+2. Pick **Goal met**, **Partly met**, **Not met** or **Goal changed**. Both notes are optional. **Product result** records what works and what remains. **Next time** captures a change to your process and appears when you plan the next sprint.
+3. To pause, choose **Save draft**. An outcome or either note is enough. **Continue review** reopens the saved fields with the latest task results. **Cancel** or Escape leaves the last saved version intact. To remove a saved review draft, empty both notes, reset the outcome to **Choose an outcome** and choose **Clear draft**. Changing the sprint goal clears a draft outcome and keeps the notes.
+4. **Save and end sprint** requires an outcome. It saves the review, session log, groups, titles and columns in **Past sprints**. The review is read-only after closing. Cards stay on the board with their checks and notes. You decide what to carry forward.
+
+For example, a sprint to find saved pages offline might finish with all essential cards Done. If accented names still fail, choose **Partly met**, record the missing case under **Product result** and write “Try multilingual data on day one” under **Next time**.
 
 ## Define what Done means
 
@@ -53,16 +62,16 @@ Reaching the target is a reminder to review. Keep working, adjust the target, or
 ## Back up and recover
 
 1. In **Settings**, save or discard unfinished notes, including drafts on archived work. Choose **Create backup** and pick a new `.agility` filename outside the app data folder. Wait for the verified save location before moving the file.
-2. On the destination computer, choose **Restore backup**. Compare the date, example project and totals for projects, tasks, sprints and logged sessions. The sprint count includes saved drafts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
+2. On the destination computer, choose **Restore backup**. Compare the date, example project and totals for projects, tasks, sprints, logged sessions and reviews. Totals include saved drafts. The Reviews column shows how many are drafts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
 3. To undo a restore, open **Settings → Recover previous workspace**. Preview any dated copy, newest first. If a copy cannot be read, select an earlier one. If Agility finds the workspace file missing at startup, **Recovery history** opens the same list.
 
-Backups contain sprint drafts, active and past sprints, session logs, project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
+Backups contain sprint plans, session logs, saved reviews and review drafts, project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
 
 ### Upgrading from an earlier version
 
-Agility v0.2.2 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v4-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Existing sprints start with zero logged sessions.
+Agility v0.2.3 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v5-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.2.2 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.2.3 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 
@@ -84,7 +93,7 @@ Run these commands inside `desktop/`.
 | --- | --- |
 | `npm run check` | Check formatting, run React tests, type-check, build the interface, run Rust formatting, Clippy and SQLite tests. |
 | `npm run check:dialogs` | Open a separate workspace for hands-on keyboard checks of the native file dialogs. |
-| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, separate passed and skipped checks, session logging and correction, sprint progress, history and carry-over. Requires a graphical session. |
+| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, individual checks, session logging and correction, review drafts, outcomes, carry-over and a goal-only sprint. Requires a graphical session. |
 | `npm run package` | Build native packages for the host OS. Tauri places them under `src-tauri/target/release/bundle/` by default. |
 | `npm run package:windows` | Build the Windows NSIS installer on Windows. |
 | `npm run package:linux` | Build the Debian package on Linux. |

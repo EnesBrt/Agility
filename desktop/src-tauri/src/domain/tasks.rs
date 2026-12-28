@@ -25,6 +25,7 @@ macro_rules! codes {
         }
     };
 }
+pub(super) use codes;
 
 codes!(Stage {
     Backlog => "backlog",

@@ -139,7 +139,21 @@ try {
   for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 4);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 5);
+    assert.deepEqual(
+      db
+        .prepare(
+          "SELECT s.number, r.outcome, r.result, r.improvement FROM sprint_reviews r JOIN sprints s ON r.sprint_id = s.id",
+        )
+        .all()
+        .map((row) => [row.number, row.outcome, row.result, row.improvement]),
+      [[1, "partial", "Reopened offline", "Try a second device"]],
+    );
+    assert.equal(
+      db.prepare("SELECT number FROM sprints WHERE session_target IS NULL AND review_date IS NULL").get()
+        .number,
+      2,
+    );
     assert.deepEqual(
       db
         .prepare("SELECT s.number, w.note FROM work_sessions w JOIN sprints s ON w.sprint_id = s.id")
@@ -159,7 +173,7 @@ try {
         .map((row) => [row.number, row.goal, row.started, row.ended]),
       [
         [1, "Check offline recovery", 1, 1],
-        [2, "Continue exporting", 0, 0],
+        [2, "Continue exporting", 1, 0],
       ],
     );
     assert.deepEqual(
@@ -173,6 +187,7 @@ try {
         [1, 1, 0, "done"],
         [1, 2, 1, "backlog"],
         [2, 2, 1, null],
+        [2, 3, 0, null],
       ],
     );
     assert.deepEqual(
@@ -193,7 +208,7 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, completion and carry-over.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over and a goal-only sprint.",
   );
 } finally {
   for (const folder of [assets, root]) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });

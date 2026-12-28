@@ -10,8 +10,9 @@ import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from
 import { NoteDialog } from "./features/NoteDialog";
 import { SprintPage, SprintStrip } from "./features/Sprint";
 import { SprintDialog } from "./features/SprintDialog";
+import { SprintReview } from "./features/SprintReview";
 import { LogSessionDialog, SessionTime } from "./features/WorkSessions";
-import { currentSprint } from "./workspace/sprints";
+import { currentSprint, hasReview } from "./workspace/sprints";
 import { NoteSession } from "./workspace/notes";
 import { column, countLabel, locate, pendingChecks, stageNames } from "./workspace/view";
 import {
@@ -37,6 +38,7 @@ type Panel =
   | { type: "create"; project: Project }
   | { type: "sprint"; project: Project }
   | { type: "session"; projectId: string; sprint: Sprint }
+  | { type: "review"; project: Project; sprint: Sprint }
   | { type: "detail" | "edit" | "move"; id: string }
   | { type: "note"; session: NoteSession; pause: boolean }
   | { type: "confirm"; confirm: Confirmation; back?: Panel };
@@ -387,8 +389,15 @@ export function App() {
       retry.current = undefined;
       setPanel(undefined);
       setFocus("sprint");
-      if (action.type === "end") setNotice("Sprint ended. Your tasks stayed in their columns.");
-      else if (action.type === "logSession") setNotice("Work session logged.");
+      if (action.type === "review") {
+        setNotice(
+          action.end
+            ? "Sprint ended. Review saved."
+            : hasReview(action.assessment)
+              ? "Review draft saved."
+              : "Review draft cleared.",
+        );
+      } else if (action.type === "logSession") setNotice("Work session logged.");
       else if (action.type === "removeSession") setNotice("Work session removed.");
       else if (action.type === "discard") setNotice("Sprint draft discarded.");
       else if (!action.start) setNotice("Sprint draft saved.");
@@ -418,28 +427,19 @@ export function App() {
   }
 
   function finishSprint(item: Project, sprint: Sprint) {
-    const active = sprint.startedAt !== null;
-    const openIds = new Set(item.tasks.filter((task) => task.stage !== "done").map((task) => task.id));
-    const remaining = sprint.items.filter((entry) => openIds.has(entry.taskId)).length;
+    if (sprint.startedAt !== null) {
+      show({ type: "review", project: item, sprint });
+      return;
+    }
     confirm({
-      title: active ? "End sprint?" : "Discard plan?",
-      message: active ? (
-        <>
-          Save the current results for <strong>{sprint.goal}</strong> in Past sprints? Each task will keep its
-          column, notes and checks.
-          {remaining > 0 &&
-            " You can carry " +
-              remaining +
-              (remaining === 1 ? " unfinished task" : " unfinished tasks") +
-              " into your next sprint."}
-        </>
-      ) : (
+      title: "Discard plan?",
+      message: (
         <>
           Discard the draft for <strong>{sprint.goal}</strong>? The tasks will stay on your board.
         </>
       ),
-      button: active ? "End sprint" : "Discard plan",
-      accept: () => saveSprint({ type: active ? "end" : "discard", projectId: item.id, id: sprint.id }),
+      button: "Discard plan",
+      accept: () => saveSprint({ type: "discard", projectId: item.id, id: sprint.id }),
     });
   }
 
@@ -647,13 +647,14 @@ export function App() {
           projects={home.projects}
           busy={busy}
           failed={!!failure}
+          notice={page === "Sprint" ? notice : ""}
           create={() => edit()}
           open={(item) => open(item, page === "Sprint" ? "Sprint" : "Board")}
           add={add}
         />
         {!panel && errorView}
         {transferStatus}
-        {notice && (
+        {notice && page !== "Sprint" && (
           <div className="notice" role="status">
             <span>{notice}</span>
             <button className="icon" onClick={() => setNotice("")} aria-label="Dismiss">
@@ -743,6 +744,17 @@ export function App() {
           {...dialog}
           project={panel.project}
           save={saveSprint}
+          clearError={() => setFailure(undefined)}
+        />
+      )}
+      {panel?.type === "review" && (
+        <SprintReview
+          {...dialog}
+          project={panel.project}
+          sprint={panel.sprint}
+          save={(assessment, end) =>
+            saveSprint({ type: "review", projectId: panel.project.id, id: panel.sprint.id, assessment, end })
+          }
           clearError={() => setFailure(undefined)}
         />
       )}

@@ -147,6 +147,7 @@
 }
 .sprint-task:hover,
 .sprint-history summary:hover,
+.review-tasks summary:hover,
 .session-log summary:hover {
   background: var(--wash);
 }
@@ -163,19 +164,23 @@
   padding: 1rem 0.75rem;
 }
 .sprint-history summary::-webkit-details-marker,
+.review-tasks summary::-webkit-details-marker,
 .session-log summary::-webkit-details-marker {
   display: none;
 }
 .sprint-history summary:focus-visible,
+.review-tasks summary:focus-visible,
 .session-log summary:focus-visible {
   outline: 3px solid var(--accent);
 }
 .sprint-history summary > svg,
+.review-tasks summary > svg,
 .session-log summary > svg {
   transform: rotate(-90deg);
   color: var(--accent);
 }
 .sprint-history details[open] > summary > svg,
+.review-tasks[open] > summary > svg,
 .session-log[open] > summary > svg {
   transform: none;
 }
@@ -187,7 +192,10 @@
   font-size: 1rem;
   color: var(--muted);
 }
-.sprint-history .sprint-target {
+.past-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.35rem;
   margin: 0.6rem 0.8rem;
 }
 .past-task {
@@ -213,9 +221,11 @@
   border-radius: 1rem;
   font-size: 1rem;
 }
+.review-tasks,
 .session-log {
   border-bottom: 1px solid var(--line);
 }
+.review-tasks summary,
 .session-log summary {
   display: flex;
   align-items: center;
@@ -226,10 +236,12 @@
   font-weight: 600;
   color: var(--accent);
 }
+.review-tasks summary small,
 .session-log summary small {
   margin-left: auto;
   font-weight: 450;
 }
+.review-tasks ul,
 .session-log ol {
   list-style: none;
   margin: 0;
@@ -266,6 +278,9 @@
 }
 .sprint-form .field-row label {
   margin: 0;
+}
+.sprint-form .goal-only {
+  grid-template-columns: 1fr;
 }
 .sprint-select {
   display: flex;
@@ -372,6 +387,7 @@
   margin-top: 0.75rem;
   align-items: center;
 }
+.review-form footer .subtle,
 .sprint-form footer .subtle {
   margin-right: auto;
 }
@@ -453,6 +469,147 @@
   }
   .sprint-form > .alert,
   .sprint-form footer {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Review the outcome separately from task and session counts. */
+.modal:has(.review-form) {
+  width: min(100%, 50rem);
+}
+.review-context h3 {
+  font: 620 1.85rem/1.18 var(--serif);
+  margin: 0 0 0.6rem;
+}
+.review-context .session-caption {
+  font-size: 1.04rem;
+  margin-bottom: 0.8rem;
+}
+.review-context .hint {
+  margin-top: 0.9rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+.review-context summary {
+  padding: 0.75rem 0.3rem;
+}
+.review-context summary > svg {
+  flex-shrink: 0;
+}
+.review-context summary small {
+  text-align: right;
+}
+.review-tasks {
+  border-top: 1px solid var(--line);
+}
+.review-tasks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+}
+.review-writing,
+.review-notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.review-writing label {
+  margin: 0;
+}
+.review-form [role="alert"] {
+  margin-bottom: 0.75rem;
+}
+.past-result {
+  text-align: right;
+}
+.past-result b {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-weight: 630;
+}
+.past-result .met {
+  color: var(--success);
+}
+.review-notes,
+.next-experiment {
+  background: var(--wash);
+  font-size: 1.07rem;
+  border-radius: 0.6rem;
+  padding: 1.05rem 1.2rem;
+  margin: 0.9rem 0;
+}
+.review-notes div:only-child {
+  grid-column: 1 / -1;
+}
+.review-notes dt,
+.next-experiment strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 640;
+  color: var(--accent);
+  margin-bottom: 0.32rem;
+}
+.review-notes dd,
+.next-experiment span {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.next-experiment {
+  margin: 1.15rem 0 0;
+  max-width: 44rem;
+}
+.next-experiment span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+@media (max-height: 650px) and (min-width: 680px) {
+  .modal:has(.review-form) {
+    width: min(100%, 64rem);
+  }
+  .review-form {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    column-gap: 1.7rem;
+    align-items: start;
+  }
+  .review-context h3 {
+    font-size: 1.55rem;
+  }
+  .review-context summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.15rem 0.45rem;
+    padding: 0.5rem 0.2rem;
+  }
+  .review-context summary small {
+    grid-column: 2;
+    text-align: left;
+    margin-left: 0;
+  }
+  .review-context .session-log li {
+    padding-left: 0;
+  }
+  .review-fields > label {
+    margin: 0 0 0.7rem;
+  }
+  .review-writing {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+  .review-form label {
+    gap: 0.3rem;
+  }
+  .review-form textarea {
+    height: 5rem;
+  }
+  .review-form > .alert,
+  .review-form footer {
     grid-column: 1 / -1;
   }
 }

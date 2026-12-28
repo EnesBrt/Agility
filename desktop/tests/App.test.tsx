@@ -38,6 +38,8 @@ const preview: Preview = {
   sprints: 0,
   endedSprints: 0,
   workSessions: 0,
+  reviews: 0,
+  reviewDrafts: 0,
 };
 
 function mount(handler: Parameters<typeof mockIPC>[0]) {
@@ -346,6 +348,8 @@ test("a bad recent copy does not block earlier history, and going back releases 
         sprints: 3,
         endedSprints: 1,
         workSessions: 8,
+        reviews: 2,
+        reviewDrafts: 1,
         firstProject: "Bookmarks",
       };
     }
@@ -366,6 +370,9 @@ test("a bad recent copy does not block earlier history, and going back releases 
   expect(dialog.getByRole("table")).toHaveTextContent("2 archived");
   expect(dialog.getByRole("columnheader", { name: "Sprints" })).toBeVisible();
   expect(dialog.getByRole("columnheader", { name: "Sessions" })).toBeVisible();
+  expect(dialog.getByRole("columnheader", { name: "Reviews" })).toBeVisible();
+  expect(dialog.getByRole("cell", { name: "2 total, 1 draft" })).toBeVisible();
+  expect(dialog.getByRole("cell", { name: "0 total, 0 drafts" })).toBeVisible();
   expect(dialog.getByRole("cell", { name: "8" })).toBeVisible();
   expect(dialog.getByRole("cell", { name: "2 total, 1 archived" })).toBeVisible();
   expect(dialog.getByRole("cell", { name: "4 total, 2 archived" })).toBeVisible();

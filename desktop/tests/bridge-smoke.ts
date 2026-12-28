@@ -145,6 +145,13 @@ async function scenario(initial: Home) {
     await until(() => !!document.querySelector(".session-log"), "missing first session");
     home = await workspace.load();
     check(home.focusId === null && home.resumeId === first.id, "logging changed the paused task");
+    await click("Review sprint", ".sprint-head");
+    await until(() => !!document.querySelector(".review-form textarea"), "review did not open");
+    fireEvent.input(document.querySelector(".review-form textarea")!, {
+      target: { value: "Reopened offline" },
+    });
+    await click("Save draft", ".review-form");
+    await until(() => !!button("Continue review", ".sprint-head"), "review draft was not saved");
     await click("Home", ".rail");
     await click("Resume task", ".hero-actions");
     await click("Edit note", ".sheet");
@@ -178,6 +185,10 @@ async function scenario(initial: Home) {
   );
   if (home.appearance === "dark") {
     check(sprint.startedAt && !sprint.endedAt, "lost active sprint on interruption");
+    check(
+      sprint.assessment?.outcome === null && sprint.assessment.result === "Reopened offline",
+      "lost review draft",
+    );
     check(
       home.resumeId === first.id && first.draft?.nextAction === "Unfinished revision",
       "lost draft after interruption",
@@ -247,13 +258,25 @@ async function scenario(initial: Home) {
       document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuemax") === "1",
       "optional task counted as essential",
     );
-    await click("End sprint", ".sprint-head");
-    await click("End sprint", ".sheet");
+    await click("Continue review", ".sprint-head");
+    await until(() => !!document.querySelector(".review-form select"), "review did not reopen");
+    const notes = document.querySelectorAll<HTMLTextAreaElement>(".review-form textarea");
+    check(notes[0]?.value === "Reopened offline", "missing review note");
+    await click("Save and end sprint", ".review-form");
+    await until(() => !!document.querySelector("#outcome-error"), "ended without an explicit outcome");
+    fireEvent.change(document.querySelector(".review-form select")!, { target: { value: "partial" } });
+    fireEvent.input(notes[1]!, { target: { value: "Try a second device" } });
+    await click("Save and end sprint", ".review-form");
     await click("Plan sprint", ".sprint-head");
     await click("Carry over 1 unfinished task", ".sprint-form");
     const goal = document.querySelector<HTMLInputElement>(".sprint-form input:not([type])");
     check(goal, "missing goal field");
     fireEvent.input(goal, { target: { value: "Continue exporting" } });
+    fireEvent.change(document.querySelector(".plan-fields select")!, { target: { value: "goal" } });
+    await until(
+      () => !document.querySelector('.plan-fields input[type="number"]'),
+      "unexpected session target",
+    );
     await click("Save draft", ".sprint-form");
     await until(
       () => document.querySelector("#sprint-title")?.textContent === "Continue exporting",
@@ -271,10 +294,18 @@ async function scenario(initial: Home) {
     sprint.endedAt && sprint.items[0]?.stageAtEnd === "done" && sprint.items[1]?.stageAtEnd === "backlog",
     "lost sprint history",
   );
+  check(
+    sprint.assessment?.outcome === "partial" &&
+      sprint.assessment.result === "Reopened offline" &&
+      sprint.assessment.improvement === "Try a second device",
+    "lost sprint assessment",
+  );
   const next = project.sprints[0];
   check(
     next?.number === 2 &&
       !next.sessions.length &&
+      next.review.type === "goal" &&
+      next.assessment === null &&
       next.startedAt === null &&
       next.goal === "Continue exporting" &&
       next.items.length === 1 &&
@@ -285,6 +316,27 @@ async function scenario(initial: Home) {
   check(
     first.checks[0]?.status === "passed" && first.checks[1]?.status === "skipped",
     "lost individual check results",
+  );
+  await click("Sprint", ".rail");
+  await click("Continue planning", ".sprint-head");
+  await until(() => !!document.querySelector(".plan-fields select"), "missing planner after restart");
+  check(
+    document.querySelector<HTMLSelectElement>(".plan-fields select")?.value === "goal",
+    "goal mode changed",
+  );
+  document.querySelector<HTMLInputElement>('[aria-label="Include AG-3 Export"]')!.click();
+  await click("Start sprint", ".sprint-form");
+  await until(() => !!button("Review sprint", ".sprint-head"), "goal sprint did not start");
+  home = await workspace.load();
+  const goalPlan = home.projects[0]?.sprints[0];
+  check(
+    goalPlan?.review.type === "goal" &&
+      goalPlan.startedAt &&
+      !goalPlan.endedAt &&
+      !goalPlan.sessions.length &&
+      !goalPlan.assessment &&
+      home.focusId === null,
+    "incorrect goal sprint",
   );
   await workspace.appearance("system");
 }

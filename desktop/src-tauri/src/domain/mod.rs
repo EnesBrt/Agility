@@ -19,6 +19,8 @@ pub enum Error {
     InvalidProject,
     InvalidSprintGoal,
     InvalidReview,
+    MissingOutcome,
+    InvalidAssessment,
     InvalidScope,
     MissingEssential,
     SprintChanged,
@@ -183,6 +185,8 @@ pub struct Preview {
     pub sprints: i64,
     pub ended_sprints: i64,
     pub work_sessions: i64,
+    pub reviews: i64,
+    pub review_drafts: i64,
 }
 
 pub fn now_ms() -> Result<i64> {

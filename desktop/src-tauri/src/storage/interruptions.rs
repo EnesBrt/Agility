@@ -13,8 +13,8 @@ use uuid::Uuid;
 
 use super::Store;
 use crate::domain::{
-    Change, Details, Error, Home, Kind, Priority, ProjectInput, Review, Selection, SprintAction,
-    Stage, TaskAction,
+    Assessment, Change, Details, Error, GoalOutcome, Home, Kind, Priority, ProjectInput, Review,
+    Selection, SprintAction, Stage, TaskAction,
 };
 
 fn change(store: &Store) -> Change {
@@ -76,6 +76,30 @@ fn start_sprint(store: &mut Store) -> Home {
                 review: Review::Sessions { count: 5 },
                 items,
                 start: true,
+            },
+        )
+        .unwrap()
+}
+
+fn review_sprint(store: &mut Store, end: bool) -> Home {
+    let home = store.home().unwrap();
+    let project = &home.projects[0];
+    store
+        .sprint_action(
+            change(store),
+            SprintAction::Review {
+                project_id: project.id.parse().unwrap(),
+                id: project.sprints[0].id.parse().unwrap(),
+                assessment: Assessment {
+                    outcome: end.then_some(GoalOutcome::Partial),
+                    result: if end {
+                        "Final".repeat(4096)
+                    } else {
+                        "Keep the draft".into()
+                    },
+                    improvement: "".into(),
+                },
+                end,
             },
         )
         .unwrap()
@@ -158,6 +182,19 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
             )
             .unwrap();
         panic!("session interruption did not fire");
+    }
+    if phase == "review" {
+        // The review was written and only part of the closing snapshot exists.
+        store
+            .db
+            .update_hook(Some(|event: Action, _: &str, table: &str, _: i64| {
+                if table == "sprint_items" && event == Action::SQLITE_UPDATE {
+                    process::exit(CRASH);
+                }
+            }))
+            .unwrap();
+        review_sprint(&mut store, true);
+        panic!("review interruption did not fire");
     }
     if phase == "checklist" {
         let id = store.home().unwrap().projects[0].tasks[0]
@@ -267,6 +304,10 @@ fn interrupted_writes_reopen_as_one_complete_board() {
     let reopened = interrupted("session");
     assert_eq!(reopened.projects, started.projects);
     assert_eq!(reopened.version.revision, started.version.revision);
+    let draft = review_sprint(&mut Store::open(&live).unwrap(), false);
+    let reopened = interrupted("review");
+    assert_eq!(reopened.projects, draft.projects);
+    assert_eq!(reopened.version.revision, draft.version.revision);
 }
 
 #[test]

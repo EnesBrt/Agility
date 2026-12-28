@@ -63,7 +63,9 @@ export type NoteChange = { type: "keep" } | { type: "clear" } | { type: "replace
 export type Finish =
   { type: "leave" } | { type: "discard" } | { type: "save"; note: NoteChange; pause: boolean };
 
-export type Review = { type: "sessions"; count: number } | { type: "date"; date: string };
+export type Review = { type: "sessions"; count: number } | { type: "date"; date: string } | { type: "goal" };
+export type GoalOutcome = "met" | "partial" | "unmet" | "changed";
+export type Assessment = { outcome: GoalOutcome | null; result: string; improvement: string };
 export type Selection = { taskId: string; optional: boolean };
 export type WorkSession = { id: string; loggedAt: number; note: string };
 
@@ -75,6 +77,7 @@ export interface Sprint {
   startedAt: number | null;
   endedAt: number | null;
   sessions: WorkSession[];
+  assessment: Assessment | null;
   items: (Selection & { titleAtEnd: string | null; stageAtEnd: Stage | null })[];
 }
 
@@ -91,7 +94,7 @@ export type SprintAction =
   | { type: "discard"; projectId: string; id: string }
   | { type: "logSession"; projectId: string; id: string; note: string }
   | { type: "removeSession"; projectId: string; id: string; sessionId: string }
-  | { type: "end"; projectId: string; id: string };
+  | { type: "review"; projectId: string; id: string; assessment: Assessment; end: boolean };
 
 export interface Project {
   id: string;
@@ -136,6 +139,8 @@ export interface Preview {
   sprints: number;
   endedSprints: number;
   workSessions: number;
+  reviews: number;
+  reviewDrafts: number;
 }
 
 export type ProjectInput = Pick<Project, "name" | "goal"> & { id?: string; definition?: string[] };
@@ -170,7 +175,9 @@ export const workspace = {
 const messages: Record<string, string> = {
   invalidProject: "Enter a project name on a single line.",
   invalidSprintGoal: "Give the sprint a goal on one line.",
-  invalidReview: "Enter a valid review date or a target of 1 to 999 sessions.",
+  invalidReview: "Choose Goal only, a valid date or a target of 1 to 999 sessions.",
+  missingOutcome: "Choose a goal outcome before ending the sprint.",
+  invalidAssessment: "Check the outcome and review notes, then try again.",
   invalidScope:
     "Choose open tasks from this project and keep completed sprint tasks in their original groups.",
   missingEssential: "Choose at least one essential task before starting a sprint.",

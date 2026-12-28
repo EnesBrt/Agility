@@ -5,8 +5,8 @@ use uuid::Uuid;
 
 use super::Store;
 use crate::domain::{
-    Change, Error, Home, Result, Review, Selection, Sprint, SprintAction, SprintItem, Stage,
-    WorkSession, now_ms, session_note, sprint_goal,
+    Assessment, Change, Error, GoalOutcome, Home, Result, Review, Selection, Sprint, SprintAction,
+    SprintItem, Stage, WorkSession, now_ms, session_note, sprint_goal,
 };
 
 pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
@@ -41,8 +41,10 @@ pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
     }
     let mut projects: HashMap<String, Vec<Sprint>> = HashMap::new();
     let mut plans = db.prepare(
-        "SELECT id, project_id, number, goal, session_target, review_date, started_at_ms, ended_at_ms
-         FROM sprints ORDER BY project_id, number DESC",
+        "SELECT s.id, s.project_id, s.number, s.goal, s.session_target, s.review_date,
+                s.started_at_ms, s.ended_at_ms, r.sprint_id, r.outcome, r.result, r.improvement
+         FROM sprints s LEFT JOIN sprint_reviews r ON s.id = r.sprint_id
+         ORDER BY s.project_id, s.number DESC",
     )?;
     let mut rows = plans.query([])?;
     while let Some(row) = rows.next()? {
@@ -56,6 +58,19 @@ pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<Sprint>>> {
             review: Review::stored(row.get(4)?, row.get(5)?)?,
             started_at: row.get(6)?,
             ended_at: row.get(7)?,
+            assessment: if row.get::<_, Option<String>>(8)?.is_some() {
+                Some(Assessment {
+                    outcome: row
+                        .get::<_, Option<String>>(9)?
+                        .as_deref()
+                        .map(GoalOutcome::parse)
+                        .transpose()?,
+                    result: row.get(10)?,
+                    improvement: row.get(11)?,
+                })
+            } else {
+                None
+            },
         });
     }
     Ok(projects)
@@ -114,10 +129,44 @@ pub(super) fn remove_from_plan(db: &Connection, id: Uuid, draft_only: bool) -> R
     Ok(())
 }
 
+fn save_review(db: &Connection, key: &str, assessment: Assessment, end: bool) -> Result<()> {
+    let review = assessment.normalize(end)?;
+    if review.empty() {
+        if db.execute("DELETE FROM sprint_reviews WHERE sprint_id = ?1", [key])? != 1 {
+            return Err(Error::InvalidAssessment);
+        }
+        return Ok(());
+    }
+    db.execute(
+        "INSERT INTO sprint_reviews (sprint_id, outcome, result, improvement)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(sprint_id) DO UPDATE SET outcome = excluded.outcome,
+            result = excluded.result, improvement = excluded.improvement",
+        params![
+            key,
+            review.outcome.map(GoalOutcome::code),
+            review.result,
+            review.improvement
+        ],
+    )?;
+    if end {
+        db.execute(
+            "UPDATE sprint_items SET (title_at_end, stage_at_end) =
+             (SELECT title, stage FROM tasks WHERE id = sprint_items.task_id) WHERE sprint_id = ?1",
+            [key],
+        )?;
+        db.execute(
+            "UPDATE sprints SET ended_at_ms = ?1 WHERE id = ?2",
+            params![now_ms()?, key],
+        )?;
+    }
+    Ok(())
+}
+
 fn apply(db: &Connection, action: SprintAction, revision: i64) -> Result<()> {
     let project = match &action {
         SprintAction::Save { project_id, .. }
-        | SprintAction::End { project_id, .. }
+        | SprintAction::Review { project_id, .. }
         | SprintAction::LogSession { project_id, .. }
         | SprintAction::RemoveSession { project_id, .. }
         | SprintAction::Discard { project_id, .. } => project_id.to_string(),
@@ -165,6 +214,19 @@ fn apply(db: &Connection, action: SprintAction, revision: i64) -> Result<()> {
                     params![key, project, goal, sessions, date, stamp],
                 )?;
             } else {
+                // An assessment of the previous goal cannot answer the new one.
+                // Retain the developer's notes even when the outcome is cleared.
+                if active
+                    && db
+                        .prepare("SELECT 1 FROM sprints WHERE id = ?1 AND goal <> ?2")?
+                        .exists(params![key, goal])?
+                {
+                    db.execute("DELETE FROM sprint_reviews WHERE sprint_id = ?1 AND result = '' AND improvement = ''", [&key])?;
+                    db.execute(
+                        "UPDATE sprint_reviews SET outcome = NULL WHERE sprint_id = ?1",
+                        [&key],
+                    )?;
+                }
                 db.execute(
                     "UPDATE sprints SET goal = ?1, session_target = ?2, review_date = ?3,
                      started_at_ms = coalesce(started_at_ms, ?4) WHERE id = ?5",
@@ -210,18 +272,12 @@ fn apply(db: &Connection, action: SprintAction, revision: i64) -> Result<()> {
                 return Err(Error::SprintChanged);
             }
         }
-        SprintAction::End { id, .. } => {
-            let key = require_active(id)?;
-            db.execute(
-                "UPDATE sprint_items SET (title_at_end, stage_at_end) =
-                 (SELECT title, stage FROM tasks WHERE id = sprint_items.task_id) WHERE sprint_id = ?1",
-                [&key],
-            )?;
-            db.execute(
-                "UPDATE sprints SET ended_at_ms = ?1 WHERE id = ?2",
-                params![now_ms()?, key],
-            )?;
-        }
+        SprintAction::Review {
+            id,
+            assessment,
+            end,
+            ..
+        } => save_review(db, &require_active(id)?, assessment, end)?,
     }
     Ok(())
 }

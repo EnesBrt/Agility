@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v4-")
+                .starts_with("before-v5-")
         })
         .collect()
 }
@@ -138,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 4);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 5);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();
@@ -282,4 +282,70 @@ fn version_three_keeps_active_and_closed_sprints_without_assuming_any_work_was_l
     let restored = store.apply_restore(preview.token).unwrap();
     assert_eq!(plans, &restored.projects[0].sprints);
     assert_eq!(original, fs::read(old).unwrap());
+}
+
+#[test]
+fn version_four_migration_preserves_both_sides_of_sprint_foreign_keys_and_old_files() {
+    let tmp = tempdir().unwrap();
+    let live = tmp.path().join("live");
+    fs::create_dir(&live).unwrap();
+    let incoming = tmp.path().join("prior.agility");
+    for (path, portable) in [(&live.join(LIVE), false), (&incoming, true)] {
+        legacy_sprints(path, portable);
+        let db = Connection::open(path).unwrap();
+        db.execute_batch(include_str!("../migrations/004_work_sessions.sql"))
+            .unwrap();
+        db.execute_batch(
+            "PRAGMA user_version = 4;
+             INSERT INTO work_sessions VALUES
+              ('44dbd9ca-9d99-43ab-8cf0-dddda2aa2527','4e09c509-ed72-4c67-befc-bf68ad542e3b',2,14,'Finished'),
+              ('debdb82b-3245-48f9-a1d6-b7fabd9a87d6','b57a0872-a252-4ebb-bbdc-4c15e9343487',4,17,'First'),
+              ('982e7a84-ded8-42c7-840d-4cb9ea74d272','b57a0872-a252-4ebb-bbdc-4c15e9343487',6,15,'Second · 東京');",
+        ).unwrap();
+    }
+    let original = fs::read(&incoming).unwrap();
+    let home = Store::open(&live).unwrap().home().unwrap();
+    let plans = &home.projects[0].sprints;
+    assert_eq!(plans.len(), 2);
+    assert!(plans.iter().all(|s| s.assessment.is_none()));
+    assert_eq!(plans[0].sessions.len(), 2);
+    assert_eq!(plans[0].sessions[0].note, "Second · 東京");
+    assert_eq!(plans[0].sessions[1].note, "First");
+    assert_eq!(plans[1].sessions[0].note, "Finished");
+    assert_eq!(
+        plans[1].items[0].title_at_end.as_deref(),
+        Some("Original title")
+    );
+    assert!(plans[1].items[0].optional);
+    assert_eq!(plans[0].items[0].task_id, ACTIVE);
+    assert_eq!(plans[0].items[0].title_at_end, None);
+    assert!(home.projects[0].tasks[1].draft.is_some());
+    assert_eq!(version(&Connection::open(&copies(&live)[0]).unwrap()), 4);
+    assert_eq!(
+        Store::open(&live).unwrap().home().unwrap().projects,
+        home.projects
+    );
+
+    let destination = tmp.path().join("new");
+    let mut store = Store::open(&destination).unwrap();
+    let preview = store.preview_restore(&incoming).unwrap();
+    assert_eq!(
+        (
+            preview.sprints,
+            preview.work_sessions,
+            preview.reviews,
+            preview.review_drafts
+        ),
+        (2, 3, 0, 0)
+    );
+    let restored = store.apply_restore(preview.token).unwrap();
+    assert_eq!(plans, &restored.projects[0].sprints);
+    assert_eq!(fs::read(&incoming).unwrap(), original);
+    let db = Connection::open(destination.join(LIVE)).unwrap();
+    assert!(
+        !db.prepare("PRAGMA foreign_key_check")
+            .unwrap()
+            .exists([])
+            .unwrap()
+    );
 }

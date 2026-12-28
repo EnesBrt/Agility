@@ -1,4 +1,15 @@
-import type { Project, Review, Sprint, Task } from "./client";
+import type { Assessment, GoalOutcome, Project, Review, Sprint, Task } from "./client";
+
+export const outcomeLabels: Record<GoalOutcome, string> = {
+  met: "Goal met",
+  partial: "Partly met",
+  unmet: "Not met",
+  changed: "Goal changed",
+};
+
+export function hasReview(assessment: Assessment) {
+  return !!(assessment.outcome || assessment.result.trim() || assessment.improvement.trim());
+}
 
 export function currentSprint(project: Project) {
   const latest = project.sprints[0];
@@ -30,6 +41,7 @@ export function localDay(date = new Date()) {
 }
 
 export function reviewLabel(review: Review) {
+  if (review.type === "goal") return "Goal only";
   if (review.type === "sessions") {
     return review.count + (review.count === 1 ? " work session" : " work sessions");
   }
@@ -42,6 +54,23 @@ export function reviewLabel(review: Review) {
 
 export function sessionTargetReached(sprint: Sprint) {
   return sprint.review.type === "sessions" && sprint.sessions.length >= sprint.review.count;
+}
+
+export function reviewPrompt(sprint: Sprint, today: string) {
+  if (sprint.startedAt === null || sprint.endedAt !== null) return "";
+  if (sprint.assessment) return "Review draft";
+  if (sessionTargetReached(sprint)) return "Target reached";
+  if (sprint.review.type === "date" && sprint.review.date <= today) {
+    return sprint.review.date === today ? "Review today" : "Review due";
+  }
+  return "";
+}
+
+export function shortSessionCount(sprint: Sprint) {
+  const logged = sprint.sessions.length;
+  if (!logged) return "";
+  if (sprint.review.type === "sessions") return logged + "/" + sprint.review.count + " sessions";
+  return logged + (logged === 1 ? " session" : " sessions");
 }
 
 export function sessionCount(sprint: Sprint) {

@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { Sprint, Task } from "../src/workspace/client";
+import type { Assessment, Sprint, Task } from "../src/workspace/client";
 import { localDay } from "../src/workspace/sprints";
 import {
   button,
@@ -26,6 +26,7 @@ const active: Sprint = {
   startedAt: now,
   endedAt: null,
   sessions: [],
+  assessment: null,
   review: { type: "sessions", count: 5 },
   items: [first, second],
 };
@@ -230,22 +231,25 @@ test("active edits lock completed tasks and replace a failed request when the us
 });
 
 test("explicitly ending preserves the closing result and offers just unfinished work in the next plan", async () => {
-  const writes = vi.fn().mockResolvedValueOnce(board([done, other, third], closed, "2"));
+  const assessment: Assessment = { outcome: "met", result: "", improvement: "" };
+  const writes = vi.fn().mockResolvedValueOnce(board([done, other, third], { ...closed, assessment }, "2"));
   const user = mount(board([done, other, third], active), writes);
   await user.click(await findButton("Sprint"));
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "1 of 1 essential task done");
-  await user.click(button("End sprint"));
-  expect(button("Cancel")).toHaveFocus();
+  await user.click(button("Review sprint"));
+  expect(screen.getByLabelText("Goal outcome")).toHaveFocus();
   expect(screen.getByRole("dialog")).toHaveTextContent("carry 1 unfinished task");
   await user.click(button("Cancel"));
   expect(writes).not.toHaveBeenCalled();
-  await user.click(button("End sprint"));
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "End sprint" }));
+  await user.click(button("Review sprint"));
+  await user.selectOptions(screen.getByLabelText("Goal outcome"), "met");
+  await user.click(button("Save and end sprint"));
   expect(await screen.findByText("Past sprints")).toBeVisible();
+  expect(screen.getByText("Goal met")).toBeVisible();
   expect(writes).toHaveBeenCalledTimes(1);
   expect(writes.mock.calls[0]).toMatchObject([
     "sprint_action",
-    { action: { type: "end", id: active.id, projectId } },
+    { action: { type: "review", id: active.id, projectId, end: true, assessment } },
   ]);
   await user.click(screen.getByText(goal));
   expect(screen.getByText("Original search")).toBeVisible();
@@ -468,4 +472,239 @@ test("drafts cannot log work and past session notes are read-only", async () => 
   expect(screen.getByText(entry.note)).toBeVisible();
   expect(screen.queryByRole("button", { name: /Remove session/ })).toBeNull();
   expect(writes).not.toHaveBeenCalled();
+});
+
+const byGoal: Sprint = { ...active, review: { type: "goal" } };
+const reflection: Assessment = {
+  outcome: "partial",
+  result: "Search works offline.\nLong titles still wrap.",
+  improvement: "Try a small window earlier",
+};
+
+test("Goal only needs a goal and essential work, and sends no hidden date or session target", async () => {
+  const tasks = [search, other];
+  const writes = vi.fn().mockResolvedValueOnce(board(tasks, { ...byGoal, items: [first] }, "2"));
+  const user = mount(snapshot(tasks), writes);
+  await user.click(await findButton("Sprint"));
+  await user.click(button("Plan sprint"));
+  const mode = screen.getByLabelText("Plan by");
+  await user.selectOptions(mode, "date");
+  fireEvent.change(screen.getByLabelText("Review date"), { target: { value: "1999-01-01" } });
+  await user.selectOptions(mode, "goal");
+  expect(screen.queryByLabelText("Review date")).toBeNull();
+  expect(screen.queryByLabelText("Session target")).toBeNull();
+  expect(mode).toHaveAccessibleDescription(/demonstrate the result/);
+  await user.click(button("Start sprint"));
+  expect(screen.getByLabelText("Sprint goal")).toBeInvalid();
+  fireEvent.change(screen.getByLabelText("Sprint goal"), { target: { value: goal } });
+  await user.click(button("Start sprint"));
+  expect(screen.getByRole("alert")).toHaveTextContent("essential task");
+  await user.click(screen.getByLabelText("Include AG-1 Search"));
+  await user.click(button("Start sprint"));
+  expect(await findButton("Review sprint")).toBeVisible();
+  expect(screen.getByText("0 sessions logged")).toBeVisible();
+  expect(screen.queryByText(/Review on|Target reached|Target of/)).toBeNull();
+  expect(writes.mock.calls[0]?.[1].action).toEqual({
+    type: "save",
+    goal,
+    review: { type: "goal" },
+    items: [{ taskId: search.id, optional: false }],
+    start: true,
+    projectId,
+  });
+  await user.click(button("Edit sprint"));
+  expect(screen.getByLabelText("Plan by")).toHaveValue("goal");
+  expect(screen.queryByLabelText("Session target")).toBeNull();
+});
+
+test("reviewing a goal keeps the task evidence, session notes and goal outcome separate", async () => {
+  const sprint = { ...byGoal, sessions: [entry] };
+  const finished = { ...closed, review: byGoal.review, sessions: [entry], assessment: reflection };
+  const writes = vi.fn().mockResolvedValueOnce(board([done, other], finished, "2"));
+  const user = mount(board([done, other], sprint), writes);
+  await user.click(await findButton("Sprint"));
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  await user.click(button("Review sprint"));
+  const dialog = within(screen.getByRole("dialog", { name: "Review sprint 1" }));
+  const outcome = dialog.getByLabelText("Goal outcome");
+  expect(outcome).toHaveValue("");
+  expect(dialog.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  expect(dialog.getByText(/1\/1 essential done/)).toHaveTextContent("0/1 optional done");
+  await user.click(dialog.getByText("Task results"));
+  expect(dialog.getByRole("list", { name: "Task results" })).toHaveTextContent("AG-1");
+  expect(dialog.getByRole("list", { name: "Task results" })).toHaveTextContent("Done");
+  await user.click(dialog.getByText("Session log"));
+  expect(dialog.getByText(entry.note)).toBeVisible();
+  expect(dialog.queryByRole("button", { name: /Remove session/ })).toBeNull();
+  await user.click(button("Save and end sprint"));
+  expect(dialog.getByRole("alert")).toHaveTextContent("Choose an outcome");
+  expect(outcome).toHaveFocus();
+  expect(writes).not.toHaveBeenCalled();
+  await user.selectOptions(outcome, "partial");
+  fireEvent.change(dialog.getByLabelText(/Product result/), {
+    target: { value: "  " + reflection.result + "  " },
+  });
+  fireEvent.change(dialog.getByLabelText(/Next time/), { target: { value: reflection.improvement } });
+  await user.click(button("Save and end sprint"));
+  expect(await screen.findByText("Partly met")).toBeVisible();
+  expect(screen.getByText("Try next time")).toBeVisible();
+  expect(writes.mock.calls[0]?.[1].action).toEqual({
+    type: "review",
+    projectId,
+    id: sprint.id,
+    assessment: reflection,
+    end: true,
+  });
+  await user.click(screen.getByText(goal));
+  expect(screen.getByText(/Long titles still wrap/)).toBeVisible();
+  expect(screen.getByText("Original search")).toBeVisible();
+  expect(screen.getByText("1 of 1 essential task done")).toBeVisible();
+  expect(screen.getAllByText(reflection.improvement)).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: /Review sprint|Continue review/ })).toBeNull();
+});
+
+test("save a review without an outcome, return via Home and finish it after a failed write", async () => {
+  const tasks = [search, other];
+  const partial = { outcome: null, result: "Needs a device check", improvement: "" };
+  const waiting = { ...active, assessment: partial };
+  const final: Assessment = { ...partial, outcome: "changed" };
+  const history: Sprint = {
+    ...active,
+    endedAt: now,
+    assessment: final,
+    items: [
+      { ...first, titleAtEnd: search.title, stageAtEnd: "backlog" },
+      { ...second, titleAtEnd: other.title, stageAtEnd: "backlog" },
+    ],
+  };
+  const writes = vi
+    .fn()
+    .mockResolvedValueOnce(board(tasks, waiting, "2"))
+    .mockRejectedValueOnce("full")
+    .mockResolvedValueOnce(board(tasks, history, "3"));
+  const user = mount(board(tasks, active), writes);
+  await user.click(await findButton("Sprint"));
+  await user.click(button("Review sprint"));
+  fireEvent.change(screen.getByLabelText(/Product result/), { target: { value: partial.result } });
+  await user.click(button("Save draft"));
+  expect(await findButton("Continue review")).toBeVisible();
+  expect(screen.getByText("Review draft saved.").closest("header")).not.toBeNull();
+  expect(writes.mock.calls[0]?.[1].action).toEqual({
+    type: "review",
+    id: active.id,
+    projectId,
+    assessment: partial,
+    end: false,
+  });
+  expect(button(/AG-1, Search, Backlog/)).toBeVisible();
+  await user.click(button("Home"));
+  await user.click(button(/Sprint 1,.*Review draft/));
+  await user.click(button("Continue review"));
+  expect(screen.getByLabelText(/Product result/)).toHaveValue(partial.result);
+  expect(screen.getByLabelText("Goal outcome")).toHaveValue("");
+  await user.selectOptions(screen.getByLabelText("Goal outcome"), "changed");
+  await user.click(button("Save and end sprint"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("disk is full");
+  expect(screen.getByLabelText("Goal outcome")).toHaveValue("changed");
+  expect(screen.getByLabelText(/Product result/)).toHaveValue(partial.result);
+  await user.click(button("Retry"));
+  expect(await screen.findByText("Goal changed")).toBeVisible();
+  expect(screen.getByText("Sprint ended. Review saved.").closest("header")).not.toBeNull();
+  expect(writes.mock.calls[1]).toEqual(writes.mock.calls[2]);
+  expect(writes.mock.calls[2]?.[1].action).toEqual({
+    type: "review",
+    projectId,
+    id: active.id,
+    assessment: final,
+    end: true,
+  });
+  expect(screen.getByText("2 unfinished tasks are available to carry over.")).toBeVisible();
+});
+
+test("a calendar review follows the local day across midnight and a wake without closing work", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  try {
+    vi.setSystemTime(new Date(2028, 1, 28, 23, 59, 50));
+    const dated: Sprint = { ...active, review: { type: "date", date: "2028-02-29" } };
+    const writes = vi.fn();
+    const user = mount(board([search, other], dated), writes);
+    await user.click(await findButton("Sprint"));
+    expect(screen.queryByText("Review today")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText("Review today")).toBeVisible();
+    vi.setSystemTime(new Date(2028, 2, 5, 10, 0));
+    fireEvent(window, new Event("focus"));
+    expect(screen.getByText("Review due")).toBeVisible();
+    expect(screen.getByText("0 sessions logged")).toBeVisible();
+    expect(button("Review sprint")).toBeVisible();
+    await user.click(button("Home"));
+    expect(button(/Sprint 1,.*Review due/)).toBeVisible();
+    expect(writes).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a saved review can be cleared deliberately without closing the sprint", async () => {
+  const tasks = [search, other];
+  const existing = { ...logged, assessment: reflection };
+  const writes = vi.fn().mockResolvedValueOnce(board(tasks, logged, "2"));
+  const user = mount(board(tasks, existing), writes);
+  await user.click(await findButton("Sprint"));
+  await user.click(button("Edit sprint"));
+  fireEvent.change(screen.getByLabelText("Sprint goal"), { target: { value: "Make search faster" } });
+  expect(screen.getByText(/clears the draft outcome/)).toBeVisible();
+  await user.keyboard("{Escape}");
+  await user.click(button("Continue review"));
+  expect(screen.getByLabelText("Goal outcome")).toHaveValue("partial");
+  await user.selectOptions(screen.getByLabelText("Goal outcome"), "");
+  await user.clear(screen.getByLabelText(/Product result/));
+  await user.clear(screen.getByLabelText(/Next time/));
+  expect(screen.getByText(/keeps the sprint open/)).toBeVisible();
+  expect(writes).not.toHaveBeenCalled();
+  await user.click(button("Clear draft"));
+  expect(await findButton("Review sprint")).toBeVisible();
+  expect(screen.getByText("1 of 5 sessions logged")).toBeVisible();
+  expect(writes.mock.calls[0]?.[1].action).toEqual({
+    type: "review",
+    id: active.id,
+    projectId,
+    end: false,
+    assessment: { outcome: null, result: "", improvement: "" },
+  });
+});
+
+test("changed review text after a failure replaces the retry, and older closes never imply goal success", async () => {
+  const tasks = [search, other];
+  const current = { ...active, id: "two", number: 2, goal: "Try review edits" };
+  const home = board(tasks, current);
+  home.projects[0]!.sprints.push(closed);
+  const after = board(tasks, { ...current, assessment: reflection }, "2");
+  after.projects[0]!.sprints.push(closed);
+  const writes = vi.fn().mockRejectedValueOnce("full").mockResolvedValueOnce(after);
+  const user = mount(home, writes);
+  await user.click(await findButton("Sprint"));
+  expect(screen.getByText("No review recorded")).toBeVisible();
+  expect(screen.queryByText("Goal met")).toBeNull();
+  await user.click(button("Review sprint"));
+  await user.selectOptions(screen.getByLabelText("Goal outcome"), "unmet");
+  await user.click(button("Save and end sprint"));
+  expect(await findButton("Retry")).toBeVisible();
+  fireEvent.change(screen.getByLabelText(/Product result/), { target: { value: reflection.result } });
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  await user.selectOptions(screen.getByLabelText("Goal outcome"), "partial");
+  fireEvent.change(screen.getByLabelText(/Next time/), { target: { value: reflection.improvement } });
+  await user.click(button("Save draft"));
+  expect(await findButton("Continue review")).toBeVisible();
+  expect(screen.getByText("No review recorded")).toBeVisible();
+  expect(writes.mock.calls[1]?.[1].change.operationId).not.toBe(writes.mock.calls[0]?.[1].change.operationId);
+  expect(writes.mock.calls[1]?.[1].action).toEqual({
+    type: "review",
+    id: "two",
+    projectId,
+    end: false,
+    assessment: reflection,
+  });
 });
