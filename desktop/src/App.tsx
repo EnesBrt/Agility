@@ -8,6 +8,7 @@ import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
 import type { ToolDialog, ToolDialogProps } from "./features/ProjectTools";
 import { Journal } from "./features/Journal";
+import { Insights } from "./features/Insights";
 import { Roadmap } from "./features/Roadmap";
 import { WorkflowDialog } from "./features/Workflow";
 import { affectsBoard, limitWarnings, type BoardAction } from "./workspace/workflow";
@@ -166,7 +167,7 @@ export function App() {
 
   function go(target: Page) {
     if (
-      ["Backlog", "Board", "Sprint", "Roadmap", "Journal"].includes(target) &&
+      ["Backlog", "Board", "Sprint", "Roadmap", "Journal", "Insights"].includes(target) &&
       project &&
       project.id !== home?.projects[0]?.id
     ) {
@@ -916,7 +917,12 @@ export function App() {
           capture={capture}
           create={() => edit()}
           open={(item) =>
-            open(item, page === "Sprint" || page === "Roadmap" || page === "Journal" ? page : "Board")
+            open(
+              item,
+              page === "Sprint" || page === "Roadmap" || page === "Journal" || page === "Insights"
+                ? page
+                : "Board",
+            )
           }
           add={add}
         />
@@ -978,6 +984,8 @@ export function App() {
                 )
               }
             />
+          ) : page === "Insights" ? (
+            <Insights key={project.id} project={project} inspect={inspect} openDialog={openDialog} />
           ) : page === "Sprint" ? (
             <SprintPage
               key={project.id}

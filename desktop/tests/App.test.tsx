@@ -25,6 +25,8 @@ const project = {
   columns: defaultColumns(),
   definition: [],
   git: { connected: false, links: [] },
+  cycles: [],
+  trackingSince: 1,
   journal: [],
   versions: [],
   sprints: [],

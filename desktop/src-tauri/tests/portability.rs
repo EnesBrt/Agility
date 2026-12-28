@@ -394,6 +394,18 @@ fn populate(store: &mut Store) {
     let home = store
         .set_repository(change(&linked.version), current, None)
         .unwrap();
+    assert!(
+        home.projects[0]
+            .cycles
+            .iter()
+            .any(|c| c.completed_at.is_some())
+    );
+    assert!(
+        home.projects[0]
+            .cycles
+            .iter()
+            .any(|c| c.started_at.is_some() && c.completed_at.is_none())
+    );
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));

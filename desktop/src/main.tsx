@@ -12,6 +12,7 @@ import "./features/planning.css";
 import "./features/dependencies.css";
 import "./features/columns.css";
 import "./features/product.css";
+import "./features/insights.css";
 import "./features/journal.css";
 import "./features/git.css";
 

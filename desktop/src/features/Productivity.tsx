@@ -117,6 +117,7 @@ export const pageKeys = [
   "Search",
   "Roadmap",
   "Journal",
+  "Insights",
 ] as const;
 
 export function Shortcuts(dialog: DialogProps) {

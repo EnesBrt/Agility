@@ -306,6 +306,10 @@ fn apply_task(
             )?;
             archive(db, id, archived)?;
             if archived {
+                db.execute(
+                    "DELETE FROM task_cycles WHERE task_id=?1 AND completed_at_ms IS NULL",
+                    [id.to_string()],
+                )?;
                 sprints::remove_from_plan(db, id, false)?;
             }
             activity.release(id);
@@ -322,6 +326,7 @@ fn apply_task(
         } => {
             let source = locate(db, id)?;
             source.require_open()?;
+            let previous = source.stage;
             let changing_stage = stage != source.stage;
             if changing_stage && (stage.eligible() || stage == Stage::Done) {
                 dependencies::guard(db, id, proceed_blocked)?;
@@ -339,6 +344,7 @@ fn apply_task(
             }
             if changing_stage {
                 checks::on_move(db, id, stage, skip_pending)?;
+                super::cycles::transition(db, id, previous, stage, next)?;
                 if stage == Stage::Done {
                     sprints::remove_from_plan(db, id, true)?;
                 }

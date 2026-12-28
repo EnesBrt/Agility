@@ -458,6 +458,11 @@ async function scenario(initial: Home) {
     fireEvent.input(document.querySelector('[aria-describedby="label-tip"]')!, {
       target: { value: "Release, offline, OFFLINE" },
     });
+    const debt = Array.from(document.querySelectorAll<HTMLLabelElement>(".sheet label")).find(
+      (l) => l.textContent?.trim() === "Technical debt",
+    );
+    check(debt, "missing debt toggle");
+    debt.querySelector("input")!.click();
     await click("Planning · hierarchy, estimate and criteria", ".sheet");
     const planFields = document.getElementById("task-plan")!;
     fireEvent.change(planFields.querySelector("select")!, { target: { value: "subtask" } });
@@ -624,7 +629,7 @@ async function scenario(initial: Home) {
   });
   await until(() => document.querySelectorAll(".search-result").length === 1, "saved search was not applied");
   check(
-    document.querySelector(".search-result .task-labels")?.textContent === "Releaseoffline",
+    document.querySelector(".search-result .task-labels")?.textContent === "Releaseofflinedebt",
     "labels changed after restart",
   );
   const planned = home.projects[0]?.tasks.find((task) => task.code === "AG-3");
@@ -710,6 +715,27 @@ async function scenario(initial: Home) {
   check(
     disconnected && !disconnected.connected && disconnected.links.length === 1,
     "lost link on disconnect",
+  );
+  await click("Insights", ".rail");
+  await click("84 days", ".period-controls");
+  await until(() => document.querySelectorAll(".trend-bars button").length === 12, "weekly trend missing");
+  const totals = document.querySelectorAll(".report-totals dd");
+  check(
+    totals[0]?.textContent === "1" && totals[1]?.textContent !== "—" && totals[2]?.textContent === "1",
+    "incorrect throughput, cycle or logged work",
+  );
+  check(
+    document.querySelector(".insights")?.textContent?.includes("Test device unavailable"),
+    "missing dashboard blocker",
+  );
+  await click("Technical debt · 1", ".insights");
+  await until(
+    () => document.querySelector(".insights")?.textContent?.includes("Estimate 45m") === true,
+    "missing debt",
+  );
+  check(
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    "insights overflow",
   );
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");

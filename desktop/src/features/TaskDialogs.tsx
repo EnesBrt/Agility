@@ -30,6 +30,7 @@ import { Sheet, type DialogProps } from "./Dialog";
 import { StageLabel } from "./Board";
 import { NoteLines, When } from "./NoteLines";
 import { Labels } from "./Labels";
+import { isDebtLabel } from "../workspace/insights";
 import { uniqueLabels } from "../workspace/search";
 import { TaskLinks } from "./Dependencies";
 import { Breakdown, PlanFields } from "./Planning";
@@ -207,6 +208,19 @@ export function TaskForm({
         <p className="hint" id="label-tip">
           Separate labels with commas.
         </p>
+        <label className="tool-check">
+          <input
+            type="checkbox"
+            checked={labels.split(",").some(isDebtLabel)}
+            disabled={dialog.busy}
+            onChange={(e) => {
+              const names = uniqueLabels(labels.split(",")).filter((l) => !isDebtLabel(l));
+              if (e.target.checked) names.push("debt");
+              setLabels(names.join(", "));
+            }}
+          />
+          Technical debt
+        </label>
         <PlanFields plan={plan} update={setPlan} task={task} project={project} busy={dialog.busy} />
         {dialog.error}
         <footer>

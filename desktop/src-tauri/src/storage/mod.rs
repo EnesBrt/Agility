@@ -1,5 +1,6 @@
 mod backup;
 mod checks;
+mod cycles;
 mod dependencies;
 mod git;
 #[cfg(test)]
@@ -44,6 +45,7 @@ static STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/011_releases.sql")),
     M::up(include_str!("../../migrations/012_journal.sql")),
     M::up(include_str!("../../migrations/013_git.sql")),
+    M::up(include_str!("../../migrations/014_cycles.sql")),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

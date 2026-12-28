@@ -1,0 +1,156 @@
+.period-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  border-radius: 0.7rem;
+  background: var(--board);
+  padding: 0.3rem;
+}
+.period-controls button {
+  padding: 0.5rem 0.9rem;
+  font-size: 1rem;
+  min-height: 2.45rem;
+}
+.period-controls button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #0002;
+}
+.report-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--rule);
+  padding: 1.4rem 0;
+}
+.report-totals > div {
+  padding: 0 1.6rem;
+  border-left: 1px solid var(--line);
+}
+.report-totals > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.report-totals dt {
+  font-weight: 600;
+}
+.report-totals dd {
+  font: 560 clamp(2.3rem, 3vw, 3.4rem)/1.2 var(--serif);
+  color: var(--accent);
+  margin: 0.4rem 0;
+  letter-spacing: -0.03em;
+}
+.time-note {
+  margin-top: 0.95rem;
+}
+.insights h2 {
+  font-size: 1.55rem;
+}
+.insights section > header {
+  margin-bottom: 1rem;
+}
+.completion-chart,
+.insight-block {
+  margin: 1.8rem 0 0;
+  padding: 1.6rem 0 0;
+  border-top: 1px solid var(--rule);
+}
+.completion-chart {
+  padding: 1.65rem;
+  background: var(--card);
+  border-radius: 0.8rem;
+  border: 1px solid var(--line);
+}
+.trend-bars {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin: 1.3rem 0 0.65rem;
+}
+.trend-bars button {
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0;
+  justify-content: start;
+  gap: 0.65rem;
+  font-size: 1rem;
+}
+.trend-bars button[aria-pressed="true"] {
+  background: var(--wash);
+}
+.trend-bars small {
+  font-size: 0.93rem;
+}
+.trend-column {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 9.5rem;
+  gap: 0.45rem;
+  border-bottom: 1px solid var(--rule);
+}
+.trend-fill {
+  display: block;
+  width: 55%;
+  max-width: 4.5rem;
+  min-height: 1px;
+  background: var(--accent);
+  border-radius: 0.3rem 0.3rem 0 0;
+}
+.period-detail {
+  padding: 1rem 0;
+  border-block: 1px solid var(--line);
+  margin-bottom: 0.9rem;
+}
+.period-detail .metric-task:first-of-type {
+  margin-top: 0.8rem;
+}
+.metric-task {
+  width: 100%;
+  text-align: left;
+  padding: 0.9rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: nowrap;
+}
+.metric-task small {
+  display: block;
+  margin-top: 0.23rem;
+}
+.metric-task > small {
+  flex: none;
+}
+.insight-block select {
+  padding: 0.6rem;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  border-radius: 0.45rem;
+}
+.insight-block h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.insight-block .tool-muted {
+  margin-top: 1rem;
+}
+.insight-block .scope-meter {
+  margin: 0.8rem 0;
+}
+.insights .tabs {
+  margin-top: 0;
+}
+@media (max-width: 920px) {
+  .report-totals > div {
+    padding: 0 0.95rem;
+  }
+  .completion-chart {
+    padding: 1.1rem;
+  }
+  .trend-bars {
+    gap: 0.2rem;
+  }
+  .trend-bars small {
+    font-size: 0.86rem;
+  }
+}

@@ -162,7 +162,10 @@ export type SprintAction =
   | { type: "removeSession"; projectId: string; id: string; sessionId: string }
   | { type: "review"; projectId: string; id: string; assessment: Assessment; end: boolean };
 
+export type TaskCycle = { taskId: string; startedAt: number | null; completedAt: number | null };
 export interface Project {
+  cycles: TaskCycle[];
+  trackingSince: number;
   columns: BoardColumn[];
   id: string;
   code: string;

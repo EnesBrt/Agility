@@ -80,6 +80,8 @@ export function snapshot(
         columns: defaultColumns(),
         definition: [],
         git: { connected: false, links: [] },
+        cycles: [],
+        trackingSince: now,
         journal: [],
         versions: [],
         sprints: [],

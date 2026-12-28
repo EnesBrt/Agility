@@ -14,7 +14,7 @@ Use **Quick capture** (the lightning bolt) to save a title as an idea in any act
 | Shortcut | Action |
 | --- | --- |
 | Command or Ctrl + N | Quick capture from a page or task details. If there are no projects, create one. |
-| Command or Ctrl + 1 through 8 | Go to Home, Projects, Backlog, Board, Sprint, Search, Roadmap or Journal. |
+| Command or Ctrl + 1 through 9 | Go to Home, Projects, Backlog, Board, Sprint, Search, Roadmap, Journal or Insights. |
 | Command or Ctrl + K | Open Search and focus the query. |
 | ? or F1 | Open the shortcut guide outside text fields and dialogs. |
 | Command or Ctrl + Shift + N | Create a project. |
@@ -120,6 +120,15 @@ Task details list the selected links. Home shows up to three relevant commits wh
 
 If Git is missing or the folder moves, keep using your project. **Change folder** reconnects it. **Disconnect** keeps links available to read or remove. Only the chosen branch names and commit IDs are saved with your tasks. The local folder is removed from portable backups and recovery copies. After a restore, connect the checkout on this device again.
 
+## Read Insights
+
+Select **7 days**, **28 days** or **84 days**, including today in your local calendar. Select a day or week in the trend to inspect its completed tasks. Each successful move into Done is one completion, even after reopening. Reordering a Done card or retrying a save adds nothing. Earlier periods with no tracking show a dash.
+
+- **Median cycle time** measures elapsed time from the first move into In Progress or Testing until Done. It includes time waiting, paused or back in the queue. Archiving discards an unfinished cycle. A direct move into Done counts toward throughput. Unknown starts and reversed clock readings stay out of the median.
+- **Logged sessions** counts only the sessions you recorded in sprints. Multiple sessions can fall on one day. Agility never converts the gap between sessions into hours worked.
+- **Sprint progress** uses essential work and shows the total alongside it. Select a past sprint to see the results frozen at closing.
+- **Open work** shows the current board regardless of the selected dates. Select a blocker or debt item to inspect the task. Use **Technical debt** in the task editor to toggle the `debt` label. Labels like `tech-debt` and `technical debt` also count.
+
 ## Define what Done means
 
 1. Open **Projects** and choose the pencil beside a project. In **Definition of Done**, enter one check per line or choose **Use starter checks**. Leave the field empty to work without a project list.
@@ -138,9 +147,9 @@ Backups include board layouts and limits, task positions, dependencies and block
 
 ### Upgrading from an earlier version
 
-Agility v0.7.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v13-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.8.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v14-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.7.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.8.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 

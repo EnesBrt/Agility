@@ -31,6 +31,7 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 /// clock changes and JavaScript number rounding must not change the winner.
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
+    let mut cycles = super::cycles::load(db)?;
     let mut git = super::git::load(db, false)?;
     let mut journals = super::journal::load(db)?;
     let mut releases = super::releases::load(db)?;
@@ -58,7 +59,8 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         });
     }
     let mut headers = db.prepare(
-        "SELECT id, code, name, goal, archived_at_ms IS NOT NULL
+        "SELECT id, code, name, goal, archived_at_ms IS NOT NULL,
+            coalesce((SELECT since_ms FROM cycle_origins o WHERE o.project_id=projects.id),created_at_ms)
          FROM projects ORDER BY archived_at_ms DESC, last_open_rev DESC, id",
     )?;
     let mut cards = db.prepare(
@@ -84,6 +86,8 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
         let custom = boards.columns.remove(&id);
         let configured = custom.is_some();
         let mut project = Project {
+            cycles: cycles.remove(&id).unwrap_or_default(),
+            tracking_since: row.get(5)?,
             git: git.remove(&id).unwrap_or_default(),
             journal: journals.remove(&id).unwrap_or_default(),
             versions: versions.remove(&id).unwrap_or_default(),

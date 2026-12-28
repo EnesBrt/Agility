@@ -1,3 +1,4 @@
+mod cycles;
 mod dependencies;
 mod git;
 mod journal;
@@ -9,6 +10,7 @@ mod sprints;
 mod tasks;
 mod workflow;
 
+pub use cycles::*;
 pub use dependencies::*;
 pub use git::*;
 pub use journal::*;
@@ -188,6 +190,8 @@ pub struct Project {
     pub name: String,
     pub goal: String,
     pub definition: Vec<String>,
+    pub cycles: Vec<TaskCycle>,
+    pub tracking_since: i64,
     pub git: ProjectGit,
     pub journal: Vec<JournalEntry>,
     pub versions: Vec<ProductVersion>,

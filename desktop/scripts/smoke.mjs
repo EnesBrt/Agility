@@ -173,7 +173,7 @@ try {
   await launch(executable, "system");
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 13);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 14);
     assert.deepEqual(
       db
         .prepare(
@@ -213,7 +213,7 @@ try {
     assert.equal(db.prepare("SELECT count(*) AS n FROM dependencies").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM blockers").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM saved_views").get().n, 1);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM task_labels").get().n, 2);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM task_labels").get().n, 3);
     assert.equal(db.prepare("SELECT count(*) AS n FROM projects").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM tasks").get().n, 3);
     assert.equal(db.prepare("SELECT stage FROM tasks WHERE number=1").get().stage, "done");
@@ -261,7 +261,7 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review, journal search and a moved repository.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review, journal search, a moved repository and insights.",
   );
 } finally {
   for (const folder of [assets, root])
