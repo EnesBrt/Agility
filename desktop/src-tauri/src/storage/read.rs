@@ -31,6 +31,7 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 /// clock changes and JavaScript number rounding must not change the winner.
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
+    let mut releases = super::releases::load(db)?;
     let mut versions = super::roadmap::load(db)?;
     let mut boards = super::workflow::load(db)?;
     let mut links = super::dependencies::load(db)?;
@@ -130,6 +131,15 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
             }
             project.tasks.push(task);
         }
+        for version in &mut project.versions {
+            if let Some(release) = releases.remove(&version.id) {
+                version.release = release;
+            }
+        }
+        crate::domain::assess_releases(&mut project);
+        project
+            .versions
+            .sort_by_key(|v| v.release.shipment.is_some());
         if configured {
             let order: HashMap<_, _> = project
                 .columns

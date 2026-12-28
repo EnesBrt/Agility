@@ -155,6 +155,9 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 8 {
         super::dependencies::load(db)?;
     }
+    if version >= 11 {
+        super::releases::load(db)?;
+    }
     if version >= 10 {
         super::roadmap::load(db)?;
     }

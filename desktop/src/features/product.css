@@ -257,3 +257,45 @@
     padding: 0.7rem;
   }
 }
+.release-form h4 {
+  margin: 1.35rem 0 0.5rem;
+}
+.release-form .milestone-line select {
+  width: 8.6rem;
+  flex: none;
+}
+.release-findings {
+  padding-left: 1.3rem;
+  margin: 0.8rem 0;
+  line-height: 1.5;
+}
+.release-findings li::marker {
+  color: var(--accent);
+}
+.release-log {
+  margin: 1.2rem 0;
+}
+.release-log textarea {
+  width: 100%;
+  resize: vertical;
+  font:
+    1rem/1.55 ui-monospace,
+    monospace;
+  background: var(--card);
+  padding: 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--rule);
+}
+.shipped header small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--success);
+}
+.shipped p + p {
+  margin-top: 0.5rem;
+}
+.preserve-lines {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

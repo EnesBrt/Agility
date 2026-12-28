@@ -308,6 +308,41 @@ fn populate(store: &mut Store) {
             },
         },
     );
+    use agility::domain::{ReleaseCheck, ReleaseReview, ReleaseStatus};
+    let mut plan = home.projects[0].versions[0].plan.clone();
+    plan.name = "Foundation".into();
+    plan.scope = vec![VersionTask {
+        task_id: done,
+        required: true,
+    }];
+    let planned = commit(
+        store,
+        TaskAction::Roadmap {
+            project_id: current,
+            action: RoadmapAction::Save { id: None, plan },
+        },
+    );
+    let home = commit(
+        store,
+        TaskAction::Roadmap {
+            project_id: current,
+            action: RoadmapAction::Review {
+                id: planned.projects[0].versions[1].id,
+                review: ReleaseReview {
+                    date: "2026-11-20".into(),
+                    summary: "Base de données".into(),
+                    risks: "Test Windows".into(),
+                    omitted: vec![],
+                    checks: vec![ReleaseCheck {
+                        label: "Linux".into(),
+                        status: ReleaseStatus::Passed,
+                    }],
+                },
+                ship: true,
+                acknowledge: true,
+            },
+        },
+    );
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));

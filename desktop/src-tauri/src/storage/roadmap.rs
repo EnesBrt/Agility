@@ -22,10 +22,13 @@ pub(super) fn owns_task(db: &Connection, project: &str, task: &str) -> Result<()
 }
 
 pub(super) fn editable(db: &Connection, project: &str, id: Uuid) -> Result<()> {
-    db.prepare_cached("SELECT 1 FROM product_versions WHERE project_id=?1 AND id=?2")?
-        .exists([project, &id.to_string()])?
-        .then_some(())
-        .ok_or(Error::InvalidVersion)
+    db.prepare_cached(
+        "SELECT 1 FROM product_versions WHERE project_id=?1 AND id=?2
+        AND NOT EXISTS (SELECT 1 FROM release_reviews WHERE version_id=?2 AND shipped=1)",
+    )?
+    .exists([project, &id.to_string()])?
+    .then_some(())
+    .ok_or(Error::InvalidVersion)
 }
 
 pub(super) fn apply(
@@ -37,6 +40,12 @@ pub(super) fn apply(
     let project = project_id.to_string();
     active_project(db, &project)?;
     match action {
+        RoadmapAction::Review {
+            id,
+            review,
+            ship,
+            acknowledge,
+        } => return super::releases::review(db, project_id, id, review, ship, acknowledge),
         RoadmapAction::Save { id, plan } => {
             plan.validate()?;
             let key = id.unwrap_or_else(Uuid::new_v4).to_string();
@@ -118,6 +127,9 @@ pub(super) fn apply(
             db.execute("DELETE FROM product_versions WHERE id=?1", [id.to_string()])?;
         }
     }
+    // Keep draft exclusions only for tasks still in this version.
+    db.execute("DELETE FROM release_omissions WHERE version_id IN (SELECT version_id FROM release_reviews WHERE shipped=0)
+                AND NOT EXISTS(SELECT 1 FROM version_tasks v WHERE v.version_id=release_omissions.version_id AND v.task_id=release_omissions.task_id)",[])?;
     Ok(())
 }
 
@@ -183,6 +195,7 @@ pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<ProductVersion
         result.entry(project).or_default().push(ProductVersion {
             id: id.parse().map_err(|_| Error::InvalidWorkspace)?,
             plan,
+            release: Default::default(),
         });
     }
     Ok(result)

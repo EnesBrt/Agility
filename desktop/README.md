@@ -98,6 +98,14 @@ Select tasks by title, code or label. New selections are required by default. Cl
 
 Use **Move** beside a task to transfer it to another version or leave it unscheduled. This preserves its board position, focus and sprint history. Removing a plan keeps its tasks. A portable backup includes all version plans.
 
+### Record a release
+
+In **Roadmap → Review release**, add release checks, enter any known risks and select the completed tasks to mention in your changelog. **Save draft** lets you leave and come back, including after a failed check. Editing a check’s name resets its result to pending.
+
+Required work must be Done. All release checks must pass. Inspect open milestones, dependencies, unmet criteria, skipped checks and unfinished optional work, then acknowledge any outstanding risks. Move work to a later version before shipping if you already know where it belongs. Otherwise, unfinished optional tasks become unscheduled.
+
+**Record release** previews the final record. Confirm only after shipping. Agility locks the date, goals, milestones, completed work, sprint coverage, checks and accepted risks. Changes to tasks later leave this record intact. **Copy changelog** copies Markdown for the selected changes. Internal risks stay out of it. Recording a release is local and never publishes software.
+
 ## Define what Done means
 
 1. Open **Projects** and choose the pencil beside a project. In **Definition of Done**, enter one check per line or choose **Use starter checks**. Leave the field empty to work without a project list.
@@ -116,9 +124,9 @@ Backups include board layouts and limits, task positions, dependencies and block
 
 ### Upgrading from an earlier version
 
-Agility v0.6.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v10-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.6.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v11-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.6.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.6.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 

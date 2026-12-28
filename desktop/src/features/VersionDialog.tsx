@@ -222,7 +222,7 @@ export function MoveVersionTask({
   task,
   ...dialog
 }: Props & { version: ProductVersion; task: Task }) {
-  const others = project.versions.filter((v) => v.id !== version.id);
+  const others = project.versions.filter((v) => v.id !== version.id && !v.release.shipment);
   const [destination, setDestination] = useState(others[0]?.id ?? "");
   return (
     <Sheet {...dialog} title="Move to version">

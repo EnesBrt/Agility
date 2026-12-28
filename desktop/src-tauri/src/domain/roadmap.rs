@@ -36,6 +36,7 @@ pub struct ProductVersion {
     pub id: Uuid,
     #[serde(flatten)]
     pub plan: ReleasePlan,
+    pub release: super::Release,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -46,6 +47,12 @@ pub struct ProductVersion {
     deny_unknown_fields
 )]
 pub enum RoadmapAction {
+    Review {
+        id: Uuid,
+        review: super::ReleaseReview,
+        ship: bool,
+        acknowledge: bool,
+    },
     Save {
         id: Option<Uuid>,
         plan: ReleasePlan,

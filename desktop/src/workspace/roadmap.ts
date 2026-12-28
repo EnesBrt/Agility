@@ -1,3 +1,4 @@
+import type { Release, ReleaseReview } from "./releases";
 import type { Project, Task } from "./client";
 
 export type Milestone = { name: string; done: boolean };
@@ -10,10 +11,12 @@ export interface ReleasePlan {
   scope: VersionTask[];
 }
 export interface ProductVersion extends ReleasePlan {
+  release: Release;
   id: string;
 }
 
 export type RoadmapAction =
+  | { type: "review"; id: string; review: ReleaseReview; ship: boolean; acknowledge: boolean }
   | { type: "save"; id?: string; plan: ReleasePlan }
   | { type: "move"; id: string; taskId: string; destination: string | null }
   | { type: "remove"; id: string };

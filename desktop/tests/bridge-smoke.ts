@@ -519,6 +519,18 @@ async function scenario(initial: Home) {
     await click("Create version", ".version-form");
     await until(() => document.querySelectorAll(".version-task").length === 2, "version scope not saved");
     check(document.querySelectorAll(".coverage li").length === 2, "wrong sprint coverage");
+    await click("Review release", ".version-detail");
+    await click("Add check", ".release-form");
+    await until(() => !!document.querySelector(".release-form select"), "no release check status");
+    fireEvent.input(document.querySelector('[aria-label="Release check 1"]')!, {
+      target: { value: "Clean install" },
+    });
+    fireEvent.change(document.querySelector(".release-form select")!, { target: { value: "failed" } });
+    await click("Save draft", ".release-form");
+    await until(
+      () => document.querySelector(".version-list")?.textContent?.includes("Review draft") === true,
+      "release draft not saved",
+    );
     await workspace.appearance("light");
     return;
   }
@@ -636,6 +648,24 @@ async function scenario(initial: Home) {
     "lost version details",
   );
   check(document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, "roadmap overflow");
+  await click("Review release", ".version-detail");
+  await until(() => !!document.querySelector(".release-form select"), "lost release check");
+  check(
+    document.querySelector<HTMLSelectElement>(".release-form select")?.value === "failed",
+    "failed result lost",
+  );
+  document.querySelector<HTMLInputElement>(".release-form .tool-check input")!.click();
+  check(!button("Record release", ".release-form"), "released with failed checks");
+  fireEvent.change(document.querySelector(".release-form select")!, { target: { value: "passed" } });
+  await click("Record release", ".release-form");
+  await click("Confirm release", ".release-form");
+  await until(() => !!document.querySelector(".shipped .release-log"), "recording release failed");
+  const log = document.querySelector<HTMLTextAreaElement>(".shipped .release-log textarea")!.value;
+  check(log.includes("AG-1") && !log.includes("AG-2"), "wrong changelog");
+  check(
+    (await workspace.load()).projects[0]?.versions[0]?.release.shipment?.changes.length === 1,
+    "release missing in SQLite",
+  );
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");
 }

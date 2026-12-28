@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v10-")
+                .starts_with("before-v11-")
         })
         .collect()
 }
@@ -138,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 10);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 11);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();
@@ -362,6 +362,7 @@ fn recent_workspace(path: &Path, schema: usize, portable: bool) {
         include_str!("../migrations/007_planning.sql"),
         include_str!("../migrations/008_dependencies.sql"),
         include_str!("../migrations/009_workflows.sql"),
+        include_str!("../migrations/010_roadmap.sql"),
     ]
     .iter()
     .take(schema - 1)
@@ -423,7 +424,7 @@ fn upgrading_the_latest_live_workspace_keeps_drafts_and_blocked_work_in_the_orig
     let before = copies(dir.path());
     assert_eq!(before.len(), 1);
     assert_eq!(version(&Connection::open(&before[0]).unwrap()), 8);
-    assert_eq!(version(&Connection::open(&path).unwrap()), 10);
+    assert_eq!(version(&Connection::open(&path).unwrap()), 11);
     let reopened = Store::open(dir.path()).unwrap();
     assert_eq!(reopened.home().unwrap().projects, home.projects);
     assert_eq!(copies(dir.path()), before);
@@ -433,7 +434,7 @@ fn upgrading_the_latest_live_workspace_keeps_drafts_and_blocked_work_in_the_orig
 fn recent_backups_preserve_saved_views_and_source_files() {
     let tmp = tempdir().unwrap();
     let mut store = Store::open(&tmp.path().join("live")).unwrap();
-    for schema in 5..=9 {
+    for schema in 5..=10 {
         let path = tmp.path().join(format!("version-{schema}.agility"));
         recent_workspace(&path, schema, true);
         let bytes = fs::read(&path).unwrap();

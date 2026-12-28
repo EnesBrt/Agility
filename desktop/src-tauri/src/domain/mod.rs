@@ -1,5 +1,6 @@
 mod dependencies;
 mod planning;
+mod releases;
 mod roadmap;
 mod search;
 mod sprints;
@@ -8,6 +9,7 @@ mod workflow;
 
 pub use dependencies::*;
 pub use planning::*;
+pub use releases::*;
 pub use roadmap::*;
 pub use search::*;
 pub use sprints::*;
@@ -27,6 +29,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[serde(rename_all = "camelCase")]
 pub enum Error {
     InvalidProject,
+    InvalidRelease,
+    ReleaseNotReady,
+    ReleaseRisk,
     InvalidVersion,
     DuplicateVersion,
     VersionConflict,
