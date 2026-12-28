@@ -6,6 +6,7 @@ import { App } from "./App";
 import "./styles.css";
 import "./features/workflow.css";
 import "./features/checks.css";
+import "./features/sprint.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

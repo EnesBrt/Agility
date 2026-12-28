@@ -8,6 +8,9 @@ import { Backlog, Board, type BoardProps } from "./features/Board";
 import { Navigation, Toolbar, type Page } from "./features/Navigation";
 import { ConfirmDialog, MoveForm, TaskDetail, TaskForm, type Confirmation } from "./features/TaskDialogs";
 import { NoteDialog } from "./features/NoteDialog";
+import { SprintPage, SprintStrip } from "./features/Sprint";
+import { SprintDialog } from "./features/SprintDialog";
+import { currentSprint } from "./workspace/sprints";
 import { NoteSession } from "./workspace/notes";
 import { column, countLabel, locate, pendingChecks, stageNames } from "./workspace/view";
 import {
@@ -19,6 +22,8 @@ import {
   type Project,
   type ProjectInput,
   type RecoveryCopy,
+  type Sprint,
+  type SprintAction,
   type Task,
   type TaskAction,
 } from "./workspace/client";
@@ -28,6 +33,7 @@ type Panel =
   | { type: "history"; copies: RecoveryCopy[] }
   | { type: "restore"; preview: Preview; copies?: RecoveryCopy[] }
   | { type: "create"; project: Project }
+  | { type: "sprint"; project: Project }
   | { type: "detail" | "edit" | "move"; id: string }
   | { type: "note"; session: NoteSession; pause: boolean }
   | { type: "confirm"; confirm: Confirmation; back?: Panel };
@@ -42,7 +48,7 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState<{ reason: unknown; retry: () => void }>();
   const error = failure?.reason;
-  const [focus, setFocus] = useState<{ id: string; index: number }>();
+  const [focus, setFocus] = useState<{ id: string; index?: number } | "sprint">();
   const working = useRef(false);
   const retry = useRef<{ key: string; request: Change } | undefined>(undefined);
   const content = useRef<HTMLElement>(null);
@@ -127,7 +133,7 @@ export function App() {
   }
 
   function go(target: Page) {
-    if ((target === "Backlog" || target === "Board") && project && project.id !== home?.projects[0]?.id) {
+    if (["Backlog", "Board", "Sprint"].includes(target) && project && project.id !== home?.projects[0]?.id) {
       open(project, target);
     } else navigate(target);
   }
@@ -177,11 +183,16 @@ export function App() {
     window.addEventListener("pointerdown", interrupt, true);
     window.addEventListener("keydown", interrupt, true);
     const frame = requestAnimationFrame(() => {
-      const cards = document.querySelectorAll<HTMLElement>(".task-card, .row-title");
+      const cards = document.querySelectorAll<HTMLElement>(".task-card, .row-title, .sprint-task");
+      const card =
+        focus === "sprint"
+          ? null
+          : (document.getElementById("task-" + focus.id) ??
+            (focus.index === undefined ? null : cards[Math.min(focus.index, cards.length - 1)]));
       const target =
-        document.getElementById("task-" + focus.id) ??
-        cards[Math.min(focus.index, cards.length - 1)] ??
+        card ??
         document.getElementById("backlog-title") ??
+        document.getElementById("sprint-title") ??
         content.current;
       if (!interrupted && !document.activeElement?.matches("input, textarea, select")) target?.focus();
       setFocus(undefined);
@@ -366,6 +377,49 @@ export function App() {
     show({ type: "confirm", confirm: details, back: panel });
   }
 
+  function saveSprint(action: SprintAction) {
+    void perform(async () => {
+      const updated = await workspace.sprint(change(action), action);
+      setHome(updated);
+      retry.current = undefined;
+      setPanel(undefined);
+      setFocus("sprint");
+      if (action.type === "end") setNotice("Sprint ended. Your tasks stayed in their columns.");
+      else if (action.type === "discard") setNotice("Sprint draft discarded.");
+      else if (!action.start) setNotice("Sprint draft saved.");
+      else
+        setNotice(
+          project && currentSprint(project)?.startedAt != null ? "Sprint updated." : "Sprint started.",
+        );
+    });
+  }
+
+  function finishSprint(item: Project, sprint: Sprint) {
+    const active = sprint.startedAt !== null;
+    const openIds = new Set(item.tasks.filter((task) => task.stage !== "done").map((task) => task.id));
+    const remaining = sprint.items.filter((entry) => openIds.has(entry.taskId)).length;
+    confirm({
+      title: active ? "End sprint?" : "Discard plan?",
+      message: active ? (
+        <>
+          Save the current results for <strong>{sprint.goal}</strong> in Past sprints? Each task will keep its
+          column, notes and checks.
+          {remaining > 0 &&
+            " You can carry " +
+              remaining +
+              (remaining === 1 ? " unfinished task" : " unfinished tasks") +
+              " into your next sprint."}
+        </>
+      ) : (
+        <>
+          Discard the draft for <strong>{sprint.goal}</strong>? The tasks will stay on your board.
+        </>
+      ),
+      button: active ? "End sprint" : "Discard plan",
+      accept: () => saveSprint({ type: active ? "end" : "discard", projectId: item.id, id: sprint.id }),
+    });
+  }
+
   function archiveProject(item: Project, archived: boolean) {
     const apply = () =>
       void perform(async () => {
@@ -391,11 +445,15 @@ export function App() {
   function archiveTask(task: Task) {
     const apply = () => submit({ type: "archive", id: task.id, archived: !task.archived });
     if (task.archived) return apply();
+    const plan = project && currentSprint(project);
+    const included = plan?.items.some((item) => item.taskId === task.id);
     confirm({
       title: "Archive task?",
       message: (
         <>
-          <strong>{task.title}</strong> will leave the board. You can restore it from the backlog.
+          <strong>{task.title}</strong> will leave the board
+          {included && (plan?.startedAt == null ? " and your sprint draft" : " and the active sprint")}. You
+          can restore it from the backlog.
         </>
       ),
       button: "Archive task",
@@ -429,7 +487,7 @@ export function App() {
 
   function submit(action: TaskAction, onSaved?: () => void) {
     const id = "id" in action ? action.id : "";
-    const index = Array.from(document.querySelectorAll(".task-card,.row-title")).findIndex(
+    const index = Array.from(document.querySelectorAll(".task-card,.row-title,.sprint-task")).findIndex(
       (card) => card.id === "task-" + id,
     );
     void perform(async () => {
@@ -508,8 +566,11 @@ export function App() {
           const saved = updated.projects.find((p) => p.id === action.projectId);
           const task = saved && column(saved, "backlog").at(-1);
           if (task) {
-            setNotice(task.code + " added to Backlog.");
-            setFocus({ id: task.id, index: 0 });
+            const outsidePlan = page === "Sprint" && saved && currentSprint(saved);
+            setNotice(
+              task.code + " added to Backlog." + (outsidePlan ? " Edit the plan to include it." : ""),
+            );
+            setFocus({ id: task.id, index: page === "Sprint" ? undefined : 0 });
           }
           break;
         }
@@ -564,7 +625,7 @@ export function App() {
           busy={busy}
           failed={!!failure}
           create={() => edit()}
-          open={open}
+          open={(item) => open(item, page === "Sprint" ? "Sprint" : "Board")}
           add={add}
         />
         {!panel && errorView}
@@ -601,6 +662,16 @@ export function App() {
               restore={() => restore()}
               archived={home.archivedProjects.length ? () => go("Projects") : undefined}
             />
+          ) : page === "Sprint" ? (
+            <SprintPage
+              key={project.id}
+              project={project}
+              onOpen={inspect}
+              onMoveDialog={board.onMoveDialog}
+              plan={() => show({ type: "sprint", project })}
+              finish={(sprint) => finishSprint(project, sprint)}
+              add={add}
+            />
           ) : page === "Backlog" ? (
             <Backlog key={project.id + "-" + project.tasks.length} {...board} onRestore={archiveTask} />
           ) : page === "Board" ? (
@@ -609,6 +680,7 @@ export function App() {
                 <h1>Project board</h1>
                 <span>{countLabel(project.openCount)}</span>
               </header>
+              <SprintStrip project={project} open={() => go("Sprint")} />
               <div className="board-tools">
                 <span>
                   Drag a card or press <kbd>M</kbd> to move it.
@@ -628,6 +700,7 @@ export function App() {
               add={add}
               openBoard={() => go("Board")}
               openBacklog={() => go("Backlog")}
+              sprint={<SprintStrip project={project} open={() => go("Sprint")} />}
               showAll={() => go("Projects")}
               inspect={inspect}
               resume={(task) => submit({ type: "resume", id: task.id })}
@@ -640,6 +713,14 @@ export function App() {
         </div>
       </main>
       {panel?.type === "project" && <ProjectDialog {...dialog} project={panel.project} save={save} />}
+      {panel?.type === "sprint" && (
+        <SprintDialog
+          {...dialog}
+          project={panel.project}
+          save={saveSprint}
+          clearError={() => setFailure(undefined)}
+        />
+      )}
       {panel?.type === "confirm" && <ConfirmDialog {...dialog} confirm={panel.confirm} />}
       {panel?.type === "create" && <TaskForm {...dialog} project={panel.project} submit={submit} />}
       {panel?.type === "edit" && selected && <TaskForm {...dialog} {...selected} submit={submit} />}

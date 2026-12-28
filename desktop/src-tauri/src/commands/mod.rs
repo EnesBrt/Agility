@@ -8,8 +8,8 @@ use time::{OffsetDateTime, macros::format_description};
 use uuid::Uuid;
 
 use crate::domain::{
-    Appearance, Change, Error, Home, Preview, ProjectInput, RecoveryCopy, Result, TaskAction,
-    Version,
+    Appearance, Change, Error, Home, Preview, ProjectInput, RecoveryCopy, Result, SprintAction,
+    TaskAction, Version,
 };
 use crate::workspace::Workspace;
 
@@ -37,6 +37,17 @@ pub async fn open_project(
 ) -> Result<Home> {
     workspace
         .run(move |store| store.open_project(change, id))
+        .await
+}
+
+#[tauri::command]
+pub async fn sprint_action(
+    workspace: State<'_, Workspace>,
+    change: Change,
+    action: SprintAction,
+) -> Result<Home> {
+    workspace
+        .run(move |store| store.sprint_action(change, action))
         .await
 }
 

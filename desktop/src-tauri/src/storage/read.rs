@@ -31,6 +31,7 @@ fn note(row: &Row<'_>, start: usize) -> Result<Option<Note>> {
 /// clock changes and JavaScript number rounding must not change the winner.
 pub(super) fn projects(db: &Connection) -> Result<Projects> {
     let mut result = Projects::default();
+    let mut sprints = super::sprints::load(db)?;
     let mut latest = 0;
     let mut definitions =
         db.prepare("SELECT label FROM project_checks WHERE project_id = ?1 ORDER BY position")?;
@@ -73,6 +74,7 @@ pub(super) fn projects(db: &Connection) -> Result<Projects> {
             .query_map([&id], |row| row.get(0))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let mut project = Project {
+            sprints: sprints.remove(&id).unwrap_or_default(),
             id,
             definition,
             code: row.get(1)?,

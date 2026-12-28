@@ -80,6 +80,21 @@ async function scenario(initial: Home) {
     const fields = { ...emptyFields, nextAction: "Check keyboard order", reference: "offline.rs" };
     home = await session.finish({ type: "save", note: { type: "replace", fields }, pause: true }, fields);
     check(home.focusId === null && home.resumeId === first.id, "pause lost its task");
+    home = await workspace.sprint(change(home), {
+      type: "save",
+      projectId,
+      goal: "Check offline recovery",
+      review: { type: "sessions", count: 5 },
+      start: false,
+      items: [
+        { taskId: first.id, optional: false },
+        { taskId: second.id, optional: true },
+      ],
+    });
+    check(
+      home.projects[0]?.sprints[0]?.startedAt === null && home.focusId === null && home.resumeId === first.id,
+      "planning changed focus",
+    );
     await workspace.appearance("light");
     return;
   }
@@ -96,8 +111,32 @@ async function scenario(initial: Home) {
     "lost project checks",
   );
   check(!second.checksStarted && second.checks.length === 0, "started a backlog task");
+  const sprint = project.sprints.find((plan) => plan.number === 1);
+  check(
+    sprint?.goal === "Check offline recovery" &&
+      sprint.review.type === "sessions" &&
+      sprint.review.count === 5,
+    "lost sprint goal or target",
+  );
+  check(
+    sprint.items.length === 2 &&
+      sprint.items[0]?.taskId === first.id &&
+      !sprint.items[0].optional &&
+      sprint.items[1]?.taskId === second.id &&
+      sprint.items[1].optional,
+    "lost sprint scope",
+  );
   if (home.appearance === "light" && first.stage === "in_progress") {
     check(first.pausedAt && home.resumeId === first.id, "restart lost the paused task");
+    check(sprint.startedAt === null, "draft started by itself");
+    await click("Sprint", ".rail");
+    await click("Continue planning");
+    await click("Start sprint", ".sprint-form");
+    await until(
+      () => document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow") === "0",
+      "draft did not start",
+    );
+    await click("Home", ".rail");
     await click("Resume task", ".hero-actions");
     await click("Edit note", ".sheet");
     await until(
@@ -125,6 +164,7 @@ async function scenario(initial: Home) {
   }
   check(first.pausedAt === null, "invented pause");
   if (home.appearance === "dark") {
+    check(sprint.startedAt && !sprint.endedAt, "lost active sprint on interruption");
     check(
       home.resumeId === first.id && first.draft?.nextAction === "Unfinished revision",
       "lost draft after interruption",
@@ -172,6 +212,27 @@ async function scenario(initial: Home) {
     );
     home = await workspace.load();
     check(home.projects[0]!.openCount === 2 && home.resumeId === null, "Done still eligible");
+    await click("Sprint", ".rail");
+    await until(
+      () => document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow") === "1",
+      "missing sprint progress",
+    );
+    check(
+      document.querySelector('[role="progressbar"]')?.getAttribute("aria-valuemax") === "1",
+      "optional task counted as essential",
+    );
+    await click("End sprint", ".sprint-head");
+    await click("End sprint", ".sheet");
+    await click("Plan sprint", ".sprint-head");
+    await click("Carry over 1 unfinished task", ".sprint-form");
+    const goal = document.querySelector<HTMLInputElement>(".sprint-form input:not([type])");
+    check(goal, "missing goal field");
+    fireEvent.input(goal, { target: { value: "Continue exporting" } });
+    await click("Save draft", ".sprint-form");
+    await until(
+      () => document.querySelector("#sprint-title")?.textContent === "Continue exporting",
+      "carried task was not saved",
+    );
     await workspace.appearance("light");
     return;
   }
@@ -180,6 +241,20 @@ async function scenario(initial: Home) {
     "incorrect completed task",
   );
   check(!document.body.textContent?.includes("Resume task"), "Home offered completed task");
+  check(
+    sprint.endedAt && sprint.items[0]?.stageAtEnd === "done" && sprint.items[1]?.stageAtEnd === "backlog",
+    "lost sprint history",
+  );
+  const next = project.sprints[0];
+  check(
+    next?.number === 2 &&
+      next.startedAt === null &&
+      next.goal === "Continue exporting" &&
+      next.items.length === 1 &&
+      next.items[0]?.taskId === second.id &&
+      next.items[0].optional,
+    "incorrect carry-over after restart",
+  );
   check(
     first.checks[0]?.status === "passed" && first.checks[1]?.status === "skipped",
     "lost individual check results",

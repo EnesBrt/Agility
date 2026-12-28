@@ -95,6 +95,41 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
             }))
             .unwrap();
     }
+    if phase == "sprint" {
+        use crate::domain::{Review, Selection, SprintAction};
+        let home = store.home().unwrap();
+        let project = &home.projects[0];
+        let items = project
+            .tasks
+            .iter()
+            .map(|task| Selection {
+                task_id: task.id.parse().unwrap(),
+                optional: false,
+            })
+            .collect();
+        store
+            .db
+            .update_hook(Some(|event: Action, _: &str, table: &str, _: i64| {
+                if table == "sprint_items" && event == Action::SQLITE_INSERT {
+                    process::exit(CRASH);
+                }
+            }))
+            .unwrap();
+        store
+            .sprint_action(
+                change(&store),
+                SprintAction::Save {
+                    project_id: project.id.parse().unwrap(),
+                    id: None,
+                    goal: "Save all selected cards".into(),
+                    review: Review::Sessions { count: 5 },
+                    items,
+                    start: true,
+                },
+            )
+            .unwrap();
+        panic!("sprint interruption did not fire");
+    }
     if phase == "checklist" {
         let id = store.home().unwrap().projects[0].tasks[0]
             .id
@@ -165,7 +200,7 @@ fn interrupted_writes_reopen_as_one_complete_board() {
     let initial = store.home().unwrap();
     drop(store);
 
-    for phase in ["move", "checklist", "restore", "committed"] {
+    for phase in ["move", "checklist", "sprint", "restore", "committed"] {
         let result = Command::new(env::current_exe().unwrap())
             .args([
                 "--exact",
@@ -222,7 +257,10 @@ fn full_database_rolls_back_the_whole_upgrade_and_can_reopen() {
     assert_eq!(super::validate::database(&db, false).unwrap(), 1);
     drop(db);
     let reopened = Store::open(root.path()).unwrap();
-    assert_eq!(super::validate::database(&reopened.db, false).unwrap(), 2);
+    assert_eq!(
+        super::validate::database(&reopened.db, false).unwrap(),
+        super::STEPS.len()
+    );
     assert_eq!(
         reopened.home().unwrap().appearance,
         crate::domain::Appearance::Light

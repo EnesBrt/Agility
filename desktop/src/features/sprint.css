@@ -1,0 +1,391 @@
+/* The sprint belongs to a project. Its summary takes one line on Home and Board. */
+.sprint-strip {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  text-align: left;
+  margin: 1.2rem var(--gutter) 0;
+  gap: 0.8rem;
+  padding: 0.8rem 1rem;
+  color: var(--accent);
+  background: var(--wash);
+  font-size: 1.08rem;
+}
+.sprint-strip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.sprint-strip small {
+  color: var(--accent);
+}
+.sprint-strip:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.task-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+}
+.sprint-flag,
+.row-title .sprint-flag {
+  display: flex;
+  color: var(--accent);
+  font-size: 0.86em;
+}
+
+/* Planning and working in a sprint */
+.sprint-page {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+}
+.sprint-head {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 2rem;
+}
+.sprint-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.sprint-intro img {
+  width: min(22%, 15.5rem);
+  margin-right: 3%;
+}
+.sprint-head h1 {
+  font-size: clamp(2.3rem, 4vw, 4.25rem);
+  max-width: 28em;
+  margin-bottom: 1.25rem;
+  outline: none;
+}
+.sprint-head p {
+  font-size: 1.22rem;
+  color: var(--muted);
+  max-width: 39em;
+}
+.sprint-head p + p {
+  margin-top: 0.7rem;
+  color: var(--accent);
+}
+.sprint-caption,
+.sprint-caption strong,
+.sprint-target,
+.sprint-progress span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sprint-caption {
+  flex-wrap: wrap;
+  gap: 0.65rem 1.8rem;
+  margin-bottom: 1rem;
+  font-size: 1.15rem;
+}
+.sprint-caption strong,
+.sprint-progress {
+  color: var(--accent);
+}
+.sprint-target,
+.past-task small {
+  color: var(--muted);
+}
+.sprint-progress {
+  max-width: 36rem;
+  font-size: 1.13rem;
+  font-weight: 620;
+}
+.sprint-progress.complete {
+  color: var(--success);
+}
+.sprint-progress [role="progressbar"] {
+  margin-top: 0.6rem;
+  border-radius: 1rem;
+  height: 0.5rem;
+  background: var(--line);
+  overflow: hidden;
+}
+.sprint-progress [role="progressbar"] > div {
+  height: 100%;
+  background: currentColor;
+}
+.sprint-page h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 2rem 0 0.7rem;
+  font-size: 1.65rem;
+}
+.sprint-page h2 small {
+  font-variant-numeric: tabular-nums;
+}
+.sprint-task,
+.past-task {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(5rem, 0.5fr) minmax(0, 4fr) 9rem 1.5rem;
+  text-align: left;
+  gap: 0.85rem;
+  padding: 1.05rem 0.8rem;
+  align-items: center;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.sprint-task strong {
+  font-weight: 610;
+  line-height: 1.4;
+}
+.sprint-task > svg {
+  color: var(--accent);
+}
+.sprint-page .stage {
+  font-size: 1rem;
+  font-weight: 530;
+  gap: 0.5rem;
+}
+.sprint-task:hover,
+.sprint-history summary:hover {
+  background: var(--wash);
+}
+.sprint-history details {
+  border-bottom: 1px solid var(--line);
+}
+.sprint-history summary {
+  cursor: pointer;
+  font-size: 1.13rem;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.9rem;
+  padding: 1rem 0.75rem;
+}
+.sprint-history summary::-webkit-details-marker {
+  display: none;
+}
+.sprint-history summary:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.sprint-history summary > svg {
+  transform: rotate(-90deg);
+  color: var(--accent);
+}
+.sprint-history details[open] summary > svg {
+  transform: none;
+}
+.sprint-history summary strong {
+  display: block;
+  margin-top: 0.15rem;
+}
+.sprint-history summary > span:last-child {
+  font-size: 1rem;
+  color: var(--muted);
+}
+.sprint-history .sprint-target {
+  margin: 0.6rem 0.8rem;
+}
+.past-task {
+  grid-template-columns: minmax(5rem, 0.5fr) minmax(0, 4fr) 6rem 9rem;
+  font-size: 1.08rem;
+}
+.past-task:last-child {
+  border-bottom: none;
+}
+
+/* Sprint planner */
+.modal:has(.sprint-form) {
+  width: min(100%, 49rem);
+}
+.sprint-form .field-row label {
+  margin: 0;
+}
+.sprint-select {
+  display: flex;
+  position: relative;
+  align-items: center;
+}
+.sprint-select select {
+  appearance: none;
+  padding-right: 2.4rem;
+}
+.sprint-select svg {
+  position: absolute;
+  right: 0.8rem;
+  width: 1.05em;
+  height: 1.05em;
+  pointer-events: none;
+}
+.sprint-form .field-row input,
+.sprint-form .field-row select {
+  min-height: 3.1rem;
+}
+.sprint-form .hint {
+  font-size: 1rem;
+  margin-top: 0.65rem;
+}
+.scope-heading {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  margin: 1.25rem 0 0.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  outline: none;
+}
+.scope-heading span {
+  font-size: 1rem;
+  color: var(--accent);
+}
+.sprint-search {
+  position: relative;
+  margin: 0.7rem 0 0.55rem;
+}
+.sprint-search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.sprint-search input {
+  padding-left: 2.75rem;
+}
+.task-picker {
+  overflow-y: auto;
+  max-height: clamp(10rem, 29vh, 25rem);
+  scroll-padding: 0.5rem;
+}
+.pick-task {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-inline: 0.9rem;
+  min-height: 4.65rem;
+  border-radius: 0.5rem;
+}
+.pick-task + .pick-task {
+  margin-top: 0.15rem;
+}
+.pick-task.picked {
+  background: var(--wash);
+}
+.pick-task label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.55rem 0;
+  margin: 0;
+  cursor: pointer;
+  line-height: 1.3;
+  font-weight: 560;
+}
+.pick-task input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.pick-task select {
+  width: 9.5rem;
+  padding: 0.55rem 2.15rem 0.55rem 0.7rem;
+  font-size: 1.02rem;
+}
+.pick-task small {
+  font-size: 0.95rem;
+  margin-bottom: 0.08rem;
+  display: block;
+}
+.sprint-form footer {
+  margin-top: 0.75rem;
+  align-items: center;
+}
+.sprint-form footer .subtle {
+  margin-right: auto;
+}
+@media (max-height: 690px) {
+  .rail {
+    gap: 0.35rem;
+    padding-block: 0.65rem;
+  }
+  .rail button {
+    min-height: 3.8rem;
+    padding-block: 0.25rem;
+  }
+  .mark {
+    width: 3.4rem;
+  }
+  .sprint-page {
+    padding-block: 1.3rem;
+  }
+  .sprint-head {
+    padding-bottom: 1.4rem;
+  }
+  .sprint-form .field-row input,
+  .sprint-form .field-row select {
+    min-height: 2.6rem;
+  }
+  .scope-heading {
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+  }
+}
+@media (max-width: 840px) {
+  .sprint-page {
+    padding-inline: 1.5rem;
+  }
+  .sprint-strip {
+    gap: 0.5rem;
+    font-size: 1rem;
+  }
+  .sprint-task,
+  .past-task {
+    gap: 0.55rem;
+    padding-inline: 0.25rem;
+  }
+}
+
+/* Keep the task list in view above the actions on short laptop windows. */
+@media (max-height: 650px) and (min-width: 680px) {
+  .modal:has(.sprint-form) {
+    width: min(100%, 62rem);
+  }
+  .sprint-form {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 1.55rem;
+    align-items: start;
+  }
+  .plan-fields > label {
+    margin-top: 0;
+  }
+  .sprint-form .field-row {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+  .scope-heading {
+    margin-top: 0;
+    padding-top: 0;
+    border: none;
+  }
+  .task-picker {
+    max-height: clamp(10rem, 100dvh - 20rem, 24rem);
+  }
+  .pick-task {
+    min-height: 4rem;
+    padding-inline: 0.65rem;
+    gap: 0.45rem;
+  }
+  .pick-task label {
+    gap: 0.6rem;
+  }
+  .sprint-form > .alert,
+  .sprint-form footer {
+    grid-column: 1 / -1;
+  }
+}

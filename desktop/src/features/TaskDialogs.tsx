@@ -22,6 +22,7 @@ import {
   type TaskCheck,
 } from "../workspace/client";
 import { column, label, stageNames } from "../workspace/view";
+import { sprintRoles } from "../workspace/sprints";
 import { Sheet, type DialogProps } from "./Dialog";
 import { StageLabel } from "./Board";
 import { NoteLines, When } from "./NoteLines";
@@ -274,6 +275,7 @@ export function TaskDetail({
   const move = (stage: Stage) => submit({ type: "move", id: task.id, stage });
   const working = task.stage === "in_progress" || task.stage === "testing";
   const testing = task.stage === "testing";
+  const role = sprintRoles(project).get(task.id);
   return (
     <Sheet
       {...dialog}
@@ -287,6 +289,7 @@ export function TaskDetail({
             {label(task.kind)} · {label(task.priority)} priority
           </span>
           {focused && <span className="focus-label">In focus</span>}
+          {role && <span className="focus-label">{role.label}</span>}
         </div>
         <h3>{task.title}</h3>
         {task.description && <p className="description">{task.description}</p>}

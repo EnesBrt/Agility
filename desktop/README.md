@@ -1,6 +1,6 @@
 # Agility desktop
 
-Agility is a local desktop workspace for solo development. A new installation starts empty. Projects, task order, checklists, notes and drafts live in SQLite on this device. The [design prototype](../prototype) has separate sample data.
+Agility is a local desktop workspace for solo development. A new installation starts empty. Projects, task order, sprint plans, checklists, notes and drafts live in SQLite on this device. The [design prototype](../prototype) has separate sample data.
 
 ## Use the workspace
 
@@ -14,13 +14,25 @@ Agility is a local desktop workspace for solo development. A new installation st
 | Command or Ctrl + N | Capture a task in the current project, or create a project outside a project view. |
 | Command or Ctrl + Shift + N | Create a project. |
 | M on a card or row | Choose a column and exact position. |
-| Option or Alt + arrow keys | Reorder up or down, or move to an adjacent column. |
+| Option or Alt + arrow keys on Board or Backlog | Reorder up or down, or move to an adjacent column. |
 | Escape in a note | Keep unfinished changes as a local draft. |
 | Command or Ctrl + comma | Open Settings. |
 
-Drafts save after 500 ms of idle time and when leaving a field. An abrupt stop can lose keystrokes that have not reached disk. Home keeps confirmed text visible while a draft is pending. Use **Continue draft** to finish editing, or **Discard** to keep the last confirmed note. **Settings** lists all pending drafts, including archived work. Resolve them before creating or restoring a backup.
+Note drafts save after 500 ms of idle time and when leaving a field. An abrupt stop can lose keystrokes that have not reached disk. Home keeps confirmed text visible while a draft is pending. Use **Continue draft** to finish editing, or **Discard** to keep the last confirmed note. **Settings** lists all pending note drafts, including archived work. Resolve them before creating or restoring a backup.
 
 Use **Projects → Archived** to restore a project with its tasks intact. Use **Backlog → Archived** to return a single task to the end of Backlog with its saved note.
+
+## Plan a sprint
+
+Each project can have one draft or active sprint. You can keep using the board without a sprint.
+
+1. Open **Sprint → Plan sprint** and write one goal. For an interrupted schedule, choose **Work sessions** and estimate how many sessions you have. The default is five. Agility does not count sessions yet. Choose **Calendar date** to set a review day instead. Neither target ends the sprint automatically.
+2. Choose **Save draft** to leave and return via **Continue planning**. A draft can contain just the goal and target. **Cancel** or Escape drops unsaved changes. Use **New task** to add a card to Backlog, then select it in the planner.
+3. Select open tasks and mark any extras **Optional**. Choose **Start sprint** with at least one essential task. Planning keeps the current task in focus and leaves all cards, checks and notes in place.
+4. On Home or Board, open the sprint summary to see the plan. A filled flag marks essential work and an outlined flag marks optional work. Only essential tasks in Done count toward progress. You can open a task or press **M** to move it from the sprint list. **Edit sprint** lets you adjust the goal, target and remaining work.
+5. Choose **End sprint** to save the result. **Past sprints** keeps each task’s title and column at that moment. When planning the next sprint, **Carry over** selects work left unfinished in the previous sprint that is still open today. Review the selections and remove anything you want to leave for later.
+
+Finishing a task before a draft starts removes it from the draft. A task completed during an active sprint stays in its group until reopened. Archiving a task removes it from the current plan. Restoring it returns it to Backlog. Earlier sprint results stay intact.
 
 ## Define what Done means
 
@@ -33,16 +45,16 @@ Use **Projects → Archived** to restore a project with its tasks intact. Use **
 ## Back up and recover
 
 1. In **Settings**, save or discard unfinished notes, including drafts on archived work. Choose **Create backup** and pick a new `.agility` filename outside the app data folder. Wait for the verified save location before moving the file.
-2. On the destination computer, choose **Restore backup**. Compare the date, example project, project and task totals, and archived counts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
+2. On the destination computer, choose **Restore backup**. Compare the date, example project and totals for projects, tasks and sprints. The sprint count includes saved drafts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
 3. To undo a restore, open **Settings → Recover previous workspace**. Preview any dated copy, newest first. If a copy cannot be read, select an earlier one. If Agility finds the workspace file missing at startup, **Recovery history** opens the same list.
 
-Backups contain project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
+Backups contain sprint drafts, active and past sprints, project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
 
-### Upgrading from v0.1
+### Upgrading from v0.1 or v0.2.0
 
-Agility v0.2 reads v0.1 backups by upgrading a temporary copy. The selected file stays unchanged. On first opening a v0.1 workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v2-<id>.sqlite3` in the app data folder before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history.
+Agility v0.2.1 reads v0.1 and v0.2.0 backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v3-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Existing projects start with no sprints.
 
-Use v0.2 or later to open an upgraded workspace or a new backup. If you still need an export for v0.1, create it in v0.1 before upgrading.
+Use v0.2.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 
@@ -64,7 +76,7 @@ Run these commands inside `desktop/`.
 | --- | --- |
 | `npm run check` | Check formatting, run React tests, type-check, build the interface, run Rust formatting, Clippy and SQLite tests. |
 | `npm run check:dialogs` | Open a separate workspace for hands-on keyboard checks of the native file dialogs. |
-| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion and saving separate passed and skipped checks. Requires a graphical session. |
+| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, separate passed and skipped checks, sprint progress, history and carry-over. Requires a graphical session. |
 | `npm run package` | Build native packages for the host OS. Tauri places them under `src-tauri/target/release/bundle/` by default. |
 | `npm run package:windows` | Build the Windows NSIS installer on Windows. |
 | `npm run package:linux` | Build the Debian package on Linux. |

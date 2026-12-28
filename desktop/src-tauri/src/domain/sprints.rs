@@ -1,0 +1,100 @@
+use serde::{Deserialize, Serialize};
+use time::{Date, macros::format_description};
+use uuid::Uuid;
+
+use super::{Error, Result, Stage};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Review {
+    Sessions { count: u16 },
+    Date { date: String },
+}
+
+impl Review {
+    // Store the calendar day as selected, independent of the device's time zone.
+    pub(crate) fn fields(&self) -> Result<(Option<u16>, Option<&str>)> {
+        match self {
+            Self::Sessions { count } if (1..=999).contains(count) => Ok((Some(*count), None)),
+            Self::Date { date }
+                if date.len() == 10
+                    && Date::parse(date, format_description!("[year]-[month]-[day]"))
+                        .is_ok_and(|d| d.year() > 0) =>
+            {
+                Ok((None, Some(date)))
+            }
+            _ => Err(Error::InvalidReview),
+        }
+    }
+
+    pub(crate) fn stored(count: Option<u16>, date: Option<String>) -> Result<Self> {
+        let value = match (count, date) {
+            (Some(count), None) => Self::Sessions { count },
+            (None, Some(date)) => Self::Date { date },
+            _ => return Err(Error::InvalidWorkspace),
+        };
+        value.fields().map_err(|_| Error::InvalidWorkspace)?;
+        Ok(value)
+    }
+}
+
+pub(crate) fn sprint_goal(goal: &str) -> Result<&str> {
+    if goal.trim().is_empty() || goal.contains(['\0', '\r', '\n']) {
+        return Err(Error::InvalidSprintGoal);
+    }
+    Ok(goal.trim())
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Selection {
+    pub task_id: Uuid,
+    pub optional: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum SprintAction {
+    Save {
+        project_id: Uuid,
+        id: Option<Uuid>,
+        goal: String,
+        review: Review,
+        items: Vec<Selection>,
+        start: bool,
+    },
+    End {
+        project_id: Uuid,
+        id: Uuid,
+    },
+    Discard {
+        project_id: Uuid,
+        id: Uuid,
+    },
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SprintItem {
+    pub task_id: String,
+    pub optional: bool,
+    pub stage_at_end: Option<Stage>,
+    pub title_at_end: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Sprint {
+    pub id: String,
+    pub number: i64,
+    pub goal: String,
+    pub review: Review,
+    pub started_at: Option<i64>,
+    pub ended_at: Option<i64>,
+    pub items: Vec<SprintItem>,
+}

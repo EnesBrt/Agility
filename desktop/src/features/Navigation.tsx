@@ -3,6 +3,7 @@ import {
   CaretDown,
   Check,
   CheckCircle,
+  Flag,
   FolderSimple,
   GearSix,
   House,
@@ -13,7 +14,14 @@ import {
 } from "@phosphor-icons/react";
 import type { Project } from "../workspace/client";
 
-const pages = { Home: House, Projects: FolderSimple, Backlog: Stack, Board: Kanban, Settings: GearSix };
+const pages = {
+  Home: House,
+  Projects: FolderSimple,
+  Backlog: Stack,
+  Board: Kanban,
+  Sprint: Flag,
+  Settings: GearSix,
+};
 export type Page = keyof typeof pages;
 
 export function Navigation({ page, go, busy }: { page: Page; go: (target: Page) => void; busy: boolean }) {

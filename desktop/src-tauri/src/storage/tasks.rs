@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use uuid::Uuid;
 
-use super::{Activity, Store, checks};
+use super::{Activity, Store, checks, sprints};
 use crate::domain::{
     Change, Details, Error, Home, Result, Stage, TaskAction, insert_before, now_ms,
 };
@@ -247,6 +247,7 @@ impl Store {
                 }
                 TaskAction::Archive {id, archived} => {
                     archive(db, id, archived)?;
+                    if archived { sprints::remove_from_plan(db, id, false)?; }
                     activity.release(id);
                 }
                 TaskAction::Move {id,stage,before,confirm_focus,skip_pending} => {
@@ -255,6 +256,7 @@ impl Store {
                         return Ok(false);
                     }
                     checks::on_move(db, id, stage, skip_pending)?;
+                    if stage == Stage::Done { sprints::remove_from_plan(db, id, true)?; }
                 }
                 TaskAction::SaveCheck {id, check_id, label} => checks::save(db, id, check_id, &label)?,
                 TaskAction::RemoveCheck {id, check_id} => checks::remove(db, id, check_id)?,

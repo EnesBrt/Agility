@@ -5,7 +5,7 @@ mod common;
 use agility::{
     domain::{
         Appearance, CheckStatus, Error, Fields, Finish, Home, NoteChange, Priority, ProjectInput,
-        Stage::*, TaskAction,
+        Review, Selection, SprintAction, Stage::*, TaskAction,
     },
     storage::Store,
 };
@@ -42,8 +42,24 @@ fn populate(store: &mut Store) {
     add(store, old, "Review");
     commit(store, movement(first, InProgress, None, None));
     let paused = finish(store, first, save_note("Review bookmarks"));
+    let draft = store
+        .sprint_action(
+            change(&paused.version),
+            SprintAction::Save {
+                project_id: old,
+                id: None,
+                goal: "Keep bookmarks portable".into(),
+                review: Review::Sessions { count: 3 },
+                items: vec![Selection {
+                    task_id: first,
+                    optional: false,
+                }],
+                start: false,
+            },
+        )
+        .unwrap();
     store
-        .set_project_archived(change(&paused.version), old, true)
+        .set_project_archived(change(&draft.version), old, true)
         .unwrap();
 
     let current = project(store, "Agilité 🪁");
@@ -64,7 +80,40 @@ fn populate(store: &mut Store) {
             archived: true,
         },
     );
-    commit(store, movement(done, Done, None, None));
+    let prior = store
+        .sprint_action(
+            change(&store.home().unwrap().version),
+            SprintAction::Save {
+                project_id: current,
+                id: None,
+                goal: "Set up local storage".into(),
+                review: Review::Date {
+                    date: "2028-02-29".into(),
+                },
+                items: vec![
+                    Selection {
+                        task_id: done,
+                        optional: false,
+                    },
+                    Selection {
+                        task_id: a,
+                        optional: true,
+                    },
+                ],
+                start: true,
+            },
+        )
+        .unwrap();
+    let completed = commit(store, movement(done, Done, None, None));
+    store
+        .sprint_action(
+            change(&completed.version),
+            SprintAction::End {
+                project_id: current,
+                id: prior.projects[0].sprints[0].id.parse().unwrap(),
+            },
+        )
+        .unwrap();
     store
         .save_project(
             change(&store.home().unwrap().version),
@@ -105,6 +154,29 @@ fn populate(store: &mut Store) {
         },
     );
     let home = finish(store, active, save_note("Check the archived project"));
+    let home = store
+        .sprint_action(
+            change(&home.version),
+            SprintAction::Save {
+                project_id: current,
+                id: None,
+                goal: "Vérifier la récupération · 東京".into(),
+                review: Review::Sessions { count: 5 },
+                items: vec![
+                    Selection {
+                        task_id: active,
+                        optional: false,
+                    },
+                    Selection {
+                        task_id: a,
+                        optional: true,
+                    },
+                ],
+                start: true,
+            },
+        )
+        .unwrap();
+    assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));
 }
@@ -181,13 +253,31 @@ fn import(directory: &Path, from: &str) {
     let mut store = Store::open(root).unwrap();
     store.set_appearance(Appearance::Light).unwrap();
     let previous = project(&mut store, "Other workspace");
-    add(&mut store, previous, "Keep this card");
-    let before = store.home().unwrap();
+    let keep = add(&mut store, previous, "Keep this card");
+    let before = store
+        .sprint_action(
+            change(&store.home().unwrap().version),
+            SprintAction::Save {
+                project_id: previous,
+                id: None,
+                goal: "Preserve this plan on undo".into(),
+                review: Review::Date {
+                    date: "2032-02-29".into(),
+                },
+                items: vec![Selection {
+                    task_id: keep,
+                    optional: false,
+                }],
+                start: true,
+            },
+        )
+        .unwrap();
     let original = contents(root, &before);
 
     let preview = store.preview_restore(&incoming).unwrap();
     assert_eq!(preview.captured_at, receipt["capturedAt"].as_i64().unwrap());
     assert_eq!(preview.first_project.as_deref(), Some("Agilité 🪁"));
+    assert_eq!((preview.sprints, preview.ended_sprints), (3, 1));
     assert_eq!(
         (
             preview.projects,
@@ -223,8 +313,9 @@ fn import(directory: &Path, from: &str) {
     assert_eq!(contents(root, &store.home().unwrap()), receipt["expected"]);
     let history = store.list_recovery().unwrap();
     assert_eq!(history.len(), 1);
-    let token = store.preview_recovery(history[0].id).unwrap().token;
-    let recovered = store.apply_restore(token).unwrap();
+    let previous = store.preview_recovery(history[0].id).unwrap();
+    assert_eq!((previous.sprints, previous.ended_sprints), (1, 0));
+    let recovered = store.apply_restore(previous.token).unwrap();
     assert_eq!(contents(root, &recovered), original);
     assert_eq!(recovered.appearance, Appearance::Light);
     assert_eq!(fs::read(&incoming).unwrap(), bytes);

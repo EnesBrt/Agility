@@ -4,6 +4,7 @@ import {
   CheckCircle,
   CircleNotch,
   Diamond,
+  Flag,
   LineVertical,
   MagnifyingGlass,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { stages, type Stage, type Task, type Project } from "../workspace/client";
 import { checkProgress, column, label, stageNames } from "../workspace/view";
+import { sprintRoles, type SprintRole } from "../workspace/sprints";
 import { CheckCount } from "./Checks";
 
 const stageIcons = {
@@ -33,6 +35,19 @@ export function StageLabel({ stage }: { stage: Stage }) {
         className={stage === "in_progress" ? "working" : stage === "done" ? "done" : ""}
       />
       {stageNames[stage]}
+    </span>
+  );
+}
+
+function TaskCode({ task, role }: { task: Task; role?: SprintRole }) {
+  return (
+    <span className="task-code">
+      {task.code}
+      {role && (
+        <span title={role.label} className="sprint-flag">
+          <Flag aria-hidden weight={role.optional ? "regular" : "fill"} />
+        </span>
+      )}
     </span>
   );
 }
@@ -89,6 +104,7 @@ type Pointer = Pick<PointerEvent<HTMLButtonElement>, "clientX" | "clientY" | "cu
 
 export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void }) {
   const { project, onOpen, onMove, selected, compact } = props;
+  const roles = sprintRoles(project);
   const origin = useRef<{
     pointer: number;
     x: number;
@@ -239,7 +255,10 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                   label(task.priority) + " priority",
                   stageNames[task.stage],
                   ...(task.checks.length ? [checkProgress(task).text] : []),
-                ].join(", ")}
+                  roles.get(task.id)?.label,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
                 title={label(task.kind) + " · " + label(task.priority) + " priority · Press M to move"}
                 aria-keyshortcuts="M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
                 onKeyDown={(e) => {
@@ -258,7 +277,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                 }}
               >
                 <span className="card-meta">
-                  {task.code}
+                  <TaskCode task={task} role={roles.get(task.id)} />
                   <PriorityMark task={task} />
                 </span>
                 <strong>{task.title}</strong>
@@ -289,6 +308,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState("");
   const { project } = props;
+  const roles = sprintRoles(project);
   const visible = project.tasks.filter(
     (t) =>
       (archived ? t.archived : !t.archived && t.stage !== "done") &&
@@ -358,7 +378,10 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                       label(t.priority) + " priority",
                       archived ? "Archived" : stageNames[t.stage],
                       ...(t.checks.length ? [checkProgress(t).text] : []),
-                    ].join(", ")}
+                      roles.get(t.id)?.label,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                     aria-keyshortcuts={
                       archived ? undefined : "M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
                     }
@@ -367,7 +390,7 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                       if (!archived) shortcuts(e, props, t, tasks);
                     }}
                   >
-                    <span>{t.code}</span>
+                    <TaskCode task={t} role={roles.get(t.id)} />
                     <strong>
                       {t.title}
                       <CheckCount task={t} />

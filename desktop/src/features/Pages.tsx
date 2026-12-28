@@ -158,6 +158,7 @@ export function ProjectHome({
   add,
   openBoard,
   openBacklog,
+  sprint,
   showAll,
   inspect,
   resume,
@@ -171,6 +172,7 @@ export function ProjectHome({
   add: () => void;
   openBoard: () => void;
   openBacklog: () => void;
+  sprint: ReactNode;
   showAll: () => void;
   inspect: (task: Task) => void;
   resume: (task: Task) => void;
@@ -287,6 +289,7 @@ export function ProjectHome({
         </div>
         <img className="bird" src="/sapphire-bird.png" alt="" draggable={false} />
       </section>
+      {sprint}
       <header className="board-title">
         <h2>Project board</h2>
         <button onClick={openBoard}>
@@ -413,8 +416,8 @@ export function Settings({
       <section>
         <h2>Backup and recovery</h2>
         <p>
-          Save a copy of your workspace to move it to another computer. Backups include archived work and
-          saved notes in plain text. Keep them in a private location.
+          Save a copy to move your workspace to another computer. Backups include archived work, saved notes,
+          sprint drafts and past sprints in plain text. Keep them in a private location.
         </p>
         <div className="actions">
           <button className="primary" disabled={!!drafts.length} onClick={backup}>

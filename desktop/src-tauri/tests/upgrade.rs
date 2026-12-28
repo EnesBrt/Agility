@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v2-")
+                .starts_with("before-v3-")
         })
         .collect()
 }
@@ -58,6 +58,49 @@ fn copies(root: &Path) -> Vec<PathBuf> {
 fn version(db: &Connection) -> i64 {
     db.query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap()
+}
+
+#[test]
+fn version_two_upgrades_keep_checklists_and_create_no_sprints() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path().join("live");
+    fs::create_dir(&root).unwrap();
+    let live = root.join(LIVE);
+    let portable = tmp.path().join("prior.agility");
+    for (path, backup) in [(&live, false), (&portable, true)] {
+        legacy(path, backup);
+        let db = Connection::open(path).unwrap();
+        db.execute_batch(include_str!("../migrations/002_checklists.sql"))
+            .unwrap();
+        db.execute_batch(
+            "PRAGMA user_version = 2;
+            INSERT INTO project_checks SELECT id, 0, 'Review the diff' FROM projects;
+            INSERT INTO task_checks VALUES
+                ('c77d84b2-4334-4e72-b82b-1456bbfa71d1','d15a44ea-e9ec-47dc-9008-e04cd9f22d0d',1,0,'Review the diff','passed'),
+                ('8acae40e-6607-44a7-96c3-016b1e389c07','d15a44ea-e9ec-47dc-9008-e04cd9f22d0d',0,0,'Check on another device','skipped');",
+        ).unwrap();
+    }
+    let store = Store::open(&root).unwrap();
+    let home = store.home().unwrap();
+    assert!(home.projects[0].sprints.is_empty());
+    assert_eq!(home.projects[0].definition, ["Review the diff"]);
+    assert_eq!(home.projects[0].tasks[1].checks.len(), 2);
+    assert!(home.projects[0].tasks[1].draft.is_some());
+    let saved = copies(&root);
+    assert_eq!(saved.len(), 1);
+    assert_eq!(version(&Connection::open(&saved[0]).unwrap()), 2);
+    let bytes = fs::read(&portable).unwrap();
+    let mut target = Store::open(&tmp.path().join("destination")).unwrap();
+    let preview = target.preview_restore(&portable).unwrap();
+    assert_eq!((preview.sprints, preview.ended_sprints), (0, 0));
+    let token = preview.token;
+    let imported = target.apply_restore(token).unwrap();
+    assert_eq!(
+        imported.projects[0].tasks[1].checks,
+        home.projects[0].tasks[1].checks
+    );
+    assert!(imported.projects[0].sprints.is_empty());
+    assert_eq!(fs::read(portable).unwrap(), bytes);
 }
 
 #[test]
@@ -95,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 2);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 3);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();
@@ -131,6 +174,7 @@ fn restoring_an_old_backup_only_upgrades_the_verified_staging_file() {
     let preview = store.preview_restore(&incoming).unwrap();
     assert_eq!(preview.captured_at, 15);
     assert_eq!(preview.tasks, 3);
+    assert_eq!((preview.sprints, preview.ended_sprints), (0, 0));
     assert!(store.home().unwrap().projects.is_empty());
     store.cancel_restore(preview.token);
     assert_eq!(fs::read(&incoming).unwrap(), original);

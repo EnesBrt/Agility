@@ -139,10 +139,35 @@ try {
   for (const checkpoint of ["light", "dark", "light", "system"]) await launch(executable, checkpoint);
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 2);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 3);
     assert.equal(db.prepare("SELECT count(*) AS n FROM projects").get().n, 1);
     assert.equal(db.prepare("SELECT count(*) AS n FROM tasks").get().n, 3);
     assert.equal(db.prepare("SELECT stage FROM tasks WHERE number=1").get().stage, "done");
+    assert.deepEqual(
+      db
+        .prepare(
+          "SELECT number, goal, started_at_ms IS NOT NULL AS started, ended_at_ms IS NOT NULL AS ended FROM sprints ORDER BY number",
+        )
+        .all()
+        .map((row) => [row.number, row.goal, row.started, row.ended]),
+      [
+        [1, "Check offline recovery", 1, 1],
+        [2, "Continue exporting", 0, 0],
+      ],
+    );
+    assert.deepEqual(
+      db
+        .prepare(
+          "SELECT s.number AS sprint, t.number AS task, i.optional, i.stage_at_end FROM sprint_items i JOIN sprints s ON s.id=i.sprint_id JOIN tasks t ON t.id=i.task_id ORDER BY s.number, t.number",
+        )
+        .all()
+        .map((row) => [row.sprint, row.task, row.optional, row.stage_at_end]),
+      [
+        [1, 1, 0, "done"],
+        [1, 2, 1, "backlog"],
+        [2, 2, 1, null],
+      ],
+    );
     assert.deepEqual(
       db
         .prepare("SELECT status FROM task_checks ORDER BY position")
@@ -161,7 +186,7 @@ try {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review and completion.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, completion and carry-over.",
   );
 } finally {
   for (const folder of [assets, root]) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });

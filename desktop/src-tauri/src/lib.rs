@@ -33,6 +33,7 @@ pub fn run() {
             commands::save_project,
             commands::open_project,
             commands::task_action,
+            commands::sprint_action,
             commands::set_project_archived,
             commands::editor::begin_note_edit,
             commands::editor::save_draft,

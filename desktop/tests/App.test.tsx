@@ -21,6 +21,7 @@ const project = {
   name: "Agility",
   goal: "Ship the app",
   definition: [],
+  sprints: [],
   openCount: 0,
   tasks: [],
   resumeId: null,
@@ -34,6 +35,8 @@ const preview: Preview = {
   tasks: 0,
   archivedProjects: 0,
   archivedTasks: 0,
+  sprints: 0,
+  endedSprints: 0,
 };
 
 function mount(handler: Parameters<typeof mockIPC>[0]) {
@@ -339,6 +342,8 @@ test("a bad recent copy does not block earlier history, and going back releases 
         archivedProjects: 1,
         tasks: 4,
         archivedTasks: 2,
+        sprints: 3,
+        endedSprints: 1,
         firstProject: "Bookmarks",
       };
     }
@@ -357,6 +362,10 @@ test("a bad recent copy does not block earlier history, and going back releases 
   const dialog = within(await screen.findByRole("dialog", { name: "Replace workspace?" }));
   expect(dialog.getByRole("table")).toHaveTextContent("1 archived");
   expect(dialog.getByRole("table")).toHaveTextContent("2 archived");
+  expect(dialog.getByRole("columnheader", { name: "Sprints" })).toBeVisible();
+  expect(dialog.getByRole("cell", { name: "2 total, 1 archived" })).toBeVisible();
+  expect(dialog.getByRole("cell", { name: "4 total, 2 archived" })).toBeVisible();
+  expect(dialog.getByRole("cell", { name: "3 total, 1 ended" })).toBeVisible();
   expect(dialog.getByText("Bookmarks")).toBeVisible();
   expect(handler).toHaveBeenLastCalledWith("preview_restore", {
     current: populated.version,

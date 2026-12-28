@@ -2,7 +2,7 @@ use rusqlite::Connection;
 use uuid::Uuid;
 
 use super::{MIGRATIONS, STEPS};
-use crate::domain::{Error, Fields, Result, check_label};
+use crate::domain::{Error, Fields, Result, Review, check_label, sprint_goal};
 
 const APPLICATION_ID: i64 = 0x41474C59;
 // UTC millisecond timestamps through the end of year 9999.
@@ -134,7 +134,45 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 2 {
         checklists(db)?;
     }
+    if version >= 3 {
+        sprints(db)?;
+    }
     Ok(version)
+}
+
+fn sprints(db: &Connection) -> Result<()> {
+    verify(
+        !db.prepare(
+            "SELECT 1 FROM sprints GROUP BY project_id
+             HAVING max(number) <> count(*) OR min(number) <> 1
+                OR max(CASE WHEN ended_at_ms IS NULL THEN number END) <> max(number)
+         UNION ALL SELECT 1 FROM sprints
+             WHERE started_at_ms NOT BETWEEN 1 AND ?1 OR ended_at_ms NOT BETWEEN 1 AND ?1
+         UNION ALL SELECT 1 FROM sprint_items i JOIN sprints s ON s.id = i.sprint_id
+             JOIN tasks t ON t.id = i.task_id
+             WHERE t.project_id <> s.project_id
+                OR (s.ended_at_ms IS NULL) <> (i.stage_at_end IS NULL)
+                OR (s.ended_at_ms IS NULL AND t.archived_at_ms IS NOT NULL)
+                OR (s.started_at_ms IS NULL AND t.stage = 'done')",
+        )?
+        .exists([MAX_TIME])?,
+    )?;
+    let mut stmt = db.prepare("SELECT id, goal, session_target, review_date FROM sprints")?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let goal: String = row.get(1)?;
+        verify(valid_id(&id) && sprint_goal(&goal) == Ok(goal.as_str()))?;
+        Review::stored(row.get(2)?, row.get(3)?)?;
+    }
+    let mut stmt =
+        db.prepare("SELECT title_at_end FROM sprint_items WHERE title_at_end IS NOT NULL")?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let title: String = row.get(0)?;
+        verify(!title.trim().is_empty() && !title.contains(['\0', '\r', '\n']))?;
+    }
+    Ok(())
 }
 
 fn checklists(db: &Connection) -> Result<()> {

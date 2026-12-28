@@ -63,12 +63,39 @@ export type NoteChange = { type: "keep" } | { type: "clear" } | { type: "replace
 export type Finish =
   { type: "leave" } | { type: "discard" } | { type: "save"; note: NoteChange; pause: boolean };
 
+export type Review = { type: "sessions"; count: number } | { type: "date"; date: string };
+export type Selection = { taskId: string; optional: boolean };
+
+export interface Sprint {
+  id: string;
+  number: number;
+  goal: string;
+  review: Review;
+  startedAt: number | null;
+  endedAt: number | null;
+  items: (Selection & { titleAtEnd: string | null; stageAtEnd: Stage | null })[];
+}
+
+export type SprintAction =
+  | {
+      type: "save";
+      projectId: string;
+      id?: string;
+      goal: string;
+      review: Review;
+      items: Selection[];
+      start: boolean;
+    }
+  | { type: "discard"; projectId: string; id: string }
+  | { type: "end"; projectId: string; id: string };
+
 export interface Project {
   id: string;
   code: string;
   name: string;
   goal: string;
   definition: string[];
+  sprints: Sprint[];
   openCount: number;
   resumeId: string | null;
   tasks: Task[];
@@ -102,6 +129,8 @@ export interface Preview {
   tasks: number;
   archivedProjects: number;
   archivedTasks: number;
+  sprints: number;
+  endedSprints: number;
 }
 
 export type ProjectInput = Pick<Project, "name" | "goal"> & { id?: string; definition?: string[] };
@@ -114,6 +143,7 @@ export const workspace = {
   archiveProject: (change: Change, id: string, archived: boolean) =>
     invoke<Home>("set_project_archived", { change, id, archived }),
   task: (change: Change, action: TaskAction) => invoke<Home>("task_action", { change, action }),
+  sprint: (change: Change, action: SprintAction) => invoke<Home>("sprint_action", { change, action }),
   beginNote: (version: Version, id: string, close: () => void) => {
     const onClose = new Channel<null>();
     onClose.onmessage = close;
@@ -134,6 +164,12 @@ export const workspace = {
 
 const messages: Record<string, string> = {
   invalidProject: "Enter a project name on a single line.",
+  invalidSprintGoal: "Give the sprint a goal on one line.",
+  invalidReview: "Enter a valid review date or a target of 1 to 999 sessions.",
+  invalidScope:
+    "Choose open tasks from this project and keep completed sprint tasks in their original groups.",
+  missingEssential: "Choose at least one essential task before starting a sprint.",
+  sprintChanged: "The current sprint changed. Reopen the sprint to see the latest plan.",
   invalidTask: "Check that the task has a title and belongs to an active project.",
   invalidCheck: "Check that each item has a name on one line and that the task is still open.",
   duplicateCheck: "This check is already on the list. Give it a different name.",

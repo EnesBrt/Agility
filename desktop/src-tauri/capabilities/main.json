@@ -8,6 +8,7 @@
     "allow-save-project",
     "allow-open-project",
     "allow-task-action",
+    "allow-sprint-action",
     "allow-set-project-archived",
     "allow-begin-note-edit",
     "allow-save-draft",

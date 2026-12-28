@@ -1,5 +1,7 @@
+mod sprints;
 mod tasks;
 
+pub use sprints::*;
 pub use tasks::*;
 
 use std::collections::HashSet;
@@ -15,6 +17,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[serde(rename_all = "camelCase")]
 pub enum Error {
     InvalidProject,
+    InvalidSprintGoal,
+    InvalidReview,
+    InvalidScope,
+    MissingEssential,
+    SprintChanged,
     InvalidTask,
     InvalidCheck,
     DuplicateCheck,
@@ -137,6 +144,7 @@ pub struct Project {
     pub name: String,
     pub goal: String,
     pub definition: Vec<String>,
+    pub sprints: Vec<Sprint>,
     pub open_count: usize,
     pub resume_id: Option<String>,
     pub tasks: Vec<Task>,
@@ -171,6 +179,8 @@ pub struct Preview {
     pub tasks: i64,
     pub archived_projects: i64,
     pub archived_tasks: i64,
+    pub sprints: i64,
+    pub ended_sprints: i64,
 }
 
 pub fn now_ms() -> Result<i64> {

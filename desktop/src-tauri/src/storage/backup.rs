@@ -98,7 +98,8 @@ fn count(db: &Connection, sql: &str) -> Result<i64> {
 // Bind the typed SQLite values into the live database, never attach a selected file.
 pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> {
     target.execute_batch(
-        "DELETE FROM note_drafts; DELETE FROM resume_notes;
+        "DELETE FROM sprint_items; DELETE FROM sprints;
+         DELETE FROM note_drafts; DELETE FROM resume_notes;
          DELETE FROM task_checks; DELETE FROM project_checks;
          DELETE FROM tasks; DELETE FROM projects; DELETE FROM workspace_meta;",
     )?;
@@ -108,6 +109,8 @@ pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> 
         ("tasks", 15),
         ("project_checks", 3),
         ("task_checks", 6),
+        ("sprints", 8),
+        ("sprint_items", 5),
         ("resume_notes", 5),
     ] {
         let mut read = source.prepare(&format!("SELECT * FROM {table}"))?;
@@ -234,6 +237,8 @@ impl Store {
                 &source,
                 "SELECT count(*) FROM tasks WHERE archived_at_ms IS NOT NULL",
             )?,
+            sprints: count(&source, "SELECT count(*) FROM sprints")?,
+            ended_sprints: count(&source, "SELECT count(*) FROM sprints WHERE ended_at_ms IS NOT NULL")?,
         };
         self.preview = Some(Candidate {
             source,

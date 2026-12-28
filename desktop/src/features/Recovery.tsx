@@ -53,7 +53,10 @@ export function RecoveryDialog({
   );
 }
 
-type Totals = Pick<Preview, "projects" | "archivedProjects" | "tasks" | "archivedTasks">;
+type Totals = Pick<
+  Preview,
+  "projects" | "archivedProjects" | "tasks" | "archivedTasks" | "sprints" | "endedSprints"
+>;
 
 function totals(home: Home): Totals {
   const projects = [...home.projects, ...home.archivedProjects];
@@ -62,9 +65,13 @@ function totals(home: Home): Totals {
     archivedProjects: home.archivedProjects.length,
     tasks: 0,
     archivedTasks: 0,
+    sprints: 0,
+    endedSprints: 0,
   };
   for (const project of projects) {
     counts.tasks += project.tasks.length;
+    counts.sprints += project.sprints.length;
+    counts.endedSprints += project.sprints.filter((sprint) => sprint.endedAt !== null).length;
     for (const task of project.tasks) if (task.archived) counts.archivedTasks++;
   }
   return counts;
@@ -74,13 +81,17 @@ function SummaryRow({ label, data }: { label: string; data: Totals }) {
   return (
     <tr>
       <th scope="row">{label}</th>
-      <td>
+      <td aria-label={data.projects + " total, " + data.archivedProjects + " archived"}>
         {data.projects}
         <small>{data.archivedProjects} archived</small>
       </td>
-      <td>
+      <td aria-label={data.tasks + " total, " + data.archivedTasks + " archived"}>
         {data.tasks}
         <small>{data.archivedTasks} archived</small>
+      </td>
+      <td aria-label={data.sprints + " total, " + data.endedSprints + " ended"}>
+        {data.sprints}
+        <small>{data.endedSprints} ended</small>
       </td>
     </tr>
   );
@@ -114,6 +125,7 @@ export function RestoreDialog({
             <th scope="col">Workspace</th>
             <th scope="col">Projects</th>
             <th scope="col">Tasks</th>
+            <th scope="col">Sprints</th>
           </tr>
         </thead>
         <tbody>

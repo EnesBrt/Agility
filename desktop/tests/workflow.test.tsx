@@ -1,97 +1,25 @@
-import { StrictMode } from "react";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { App } from "../src/App";
 import { NoteSession } from "../src/workspace/notes";
-import type { Home, Task } from "../src/workspace/client";
+import type { Task } from "../src/workspace/client";
 import { emptyFields, age, stageNames } from "../src/workspace/view";
 
-const now = Date.now();
-const day = 86400000;
-const session = "afb1848b-5154-4a90-b381-52b449d1857d";
-const projectId = "28f6c6f1-ae07-4281-b2c6-926ab5cf855c";
-const search: Task = {
-  id: "9e13c259-f489-4d0e-bc39-c271e9706092",
-  code: "AG-1",
-  title: "Search",
-  description: "",
-  kind: "idea",
-  priority: "normal",
-  stage: "backlog",
-  archived: false,
-  lastActiveAt: null,
-  pausedAt: null,
-  note: null,
-  draft: null,
-  checksStarted: false,
-  checks: [],
-};
-const other: Task = { ...search, id: "d480bf93-5068-4cf9-8fa9-6d184fc68c9f", code: "AG-2", title: "Export" };
-const third: Task = {
-  ...search,
-  id: "730c243d-71a1-4b46-a821-106d8bb39c02",
-  code: "AG-3",
-  title: "Search shortcuts",
-};
-const paused: Task = {
-  ...search,
-  checksStarted: true,
-  stage: "in_progress",
-  lastActiveAt: now - 7 * day,
-  pausedAt: now - day,
-  note: {
-    ...emptyFields,
-    lastResult: "Search works",
-    nextAction: "Try keyboard ordering",
-    reference: "offline.rs",
-    at: now - 6 * day,
-  },
-};
-const focused: Task = { ...paused, pausedAt: null };
-
-function snapshot(
-  tasks: Task[],
-  revision = "1",
-  resumeId: string | null = null,
-  focusId: string | null = null,
-): Home {
-  return {
-    version: { session, revision },
-    appearance: "light",
-    hasRecovery: false,
-    archivedProjects: [],
-    projects: [
-      {
-        id: projectId,
-        name: "Agility",
-        code: "AG",
-        goal: "Ship it",
-        definition: [],
-        tasks,
-        resumeId,
-        openCount: tasks.filter((t) => !t.archived && t.stage !== "done").length,
-      },
-    ],
-    focusId,
-    resumeId,
-  };
-}
-
-function mount(home: Home, invoke: Parameters<typeof mockIPC>[0]) {
-  const user = userEvent.setup();
-  mockIPC((command, payload) => (command === "load_home" ? home : invoke(command, payload)));
-  render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
-  return user;
-}
-
-const button = (name: RegExp | string) => screen.getByRole("button", { name });
-const findButton = (name: RegExp | string) => screen.findByRole("button", { name });
+import {
+  now,
+  day,
+  session,
+  projectId,
+  search,
+  other,
+  third,
+  paused,
+  focused,
+  snapshot,
+  mount,
+  button,
+  findButton,
+} from "./workspace";
 
 test("quick capture saves only the trimmed title and default details, and canceling an edit preserves it", async () => {
   const writes = vi.fn(() => snapshot([search], "2"));

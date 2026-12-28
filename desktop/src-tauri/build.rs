@@ -9,6 +9,7 @@ fn main() {
             "save_project",
             "open_project",
             "task_action",
+            "sprint_action",
             "set_project_archived",
             "begin_note_edit",
             "save_draft",
