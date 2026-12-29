@@ -10,6 +10,7 @@ mod notes;
 mod planning;
 mod read;
 mod releases;
+mod retrospectives;
 mod roadmap;
 mod search;
 mod sprints;
@@ -46,6 +47,7 @@ static STEPS: &[M<'static>] = &[
     M::up(include_str!("../../migrations/012_journal.sql")),
     M::up(include_str!("../../migrations/013_git.sql")),
     M::up(include_str!("../../migrations/014_cycles.sql")),
+    M::up(include_str!("../../migrations/015_retrospectives.sql")),
 ];
 
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(STEPS);

@@ -1,3 +1,5 @@
+import { SuggestTask } from "./Suggestions";
+import { Retrospectives } from "./Retrospectives";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "@phosphor-icons/react";
 import type { Project, Task } from "../workspace/client";
@@ -180,7 +182,8 @@ function Attention({
   );
 }
 
-export function Insights({ project, inspect }: ProjectTools) {
+export function Insights({ project, inspect, openDialog }: ProjectTools) {
+  const [reflect, setReflect] = useState(false);
   const [range, setRange] = useState<RangeDays>(28);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -198,42 +201,61 @@ export function Insights({ project, inspect }: ProjectTools) {
     <section className="page product-page insights">
       <div className="page-head">
         <h1>Insights</h1>
-        <div className="period-controls" role="group" aria-label="Report period">
-          {ranges.map((n) => (
-            <button key={n} aria-pressed={n === range} onClick={() => setRange(n)}>
-              {n} days
-            </button>
-          ))}
-        </div>
+        <SuggestTask project={project} inspect={inspect} openDialog={openDialog} />
       </div>
-      <dl className="report-totals">
-        <div>
-          <dt>Throughput</dt>
-          <dd>{report.completions}</dd>
-          <small>Completions in {range} days</small>
+      <div className="tool-line insights-toolbar">
+        <div className="tabs">
+          <button aria-pressed={!reflect} onClick={() => setReflect(false)}>
+            Overview
+          </button>
+          <button aria-pressed={reflect} onClick={() => setReflect(true)}>
+            Retrospectives
+          </button>
         </div>
-        <div>
-          <dt>Median cycle time</dt>
-          <dd>{cycleText(report.median)}</dd>
-          <small>
-            {report.measured ? "Elapsed · " + report.measured + " measured" : "No measured cycles"}
-          </small>
-        </div>
-        <div>
-          <dt>Logged sessions</dt>
-          <dd>{report.sessions}</dd>
-          <small>
-            Across {report.sessionDays} {report.sessionDays === 1 ? "day" : "days"}
-          </small>
-        </div>
-      </dl>
-      <p className="tool-muted time-note">
-        Cycle time includes breaks and waiting. Sessions count only when you log them. Neither measures hours
-        worked.
-      </p>
-      <CompletionChart key={range} report={report} project={project} inspect={inspect} />
-      <SprintProgress report={report} />
-      <Attention report={report} project={project} inspect={inspect} />
+        {!reflect && (
+          <div className="period-controls" role="group" aria-label="Report period">
+            {ranges.map((n) => (
+              <button key={n} aria-pressed={n === range} onClick={() => setRange(n)}>
+                {n} days
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {reflect ? (
+        <Retrospectives project={project} openDialog={openDialog} />
+      ) : (
+        <>
+          <dl className="report-totals">
+            <div>
+              <dt>Throughput</dt>
+              <dd>{report.completions}</dd>
+              <small>Completions in {range} days</small>
+            </div>
+            <div>
+              <dt>Median cycle time</dt>
+              <dd>{cycleText(report.median)}</dd>
+              <small>
+                {report.measured ? "Elapsed · " + report.measured + " measured" : "No measured cycles"}
+              </small>
+            </div>
+            <div>
+              <dt>Logged sessions</dt>
+              <dd>{report.sessions}</dd>
+              <small>
+                Across {report.sessionDays} {report.sessionDays === 1 ? "day" : "days"}
+              </small>
+            </div>
+          </dl>
+          <p className="tool-muted time-note">
+            Cycle time includes breaks and waiting. Sessions count only when you log them. Neither measures
+            hours worked.
+          </p>
+          <CompletionChart key={range} report={report} project={project} inspect={inspect} />
+          <SprintProgress report={report} />
+          <Attention report={report} project={project} inspect={inspect} />
+        </>
+      )}
     </section>
   );
 }

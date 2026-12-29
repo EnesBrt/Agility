@@ -64,6 +64,12 @@ type Totals = Pick<
   | "workSessions"
   | "reviews"
   | "reviewDrafts"
+  | "versions"
+  | "shipped"
+  | "journalEntries"
+  | "gitLinks"
+  | "retrospectives"
+  | "retrospectiveDrafts"
 >;
 
 function totals(home: Home): Totals {
@@ -78,8 +84,20 @@ function totals(home: Home): Totals {
     workSessions: 0,
     reviews: 0,
     reviewDrafts: 0,
+    versions: 0,
+    shipped: 0,
+    journalEntries: 0,
+    gitLinks: 0,
+    retrospectives: 0,
+    retrospectiveDrafts: 0,
   };
   for (const project of projects) {
+    counts.versions += project.versions.length;
+    counts.shipped += project.versions.filter((v) => v.release.shipment).length;
+    counts.journalEntries += project.journal.length;
+    counts.gitLinks += project.git.links.length;
+    counts.retrospectives += project.retrospectives.length;
+    counts.retrospectiveDrafts += project.retrospectives.filter((r) => r.completedAt === null).length;
     counts.tasks += project.tasks.length;
     counts.sprints += project.sprints.length;
     counts.endedSprints += project.sprints.filter((sprint) => sprint.endedAt !== null).length;
@@ -121,6 +139,29 @@ function SummaryRow({ label, data }: { label: string; data: Totals }) {
   );
 }
 
+function hasHistory(data: Totals) {
+  return data.versions + data.journalEntries + data.gitLinks + data.retrospectives > 0;
+}
+
+function HistoryRow({ label, data }: { label: string; data: Totals }) {
+  const drafts = data.retrospectiveDrafts + (data.retrospectiveDrafts === 1 ? " draft" : " drafts");
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      <td aria-label={data.versions + " total, " + data.shipped + " shipped"}>
+        {data.versions}
+        <small>{data.shipped} shipped</small>
+      </td>
+      <td>{data.journalEntries}</td>
+      <td>{data.gitLinks}</td>
+      <td aria-label={data.retrospectives + " total, " + drafts}>
+        {data.retrospectives}
+        <small>{drafts}</small>
+      </td>
+    </tr>
+  );
+}
+
 export function RestoreDialog({
   preview,
   current,
@@ -133,6 +174,10 @@ export function RestoreDialog({
   restore: () => void;
   back?: () => void;
 }) {
+  const existing = current && totals(current);
+  const reconnect =
+    preview.gitLinks > 0 ||
+    (current && [...current.projects, ...current.archivedProjects].some((p) => p.git.connected));
   return (
     <Sheet {...dialog} title={current ? "Replace workspace?" : "Recover workspace?"}>
       <p>
@@ -155,10 +200,30 @@ export function RestoreDialog({
           </tr>
         </thead>
         <tbody>
-          {current && <SummaryRow label="Current" data={totals(current)} />}
+          {existing && <SummaryRow label="Current" data={existing} />}
           <SummaryRow label="Backup" data={preview} />
         </tbody>
       </table>
+      {(hasHistory(preview) || (existing && hasHistory(existing))) && (
+        <details className="backup-history">
+          <summary>Compare versions, journal entries, Git links and retrospectives</summary>
+          <table className="summary" aria-label="Project history comparison">
+            <thead>
+              <tr>
+                <th scope="col">Workspace</th>
+                <th scope="col">Versions</th>
+                <th scope="col">Manual entries</th>
+                <th scope="col">Git links</th>
+                <th scope="col">Retrospectives</th>
+              </tr>
+            </thead>
+            <tbody>
+              {existing && <HistoryRow label="Current" data={existing} />}
+              <HistoryRow label="Backup" data={preview} />
+            </tbody>
+          </table>
+        </details>
+      )}
       {current && preview.projects === 0 && (
         <p>
           <strong>This backup is empty. Restoring it will remove all current projects.</strong>
@@ -169,6 +234,7 @@ export function RestoreDialog({
           ? "Agility will replace the whole workspace and keep a recovery copy in Settings. Your appearance stays the same."
           : "Agility will use this backup to recreate the missing workspace on this computer."}
       </p>
+      {reconnect && <p>Restoring disconnects local Git folders. Reconnect them in Journal → Git.</p>}
       {dialog.error}
       <footer>
         {back && (

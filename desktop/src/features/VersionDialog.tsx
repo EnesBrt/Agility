@@ -227,6 +227,7 @@ export function MoveVersionTask({
   return (
     <Sheet {...dialog} title="Move to version">
       <form
+        className="move-version"
         onChange={dialog.changed}
         onSubmit={(e) => {
           e.preventDefault();

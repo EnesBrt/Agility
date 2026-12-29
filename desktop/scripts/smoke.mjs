@@ -173,7 +173,7 @@ try {
   await launch(executable, "system");
   const db = new DatabaseSync(join(root, "workspace.sqlite3"), { readOnly: true });
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 14);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 15);
     assert.deepEqual(
       db
         .prepare(
@@ -255,13 +255,21 @@ try {
       db.prepare("SELECT next_action FROM resume_notes").get().next_action,
       "Check keyboard order",
     );
+    assert.equal(
+      db
+        .prepare(
+          "SELECT count(*) AS n FROM retrospectives WHERE completed_at_ms IS NOT NULL AND outcome='mixed' AND previous='Try a second device'",
+        )
+        .get().n,
+      1,
+    );
     assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   } finally {
     db.close();
   }
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review, journal search, a moved repository and insights.",
+    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review, journal search, a moved repository, insights, a resumed retrospective and a task suggestion.",
   );
 } finally {
   for (const folder of [assets, root])

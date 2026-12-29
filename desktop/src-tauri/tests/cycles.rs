@@ -115,3 +115,23 @@ fn rejected_moves_and_archived_work_never_generate_a_completion() {
     assert_eq!(direct.projects[0].cycles.len(), 1);
     assert_eq!(direct.projects[0].cycles[0].started_at, None);
 }
+#[test]
+fn a_cycle_in_progress_cannot_precede_a_later_completion_of_the_same_task() {
+    let tmp = tempdir().unwrap();
+    let mut store = Store::open(&tmp.path().join("live")).unwrap();
+    let p = project(&mut store, "Agility");
+    let a = add(&mut store, p, "One");
+    for stage in [InProgress, Done, Ready] {
+        commit(&mut store, movement(a, stage, None, None));
+    }
+    let file = tmp.path().join("history.agility");
+    store.create_backup(&file).unwrap();
+    rusqlite::Connection::open(&file).unwrap().execute(
+        "INSERT INTO task_cycles SELECT first_rev-1,task_id,started_at_ms,NULL FROM task_cycles",
+        [],
+    ).unwrap();
+    assert_eq!(
+        store.preview_restore(&file).unwrap_err(),
+        Error::InvalidBackup
+    );
+}

@@ -406,6 +406,42 @@ fn populate(store: &mut Store) {
             .iter()
             .any(|c| c.started_at.is_some() && c.completed_at.is_none())
     );
+    use agility::domain::{ExperimentOutcome, Reflection, RetroAction};
+    let closed = home.projects[0].sprints[1].id.parse().unwrap();
+    commit(
+        store,
+        TaskAction::Retro {
+            project_id: current,
+            action: RetroAction::Save {
+                id: None,
+                finish: true,
+                reflection: Reflection {
+                    sprint_id: Some(closed),
+                    outcome: Some(ExperimentOutcome::Helped),
+                    worked: "Keyboard workflow".into(),
+                    friction: "".into(),
+                    improvement: "Check upgrades early".into(),
+                },
+            },
+        },
+    );
+    let home = commit(
+        store,
+        TaskAction::Retro {
+            project_id: current,
+            action: RetroAction::Save {
+                id: None,
+                finish: false,
+                reflection: Reflection {
+                    sprint_id: None,
+                    outcome: None,
+                    worked: "Nouvel essai".into(),
+                    friction: "".into(),
+                    improvement: "".into(),
+                },
+            },
+        },
+    );
     assert_eq!(home.projects[0].sprints.len(), 2);
     assert_eq!(home.projects[0].open_count, 3);
     assert_eq!(home.resume_id, Some(active.to_string()));
@@ -527,6 +563,12 @@ fn import(directory: &Path, from: &str) {
     assert_eq!(preview.work_sessions, 3);
     assert_eq!(preview.reviews, 2);
     assert_eq!(preview.review_drafts, 1);
+    assert_eq!((preview.versions, preview.shipped), (2, 1));
+    assert_eq!((preview.journal_entries, preview.git_links), (1, 1));
+    assert_eq!(
+        (preview.retrospectives, preview.retrospective_drafts),
+        (2, 1)
+    );
     assert_eq!(
         (
             preview.projects,

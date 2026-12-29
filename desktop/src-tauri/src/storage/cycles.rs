@@ -1,6 +1,6 @@
 use crate::domain::{Error, Result, Stage, TaskCycle, now_ms};
 use rusqlite::{Connection, params};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 /// A cycle spans time in queues, testing and pauses until Done. Re-entering
@@ -21,10 +21,15 @@ pub(super) fn transition(
         )?;
     } else if to == Stage::Done {
         let now = now_ms()?;
-        if db.execute("UPDATE task_cycles SET completed_at_ms=?1 WHERE task_id=?2 AND completed_at_ms IS NULL",
-            params![now,key])?==0{
-            db.execute("INSERT INTO task_cycles(first_rev,task_id,completed_at_ms) VALUES(?1,?2,?3)",
-                params![next,key,now])?;
+        let closed = db.execute(
+            "UPDATE task_cycles SET completed_at_ms=?1 WHERE task_id=?2 AND completed_at_ms IS NULL",
+            params![now, key],
+        )?;
+        if closed == 0 {
+            db.execute(
+                "INSERT INTO task_cycles(first_rev,task_id,completed_at_ms) VALUES(?1,?2,?3)",
+                params![next, key, now],
+            )?;
         }
     }
     Ok(())
@@ -35,19 +40,26 @@ pub(super) fn load(db: &Connection) -> Result<HashMap<String, Vec<TaskCycle>>> {
     let mut stmt = db.prepare(
         "SELECT t.project_id,c.task_id,c.started_at_ms,c.completed_at_ms,
          c.first_rev <= (SELECT revision FROM workspace_meta) AND
-         (c.completed_at_ms IS NOT NULL OR (t.stage<>'done' AND t.archived_at_ms IS NULL AND
-          NOT EXISTS(SELECT 1 FROM task_cycles n WHERE n.task_id=t.id AND n.first_rev>c.first_rev)))
+         (c.completed_at_ms IS NOT NULL OR (t.stage<>'done' AND t.archived_at_ms IS NULL))
          FROM task_cycles c JOIN tasks t ON t.id=c.task_id ORDER BY c.first_rev",
     )?;
     let mut rows = stmt.query([])?;
+    // Rows arrive in revision order. Once an open cycle appears there cannot
+    // be any later entry for that task. Avoid scanning history per open row.
+    let mut open = HashSet::new();
     while let Some(row) = rows.next()? {
-        if !row.get::<_, bool>(4)? {
+        let task_id: String = row.get(1)?;
+        let completed_at: Option<i64> = row.get(3)?;
+        if !row.get::<_, bool>(4)? || open.contains(&task_id) {
             return Err(Error::InvalidWorkspace);
         }
+        if completed_at.is_none() {
+            open.insert(task_id.clone());
+        }
         cycles.entry(row.get(0)?).or_default().push(TaskCycle {
-            task_id: row.get(1)?,
+            task_id,
             started_at: row.get(2)?,
-            completed_at: row.get(3)?,
+            completed_at,
         });
     }
     Ok(cycles)

@@ -120,6 +120,10 @@ pub enum TaskAction {
         link: super::GitLink,
         linked: bool,
     },
+    Retro {
+        project_id: Uuid,
+        action: super::RetroAction,
+    },
     Journal {
         project_id: Uuid,
         action: super::JournalAction,

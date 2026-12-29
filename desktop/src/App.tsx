@@ -309,8 +309,7 @@ export function App() {
           Reload
         </button>
       ) : captureProject ||
-        (panel &&
-          ["project", "create", "edit", "move", "view", "links", "workflow", "tool"].includes(panel.type)) ? (
+        (panel && ["project", "create", "edit", "move", "view", "links", "workflow"].includes(panel.type)) ? (
         <button type="submit">Retry</button>
       ) : (
         home && (
@@ -1021,6 +1020,7 @@ export function App() {
               current={project}
               task={recent?.task}
               add={add}
+              openDialog={openDialog}
               openBoard={() => go("Board")}
               openBacklog={() => go("Backlog")}
               sprint={<SprintStrip project={project} open={() => go("Sprint")} />}

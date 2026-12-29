@@ -27,6 +27,7 @@ const project = {
   git: { connected: false, links: [] },
   cycles: [],
   trackingSince: 1,
+  retrospectives: [],
   journal: [],
   versions: [],
   sprints: [],
@@ -48,6 +49,12 @@ const preview: Preview = {
   workSessions: 0,
   reviews: 0,
   reviewDrafts: 0,
+  versions: 0,
+  shipped: 0,
+  journalEntries: 0,
+  gitLinks: 0,
+  retrospectives: 0,
+  retrospectiveDrafts: 0,
 };
 
 function mount(handler: Parameters<typeof mockIPC>[0]) {
@@ -312,6 +319,44 @@ test("restore requires confirmation bound to a verified preview and supports can
   expect(await screen.findByRole("heading", { name: "Agility" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.getByRole("button", { name: /Recover previous/ })).toBeVisible();
+});
+
+test("restore compares archived history, saved drafts and shipped work before disconnecting Git", async () => {
+  const archived = {
+    ...project,
+    git: { connected: true, links: [] },
+    id: "other",
+    journal: [{ id: "entry", title: "Plan", category: "decision", body: "Pause" }],
+    versions: [{ release: { shipment: {} } }],
+    retrospectives: [{ completedAt: null }],
+  };
+  const handler = vi.fn((cmd: string) => {
+    if (cmd === "load_home") return { ...empty, archivedProjects: [archived] };
+    if (cmd === "preview_restore")
+      return {
+        ...preview,
+        versions: 4,
+        shipped: 2,
+        journalEntries: 8,
+        retrospectives: 3,
+        retrospectiveDrafts: 1,
+      };
+    if (cmd === "cancel_restore") return;
+    throw Error(cmd);
+  });
+  const user = mount(handler);
+  await user.click(await screen.findByRole("button", { name: "Restore backup" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/Reconnect them in Journal/)).toBeVisible();
+  await user.click(dialog.getByText(/Compare versions/));
+  const table = within(dialog.getByRole("table", { name: "Project history comparison" }));
+  expect(table.getByRole("cell", { name: "1 total, 1 shipped" })).toBeVisible();
+  expect(table.getByRole("cell", { name: "4 total, 2 shipped" })).toBeVisible();
+  expect(table.getByRole("cell", { name: "8" })).toBeVisible();
+  expect(table.getByRole("cell", { name: "3 total, 1 draft" })).toBeVisible();
+  expect(table.getByRole("cell", { name: "1 total, 1 draft" })).toBeVisible();
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(handler).toHaveBeenLastCalledWith("cancel_restore", { token: preview.token });
 });
 
 test("running outside Tauri never silently substitutes a browser database", () => {

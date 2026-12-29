@@ -534,6 +534,15 @@ header {
   color: var(--accent);
   background: var(--wash);
 }
+.backup-history summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.backup-history summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 .sheet .backup-project {
   overflow: hidden;
   text-overflow: ellipsis;

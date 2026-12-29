@@ -50,7 +50,7 @@ fn copies(root: &Path) -> Vec<PathBuf> {
             file.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("before-v14-")
+                .starts_with("before-v15-")
         })
         .collect()
 }
@@ -138,7 +138,7 @@ fn live_upgrade_keeps_private_data_and_the_first_unmodified_snapshot() {
         Error::PendingDraft
     );
     drop(store);
-    assert_eq!(version(&Connection::open(&live).unwrap()), 14);
+    assert_eq!(version(&Connection::open(&live).unwrap()), 15);
     let saved = copies(root);
     assert_eq!(saved.len(), 1);
     let original = Connection::open(&saved[0]).unwrap();
@@ -366,6 +366,7 @@ fn recent_workspace(path: &Path, schema: usize, portable: bool) {
         include_str!("../migrations/011_releases.sql"),
         include_str!("../migrations/012_journal.sql"),
         include_str!("../migrations/013_git.sql"),
+        include_str!("../migrations/014_cycles.sql"),
     ]
     .iter()
     .take(schema - 1)
@@ -399,7 +400,7 @@ fn recent_workspace(path: &Path, schema: usize, portable: bool) {
 }
 
 #[test]
-fn upgrading_the_latest_live_workspace_keeps_drafts_and_blocked_work_in_the_original_columns() {
+fn upgrading_a_schema_eight_workspace_keeps_drafts_and_blocked_work_in_the_original_columns() {
     let dir = tempdir().unwrap();
     let path = dir.path().join(LIVE);
     recent_workspace(&path, 8, false);
@@ -427,17 +428,77 @@ fn upgrading_the_latest_live_workspace_keeps_drafts_and_blocked_work_in_the_orig
     let before = copies(dir.path());
     assert_eq!(before.len(), 1);
     assert_eq!(version(&Connection::open(&before[0]).unwrap()), 8);
-    assert_eq!(version(&Connection::open(&path).unwrap()), 14);
+    assert_eq!(version(&Connection::open(&path).unwrap()), 15);
     let reopened = Store::open(dir.path()).unwrap();
     assert_eq!(reopened.home().unwrap().projects, home.projects);
     assert_eq!(copies(dir.path()), before);
 }
 
 #[test]
+fn phase_one_upgrade_keeps_custom_columns_and_starts_with_unknown_cycle_history() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join(LIVE);
+    recent_workspace(&path, 9, false);
+    let column = "780ea35e-e846-4cbf-be5e-dff75b4bea61";
+    let db = Connection::open(&path).unwrap();
+    for (i, c) in agility::domain::default_columns().iter().enumerate() {
+        db.execute(
+            "INSERT INTO workflow_columns SELECT id, ?1, ?1, ?2, NULL, ?3 FROM projects",
+            rusqlite::params![c.id, c.name, i as i64],
+        )
+        .unwrap();
+    }
+    db.execute(
+        "INSERT INTO workflow_columns SELECT id,?1,'testing','On device',2,5 FROM projects",
+        [column],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO task_columns SELECT id,project_id,?1 FROM tasks WHERE id=?2",
+        [column, ACTIVE],
+    )
+    .unwrap();
+    drop(db);
+
+    let store = Store::open(dir.path()).unwrap();
+    let home = store.home().unwrap();
+    let project = &home.projects[0];
+    let task = project.tasks.iter().find(|t| t.id == ACTIVE).unwrap();
+    assert_eq!(task.column_id.unwrap().to_string(), column);
+    assert_eq!(project.columns[5].limit, Some(2));
+    assert_eq!(
+        task.draft.as_ref().unwrap().fields.next_action,
+        "Unconfirmed"
+    );
+    assert_eq!(task.plan.estimate_minutes, Some(45));
+    assert_eq!(home.resume_id.as_deref(), Some(ACTIVE));
+    assert!(project.tracking_since > 15);
+    assert!(project.cycles.is_empty());
+    assert!(project.versions.is_empty() && project.retrospectives.is_empty());
+    assert!(project.journal.is_empty() && project.git.links.is_empty() && !project.git.connected);
+    drop(store);
+
+    let original = copies(dir.path());
+    assert_eq!(original.len(), 1);
+    let snapshot = Connection::open(&original[0]).unwrap();
+    assert_eq!(version(&snapshot), 9);
+    assert_eq!(
+        snapshot
+            .query_row("SELECT column_id FROM task_columns", [], |row| row
+                .get::<_, String>(0))
+            .unwrap(),
+        column
+    );
+    let reopened = Store::open(dir.path()).unwrap();
+    assert_eq!(reopened.home().unwrap().projects, home.projects);
+    assert_eq!(copies(dir.path()), original);
+}
+
+#[test]
 fn recent_backups_preserve_saved_views_and_source_files() {
     let tmp = tempdir().unwrap();
     let mut store = Store::open(&tmp.path().join("live")).unwrap();
-    for schema in 5..=13 {
+    for schema in 5..=14 {
         let path = tmp.path().join(format!("version-{schema}.agility"));
         recent_workspace(&path, schema, true);
         let bytes = fs::read(&path).unwrap();

@@ -82,6 +82,7 @@ export function snapshot(
         git: { connected: false, links: [] },
         cycles: [],
         trackingSince: now,
+        retrospectives: [],
         journal: [],
         versions: [],
         sprints: [],

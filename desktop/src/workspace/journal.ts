@@ -1,4 +1,5 @@
 import type { Project, Task } from "./client";
+import { outcomeNames as experimentNames, periodTitle } from "./retrospectives";
 import { fold } from "./search";
 import { outcomeLabels } from "./sprints";
 
@@ -12,6 +13,7 @@ export const sourceKinds = {
   ...journalKinds,
   session: "Session note",
   resume: "Task note",
+  retro: "Retrospective",
   review: "Sprint review",
   release: "Release",
 };
@@ -93,6 +95,21 @@ export function journalRows(project: Project) {
         ),
       });
     }
+  }
+  for (const r of project.retrospectives) {
+    if (r.completedAt === null) continue;
+    rows.push({
+      key: "retro-" + r.id,
+      category: "retro",
+      at: r.completedAt,
+      title: periodTitle(project, r.sprintId),
+      body: join(
+        r.outcome ? experimentNames[r.outcome] + " · " + r.previous : "",
+        r.worked && "Worked · " + r.worked,
+        r.friction && "Friction · " + r.friction,
+        "Next improvement · " + r.improvement,
+      ),
+    });
   }
   for (const version of project.versions) {
     const { review, shipment, warnings } = version.release;

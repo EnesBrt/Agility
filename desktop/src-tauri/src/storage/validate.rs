@@ -155,6 +155,9 @@ pub(super) fn database(db: &Connection, portable: bool) -> Result<usize> {
     if version >= 8 {
         super::dependencies::load(db)?;
     }
+    if version >= 15 {
+        super::retrospectives::load(db)?;
+    }
     if version >= 14 {
         super::cycles::load(db)?;
     }

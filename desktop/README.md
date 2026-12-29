@@ -110,7 +110,7 @@ Required work must be Done. All release checks must pass. Inspect open milestone
 
 Open **Journal** to search this project by words, task title or code. **New entry** records a decision, problem, solution or lesson. You can link it to a task, edit it or delete it later. The filter narrows the timeline by entry type. Search ignores case and accents.
 
-The timeline also reads nonempty session notes, the latest confirmed note for each task, closed sprint reviews and shipped releases. These stay with their original records. Correcting a session or clearing a task note updates the journal. Drafts stay private to their editors. A release date has no assumed shipping time. Journal entries and task links travel in backups.
+The timeline also reads nonempty session notes, the latest confirmed note for each task, closed sprint reviews, shipped releases and completed retrospectives. These stay with their original records. Correcting a session or clearing a task note updates the journal. Drafts stay private to their editors. A release date has no assumed shipping time. Journal entries and task links travel in backups.
 
 ### Connect a local Git repository
 
@@ -129,6 +129,12 @@ Select **7 days**, **28 days** or **84 days**, including today in your local cal
 - **Sprint progress** uses essential work and shows the total alongside it. Select a past sprint to see the results frozen at closing.
 - **Open work** shows the current board regardless of the selected dates. Select a blocker or debt item to inspect the task. Use **Technical debt** in the task editor to toggle the `debt` label. Labels like `tech-debt` and `technical debt` also count.
 
+### Reflect and pick the next task
+
+In **Insights → Retrospectives**, choose the whole project or a closed sprint. Review the last improvement and record how it went. For your first retrospective, Agility can bring forward a previous sprint’s **Next time** note. Write what helped or what got in the way, then pick one change to try. **Save draft** lets you continue later. **Finish retrospective** keeps a permanent record in Insights and Journal.
+
+Open **Suggest a task** from Home or Insights. Enter available minutes or use a preset. Agility excludes archived, completed and blocked work. Within your budget it favors the most recently active task, sprint commitments, board stage and priority. Each suggestion explains the fit. Use **Another suggestion** to compare options or **Show unestimated tasks** to review work with no known duration. **View task** opens the card and leaves focus and board position unchanged.
+
 ## Define what Done means
 
 1. Open **Projects** and choose the pencil beside a project. In **Definition of Done**, enter one check per line or choose **Use starter checks**. Leave the field empty to work without a project list.
@@ -140,16 +146,16 @@ Select **7 days**, **28 days** or **84 days**, including today in your local cal
 ## Back up and recover
 
 1. In **Settings**, save or discard unfinished notes, including drafts on archived work. Choose **Create backup** and pick a new `.agility` filename outside the app data folder. Wait for the verified save location before moving the file.
-2. On the destination computer, choose **Restore backup**. Compare the date, example project and totals for projects, tasks, sprints, logged sessions and reviews. Totals include saved drafts. The Reviews column shows how many are drafts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
+2. On the destination computer, choose **Restore backup**. Compare the date, example project and totals for projects, tasks, sprints, logged sessions and reviews. Expand **Compare versions, journal entries, Git links and retrospectives** for the additional totals. Journal counts include only manually written entries so that sessions and releases count once. Reviews and retrospectives include saved drafts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
 3. To undo a restore, open **Settings → Recover previous workspace**. Preview any dated copy, newest first. If a copy cannot be read, select an earlier one. If Agility finds the workspace file missing at startup, **Recovery history** opens the same list.
 
-Backups include board layouts and limits, task positions, dependencies and blockers, hierarchy, estimates, criteria, labels, saved views, sprint plans, session logs, reviews and drafts, project checklists, individual results, saved notes, archived work and references as text. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
+Backups include board layouts and limits, task positions, dependencies and blockers, hierarchy, estimates, criteria, labels, saved views, sprint plans, session logs, reviews and drafts, project checklists, individual results, saved notes, archived work and references as text. They also contain roadmap versions, release history, journal entries, task links to Git, cycle history and retrospectives including drafts. After any restore, reconnect local Git folders in **Journal → Git**. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
 
 ### Upgrading from an earlier version
 
-Agility v0.8.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v14-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.8.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v15-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
-Use v0.8.0 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
+Use v0.8.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
 ## Run locally
 
@@ -171,7 +177,7 @@ Run these commands inside `desktop/`.
 | --- | --- |
 | `npm run check` | Check formatting, run React tests, type-check, build the interface, run Rust formatting, Clippy and SQLite tests. |
 | `npm run check:dialogs` | Open a separate workspace for hands-on keyboard checks of the native file dialogs. |
-| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, individual checks, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, saved searches, planning, dependencies, custom columns, scrolling and limit warnings. Requires a graphical session. |
+| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, individual checks, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, saved searches, planning, dependencies, custom columns, scrolling, limit warnings, release planning, journal search, a moved Git folder, analytics, a retrospective draft and a suggestion. Requires a graphical session. |
 | `npm run package` | Build native packages for the host OS. Tauri places them under `src-tauri/target/release/bundle/` by default. |
 | `npm run package:windows` | Build the Windows NSIS installer on Windows. |
 | `npm run package:linux` | Build the Debian package on Linux. |

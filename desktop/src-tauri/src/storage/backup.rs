@@ -98,7 +98,8 @@ fn count(db: &Connection, sql: &str) -> Result<i64> {
 // Bind the typed SQLite values into the live database, never attach a selected file.
 pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> {
     target.execute_batch(
-        "DELETE FROM task_cycles; DELETE FROM cycle_origins;
+        "DELETE FROM retrospectives;
+        DELETE FROM task_cycles; DELETE FROM cycle_origins;
         DELETE FROM git_links; DELETE FROM local_repositories;
         DELETE FROM journal_entries;
         DELETE FROM shipped_tasks; DELETE FROM shipped_warnings; DELETE FROM shipped_sprints;
@@ -132,6 +133,7 @@ pub(super) fn copy_rows(source: &Connection, target: &Connection) -> Result<()> 
         ("work_sessions", 5),
         ("sprint_reviews", 4),
         ("resume_notes", 5),
+        ("retrospectives", 10),
         ("task_cycles", 4),
         ("cycle_origins", 2),
         ("git_links", 3),
@@ -279,6 +281,14 @@ impl Store {
                 &source,
                 "SELECT count(*) FROM sprint_reviews r JOIN sprints s ON s.id = r.sprint_id
                  WHERE s.ended_at_ms IS NULL",
+            )?,
+            versions: count(&source, "SELECT count(*) FROM product_versions")?,
+            shipped: count(&source, "SELECT count(*) FROM release_reviews WHERE shipped=1")?,
+            journal_entries: count(&source, "SELECT count(*) FROM journal_entries")?,
+            git_links: count(&source, "SELECT count(*) FROM git_links")?,
+            retrospectives: count(&source, "SELECT count(*) FROM retrospectives")?,
+            retrospective_drafts: count(
+                &source, "SELECT count(*) FROM retrospectives WHERE completed_at_ms IS NULL",
             )?,
         };
         self.preview = Some(Candidate {

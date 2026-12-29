@@ -264,6 +264,9 @@ fn apply_task(
             link,
             linked,
         } => super::git::link(db, project_id, link, linked)?,
+        TaskAction::Retro { project_id, action } => {
+            super::retrospectives::apply(db, project_id, action, next)?
+        }
         TaskAction::Journal { project_id, action } => {
             super::journal::apply(db, project_id, action)?
         }

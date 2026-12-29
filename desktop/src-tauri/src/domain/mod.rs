@@ -4,6 +4,7 @@ mod git;
 mod journal;
 mod planning;
 mod releases;
+mod retrospectives;
 mod roadmap;
 mod search;
 mod sprints;
@@ -16,6 +17,7 @@ pub use git::*;
 pub use journal::*;
 pub use planning::*;
 pub use releases::*;
+pub use retrospectives::*;
 pub use roadmap::*;
 pub use search::*;
 pub use sprints::*;
@@ -42,6 +44,7 @@ pub enum Error {
     InvalidRepository,
     MissingBranch,
     InvalidGitLink,
+    InvalidReflection,
     InvalidJournal,
     InvalidVersion,
     DuplicateVersion,
@@ -190,6 +193,7 @@ pub struct Project {
     pub name: String,
     pub goal: String,
     pub definition: Vec<String>,
+    pub retrospectives: Vec<Retrospective>,
     pub cycles: Vec<TaskCycle>,
     pub tracking_since: i64,
     pub git: ProjectGit,
@@ -236,6 +240,12 @@ pub struct Preview {
     pub work_sessions: i64,
     pub reviews: i64,
     pub review_drafts: i64,
+    pub versions: i64,
+    pub shipped: i64,
+    pub journal_entries: i64,
+    pub git_links: i64,
+    pub retrospectives: i64,
+    pub retrospective_drafts: i64,
 }
 
 pub fn now_ms() -> Result<i64> {

@@ -1,3 +1,5 @@
+import { SuggestTask } from "./Suggestions";
+import type { ToolDialog } from "./ProjectTools";
 import { RecentGit } from "./Git";
 import { useState, type ReactNode } from "react";
 import { checkProgress, countLabel } from "../workspace/view";
@@ -160,6 +162,7 @@ export function ProjectHome({
   task,
   add,
   openBoard,
+  openDialog,
   openBacklog,
   sprint,
   showAll,
@@ -174,6 +177,7 @@ export function ProjectHome({
   task?: Task;
   add: () => void;
   openBoard: () => void;
+  openDialog: (render: ToolDialog) => void;
   openBacklog: () => void;
   sprint: ReactNode;
   showAll: () => void;
@@ -304,9 +308,12 @@ export function ProjectHome({
       {sprint}
       <header className="board-title">
         <h2>Project board</h2>
-        <button onClick={openBoard}>
-          Open board <ArrowRight />
-        </button>
+        <div className="row-actions">
+          <SuggestTask project={current} inspect={inspect} openDialog={openDialog} />
+          <button onClick={openBoard}>
+            Open board <ArrowRight />
+          </button>
+        </div>
       </header>
       {children}
       {list.home.projects.length > 1 && (
@@ -428,9 +435,9 @@ export function Settings({
       <section>
         <h2>Backup and recovery</h2>
         <p>
-          Save a copy to move your workspace to another computer. Backups store archived work, saved notes,
-          sprint plans, session logs, reviews and review drafts in plain text. Keep them in a private
-          location.
+          Backups include your projects, archived work, notes, sessions, reviews, releases, journal,
+          retrospectives and Git links. Local repository folders stay on this device. Backups are unencrypted.
+          Keep them in a private location.
         </p>
         <div className="actions">
           <button className="primary" disabled={!!drafts.length} onClick={backup}>

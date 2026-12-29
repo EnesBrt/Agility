@@ -79,6 +79,11 @@ export function ReleaseDialog({
   const review = { date, summary: summary.trim(), risks: risks.trim(), checks: cleaned, omitted };
   const warn = !!(warnings.length || risks.trim());
   const remaining = checks.filter((c) => c.status !== "passed");
+  const failed = remaining.filter((c) => c.status === "failed").length;
+  const pendingCount = remaining.length - failed;
+  const toResolve = [failed && failed + " failed", pendingCount && pendingCount + " pending"]
+    .filter(Boolean)
+    .join(" and ");
   const canShip =
     !invalid &&
     !!date &&
@@ -196,8 +201,7 @@ export function ReleaseDialog({
             {invalid && <p className="hint">Give each check a distinct name.</p>}
             {!!remaining.length && (
               <p className="hint" role="status">
-                Resolve {remaining.filter((c) => c.status === "failed").length} failed and{" "}
-                {remaining.filter((c) => c.status === "pending").length} pending checks before shipping.
+                Resolve {toResolve} {remaining.length === 1 ? "check" : "checks"} before shipping.
               </p>
             )}
             <h4>Outstanding risks</h4>

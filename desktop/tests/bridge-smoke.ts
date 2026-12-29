@@ -166,7 +166,7 @@ async function checkPickers() {
       );
     } else {
       await waitForFocus("Cancel", "Preview");
-      const rows = document.querySelectorAll(".summary tbody tr");
+      const rows = document.querySelectorAll('.summary[aria-label="Workspace comparison"] tbody tr');
       check(
         rows.length === 2 &&
           rows[0]?.querySelector("td")?.textContent === rows[1]?.querySelector("td")?.textContent,
@@ -175,6 +175,14 @@ async function checkPickers() {
       const cells = (row: Element) =>
         Array.from(row.querySelectorAll("td"), (cell) => cell.textContent).join("|");
       check(cells(rows[0]!) === cells(rows[1]!), "Restored totals differ");
+      const details = document.querySelector<HTMLDetailsElement>(".backup-history");
+      check(details, "Missing project history in preview");
+      details.open = true;
+      const history = details.querySelectorAll("tbody tr");
+      check(
+        history.length === 2 && cells(history[0]!) === cells(history[1]!),
+        "Project history totals differ",
+      );
       check(
         document.querySelector(".backup-project")?.textContent?.includes("Agility"),
         "Unexpected backup project",
@@ -549,6 +557,19 @@ async function scenario(initial: Home) {
       () => document.querySelector(".journal-list")?.textContent?.includes("Store offline") === true,
       "entry not saved",
     );
+    await click("Insights", ".rail");
+    await click("Retrospectives", ".insights");
+    await click("New retrospective", ".insights");
+    await until(() => !!document.querySelector(".retro-form textarea"), "retrospective editor missing");
+    check(
+      document.querySelector(".previous-experiment")?.textContent?.includes("Try a second device"),
+      "previous improvement was lost",
+    );
+    fireEvent.input(document.querySelector(".retro-form textarea")!, {
+      target: { value: "Keyboard recovery" },
+    });
+    await click("Save draft", ".retro-form");
+    await until(() => !!button("Continue retrospective", ".insights"), "retrospective draft not saved");
     await workspace.appearance("light");
     return;
   }
@@ -736,6 +757,40 @@ async function scenario(initial: Home) {
   check(
     document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
     "insights overflow",
+  );
+  await click("Retrospectives", ".insights");
+  await click("Continue retrospective", ".insights");
+  await until(() => !!document.querySelector(".retro-form textarea"), "draft missing after restart");
+  const reflections = document.querySelectorAll<HTMLTextAreaElement>(".retro-form textarea");
+  check(reflections[0]?.value === "Keyboard recovery", "draft changed after restart");
+  fireEvent.change(document.querySelector(".previous-experiment select")!, { target: { value: "mixed" } });
+  fireEvent.input(reflections[2]!, { target: { value: "Check a clean restore" } });
+  await click("Finish retrospective", ".retro-form");
+  await until(
+    () => document.querySelector(".retro-history")?.textContent?.includes("Check a clean restore") === true,
+    "reflection missing",
+  );
+  const beforeSuggest = await workspace.load();
+  await click("Suggest a task", ".insights");
+  await click("60 min", ".suggestion");
+  await click("Show unestimated tasks (1)", ".suggestion");
+  await until(
+    () => document.querySelector(".suggested-task")?.textContent?.includes("AG-2") === true,
+    "wrong suggested task",
+  );
+  check(!document.querySelector(".suggested-task")?.textContent?.includes("AG-3"), "blocked task suggested");
+  await click("View task", ".suggestion");
+  await until(
+    () => document.querySelector(".sheet h2")?.textContent?.includes("AG-2") === true,
+    "suggestion did not open task",
+  );
+  document.querySelector<HTMLButtonElement>('.sheet [aria-label="Close"]')!.click();
+  await until(() => !document.querySelector(".sheet"), "suggestion stayed open");
+  const afterSuggest = await workspace.load();
+  check(
+    beforeSuggest.version.revision === afterSuggest.version.revision &&
+      beforeSuggest.focusId === afterSuggest.focusId,
+    "suggestion changed focus or committed work",
   );
   if (SMOKE_PICKERS) await checkPickers();
   await workspace.appearance("system");

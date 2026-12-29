@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 import type { GitLink, ProjectGit, RepositoryView } from "./git";
+import type { Retrospective, RetroAction } from "./retrospectives";
 import type { JournalAction, JournalEntry } from "./journal";
 import type { ProductVersion, RoadmapAction } from "./roadmap";
 
@@ -90,6 +91,7 @@ export interface Task extends Details {
 }
 
 export type TaskAction =
+  | { type: "retro"; projectId: string; action: RetroAction }
   | { type: "gitLink"; projectId: string; link: GitLink; linked: boolean }
   | { type: "journal"; projectId: string; action: JournalAction }
   | { type: "roadmap"; projectId: string; action: RoadmapAction }
@@ -164,6 +166,7 @@ export type SprintAction =
 
 export type TaskCycle = { taskId: string; startedAt: number | null; completedAt: number | null };
 export interface Project {
+  retrospectives: Retrospective[];
   cycles: TaskCycle[];
   trackingSince: number;
   columns: BoardColumn[];
@@ -215,6 +218,12 @@ export interface Preview {
   workSessions: number;
   reviews: number;
   reviewDrafts: number;
+  versions: number;
+  shipped: number;
+  journalEntries: number;
+  gitLinks: number;
+  retrospectives: number;
+  retrospectiveDrafts: number;
 }
 
 export type ProjectInput = Pick<Project, "name" | "goal"> & { id?: string; definition?: string[] };
@@ -277,6 +286,8 @@ const messages: Record<string, string> = {
   invalidRepository: "Couldn’t read the repository. Choose the root folder of a local Git working tree.",
   missingBranch: "This branch is no longer available. Return to the current branch or choose a folder.",
   invalidGitLink: "Choose a local branch or a commit from the repository.",
+  invalidReflection:
+    "Review the last improvement, record what worked or got in the way and choose one next change.",
   invalidJournal: "Enter a journal title and choose a task in this project.",
   invalidVersion: "Use a version name, a valid target date and distinct goals and milestones.",
   duplicateVersion: "A version already has this name in this project.",
