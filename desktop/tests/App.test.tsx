@@ -179,7 +179,7 @@ test("canceling an edit keeps the original project and sends no mutation", async
   await user.type(field, " renamed");
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(screen.getByRole("button", { name: "Open Agility" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Open AG Agility Ship the app 0 open tasks" })).toBeVisible();
   expect(handler).toHaveBeenCalledTimes(1);
 });
 

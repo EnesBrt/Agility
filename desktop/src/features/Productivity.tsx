@@ -132,6 +132,14 @@ export function Shortcuts(dialog: DialogProps) {
         ["Keyboard shortcuts", "?"],
       ],
     ],
+    [
+      "In the sidebar",
+      [
+        ["Move focus", "↑ / ↓"],
+        ["First or last", "Home / End"],
+        ["Open page", "Enter"],
+      ],
+    ],
     ["Go to", pageKeys.map((page, index) => [page, modifier, String(index + 1)])],
     [
       "On a card or row",

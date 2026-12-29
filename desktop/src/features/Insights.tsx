@@ -36,7 +36,7 @@ function CompletionChart({
             key={b.start}
             aria-pressed={chosen === b}
             onClick={() => setSelected(b.start)}
-            aria-label={
+            aria-description={
               b.period +
               " · " +
               (b.tracked ? b.changes.length + " completed" : "Not tracked") +
@@ -200,7 +200,7 @@ export function Insights({ project, inspect, openDialog }: ProjectTools) {
   return (
     <section className="page product-page insights">
       <div className="page-head">
-        <h1>Insights</h1>
+        <h1 tabIndex={-1}>Insights</h1>
         <SuggestTask project={project} inspect={inspect} openDialog={openDialog} />
       </div>
       <div className="tool-line insights-toolbar">
@@ -230,21 +230,27 @@ export function Insights({ project, inspect, openDialog }: ProjectTools) {
             <div>
               <dt>Throughput</dt>
               <dd>{report.completions}</dd>
-              <small>Completions in {range} days</small>
+              <dd>
+                <small>Completions in {range} days</small>
+              </dd>
             </div>
             <div>
               <dt>Median cycle time</dt>
               <dd>{cycleText(report.median)}</dd>
-              <small>
-                {report.measured ? "Elapsed · " + report.measured + " measured" : "No measured cycles"}
-              </small>
+              <dd>
+                <small>
+                  {report.measured ? "Elapsed · " + report.measured + " measured" : "No measured cycles"}
+                </small>
+              </dd>
             </div>
             <div>
               <dt>Logged sessions</dt>
               <dd>{report.sessions}</dd>
-              <small>
-                Across {report.sessionDays} {report.sessionDays === 1 ? "day" : "days"}
-              </small>
+              <dd>
+                <small>
+                  Across {report.sessionDays} {report.sessionDays === 1 ? "day" : "days"}
+                </small>
+              </dd>
             </div>
           </dl>
           <p className="tool-muted time-note">

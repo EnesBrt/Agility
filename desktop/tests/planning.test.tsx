@@ -57,7 +57,7 @@ test("add a story in context, open it from its epic and return to the same paren
   const writes = vi.fn().mockResolvedValue(snapshot([epic, story], "2"));
   const user = mount(snapshot([epic]), writes);
   await user.click(await findButton("Board"));
-  await user.click(button(/AG-1, Access/));
+  await user.click(button(/AG-1 Access/));
   await user.click(button("Add story"));
   expect(screen.getByRole("dialog")).toHaveAccessibleName("New user story");
   expect(screen.getByLabelText("Level")).toHaveValue("story");
@@ -98,7 +98,7 @@ test("accepting a criterion updates that result while completed and archived chi
   const writes = vi.fn().mockResolvedValue(snapshot([epic, next, sub, hidden], "2"));
   const user = mount(before, writes);
   await user.click(await findButton("Backlog"));
-  await user.click(button(/AG-2, Use the keyboard/));
+  await user.click(button(/AG-2 Use the keyboard/));
   const sheet = within(screen.getByRole("dialog"));
   expect(sheet.getByText("Subtasks · 1 of 1 done · 1 archived")).toBeVisible();
   await user.click(sheet.getByLabelText("Open with Enter"));
@@ -119,6 +119,6 @@ test("accepting a criterion updates that result while completed and archived chi
   ]);
   await user.keyboard("{Escape}");
   await user.type(screen.getByRole("searchbox"), "user story Escape");
-  expect(button(/AG-2, Use the keyboard/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: /AG-1, Access/ })).toBeNull();
+  expect(button(/AG-2 Use the keyboard/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /AG-1 Access/ })).toBeNull();
 });

@@ -13,9 +13,7 @@ import { cleanSearch, searchTasks, uniqueLabels } from "../workspace/search";
 import { columnName, label, stageNames } from "../workspace/view";
 import { Sheet, type DialogProps } from "./Dialog";
 import { BlockMark } from "./Dependencies";
-import { blockText } from "../workspace/dependencies";
 import { PlanSummary } from "./Planning";
-import { planText } from "../workspace/planning";
 import { Labels } from "./Labels";
 import { StageLabel } from "./Board";
 
@@ -80,7 +78,7 @@ export function SearchPage({
   return (
     <div className="page finder">
       <div className="page-head">
-        <h1>Search tasks</h1>
+        <h1 tabIndex={-1}>Search tasks</h1>
         <div className="view-actions">
           {home.views.length > 0 && (
             <select
@@ -245,19 +243,6 @@ export function SearchPage({
             key={task.id}
             id={"task-" + task.id}
             className="search-result"
-            aria-label={[
-              task.code,
-              task.title,
-              project.name,
-              label(task.kind),
-              label(task.priority) + " priority",
-              task.archived ? "Archived" : columnName(project, task),
-              blockText(project, task),
-              planText(task),
-              ...task.labels,
-            ]
-              .filter(Boolean)
-              .join(", ")}
             onClick={() => inspect(task)}
             aria-keyshortcuts={task.archived ? undefined : "M"}
             onKeyDown={(event) => {
@@ -273,16 +258,15 @@ export function SearchPage({
               }
             }}
           >
-            <span className="task-code">{task.code}</span>
+            <span className="task-code">{task.code}</span>{" "}
             <span className="search-summary">
-              <strong>{task.title}</strong>
+              <strong>{task.title}</strong>{" "}
               <span>
                 {project.name} · {label(task.kind)} · {label(task.priority)} priority
-              </span>
-              <BlockMark project={project} task={task} />
-              <PlanSummary task={task} />
+              </span>{" "}
+              <BlockMark project={project} task={task} /> <PlanSummary task={task} />{" "}
               <Labels labels={task.labels} limit={4} />
-            </span>
+            </span>{" "}
             {task.archived ? (
               <span>Archived</span>
             ) : (

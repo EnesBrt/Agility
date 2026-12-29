@@ -19,7 +19,7 @@ export function Roadmap({ project, inspect, openDialog }: ProjectTools) {
   return (
     <section className="page product-page">
       <div className="page-head">
-        <h1>Roadmap</h1>
+        <h1 tabIndex={-1}>Roadmap</h1>
         <button className="primary" onClick={() => edit()}>
           <Plus />
           New version

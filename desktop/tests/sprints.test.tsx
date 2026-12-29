@@ -178,15 +178,15 @@ test("the board and backlog show sprint roles, and a focused card can move from 
   const user = mount(home, writes);
   expect(await findButton("Sprint 1, Make offline search usable, 0 of 1 essential task done")).toBeVisible();
   await user.click(button("Board"));
-  expect(button(/AG-1, Search,.*Sprint 1 · Essential/)).toBeVisible();
-  expect(button(/AG-2, Export,.*Sprint 1 · Optional/)).toBeVisible();
-  expect(button(/AG-3,/)).not.toHaveAccessibleName(/Sprint/);
+  expect(button(/AG-1 Search.*Sprint 1 · Essential/)).toBeVisible();
+  expect(button(/AG-2 Export.*Sprint 1 · Optional/)).toBeVisible();
+  expect(button(/AG-3/)).not.toHaveAccessibleName(/Sprint/);
   await user.click(button("Backlog"));
-  await user.click(button(/AG-2, Export,.*Sprint 1 · Optional/));
+  await user.click(button(/AG-2 Export.*Sprint 1 · Optional/));
   expect(screen.getByRole("dialog")).toHaveTextContent("Sprint 1 · Optional");
   await user.keyboard("{Escape}");
   await user.click(button("Sprint"));
-  const item = button(/AG-1, Search, In Progress/);
+  const item = button(/AG-1 Search In Progress/);
   item.focus();
   await user.keyboard("m");
   expect(await screen.findByLabelText("Column")).toBeVisible();
@@ -301,13 +301,13 @@ test("Sprint follows the project on Home and stays open when the user switches p
     .mockResolvedValueOnce(home);
   const user = mount(home, writes);
   await user.click(await findButton(/Sprint 1, Make offline/));
-  expect(await findButton(/BO-1, Search, In Progress/)).toBeVisible();
+  expect(await findButton(/BO-1 Search In Progress/)).toBeVisible();
   expect(writes.mock.calls[0]).toMatchObject(["open_project", { id: recent.id }]);
   await user.click(button(/Switch project, current project Books/));
   await user.click(await findButton("Agility"));
   expect(await screen.findByRole("heading", { name: "Plan your first sprint" })).toBeVisible();
   expect(button("Sprint")).toHaveAttribute("aria-current", "page");
-  expect(button(/AG-2, Export/)).toBeVisible();
+  expect(button(/AG-2 Export/)).toBeVisible();
   expect(screen.queryByText(goal)).toBeNull();
   expect(writes.mock.calls[1]).toMatchObject(["open_project", { id: projectId }]);
 });
@@ -321,7 +321,7 @@ test("capturing a task from a draft keeps it in Backlog until explicitly selecte
   await user.type(screen.getByLabelText("Title"), "Search{Enter}");
   expect(await screen.findByText(/AG-1 added to Backlog/)).toHaveTextContent("Edit the plan to include it.");
   await waitFor(() => expect(screen.getByRole("heading", { name: goal })).toHaveFocus());
-  expect(screen.queryByRole("button", { name: /AG-1, Search/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /AG-1 Search/ })).toBeNull();
   await user.click(button("Continue planning"));
   expect(screen.getByLabelText("Include AG-1 Search")).not.toBeChecked();
   expect(writes).toHaveBeenCalledTimes(1);
@@ -333,7 +333,7 @@ test("archiving the last essential task warns first and never shows a finished s
   const writes = vi.fn().mockResolvedValueOnce(removed);
   const user = mount(board([search, other], active), writes);
   await user.click(await findButton("Sprint"));
-  await user.click(button(/AG-1, Search/));
+  await user.click(button(/AG-1 Search/));
   await user.click(button("Archive"));
   expect(screen.getByRole("dialog")).toHaveTextContent("will leave the board and the active sprint");
   await user.click(button("Cancel"));
@@ -342,7 +342,7 @@ test("archiving the last essential task warns first and never shows a finished s
   await user.click(button("Archive task"));
   expect(await screen.findByText("Choose an essential task to work toward this goal.")).toBeVisible();
   expect(screen.queryByRole("progressbar")).toBeNull();
-  await waitFor(() => expect(button(/AG-2, Export/)).toHaveFocus());
+  await waitFor(() => expect(button(/AG-2 Export/)).toHaveFocus());
   expect(writes.mock.calls[0]).toMatchObject([
     "task_action",
     { action: { type: "archive", id: search.id, archived: true } },
@@ -404,7 +404,7 @@ test("reaching and exceeding a session target never closes a sprint or changes a
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Log session" }));
   expect(await screen.findByText(/2 sessions logged · Target 1/)).toBeVisible();
   expect(screen.getByText("Target reached")).toBeVisible();
-  expect(button(/AG-1, Search, Backlog/)).toBeVisible();
+  expect(button(/AG-1 Search Backlog/)).toBeVisible();
   expect(writes).toHaveBeenCalledTimes(1);
   expect(writes.mock.calls[0]?.[1].action).toEqual({
     type: "logSession",
@@ -596,7 +596,7 @@ test("save a review without an outcome, return via Home and finish it after a fa
     assessment: partial,
     end: false,
   });
-  expect(button(/AG-1, Search, Backlog/)).toBeVisible();
+  expect(button(/AG-1 Search Backlog/)).toBeVisible();
   await user.click(button("Home"));
   await user.click(button(/Sprint 1,.*Review draft/));
   await user.click(button("Continue review"));

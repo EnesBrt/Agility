@@ -26,7 +26,6 @@ import {
 import { checkProgress, columnName } from "../workspace/view";
 import { StageLabel } from "./Board";
 import { BlockMark } from "./Dependencies";
-import { blockText } from "../workspace/dependencies";
 import { CheckCount } from "./Checks";
 import { SessionLog } from "./WorkSessions";
 import { ReviewNotes } from "./SprintReview";
@@ -101,13 +100,6 @@ function TaskList({
           id={"task-" + task.id}
           className="sprint-task"
           onClick={() => onOpen(task)}
-          aria-label={[
-            task.code,
-            task.title,
-            columnName(project, task),
-            ...(blockText(project, task) ? [blockText(project, task)] : []),
-            ...(task.checks.length ? [checkProgress(task).text] : []),
-          ].join(", ")}
           aria-keyshortcuts="M"
           onKeyDown={(event) => {
             if (event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -116,13 +108,13 @@ function TaskList({
             }
           }}
         >
-          <small>{task.code}</small>
+          <small>{task.code}</small>{" "}
           <strong>
-            {task.title}
-            <BlockMark task={task} project={project} />
+            {task.title} <BlockMark task={task} project={project} />
             <CheckCount task={task} />
-          </strong>
-          <StageLabel stage={task.stage} name={columnName(project, task)} />
+          </strong>{" "}
+          <StageLabel stage={task.stage} name={columnName(project, task)} />{" "}
+          {task.checks.length > 0 && <span className="sr-only">{checkProgress(task).text}</span>}
           <ArrowRight aria-hidden />
         </button>
       ))}
@@ -190,8 +182,7 @@ function PastSprint({ sprint, tasks }: { sprint: Sprint; tasks: Map<string, Task
       <SessionLog sprint={sprint} />
       {rows.map(({ task, title, stage, optional, columnAtEnd }) => (
         <div className="past-task" key={task.id}>
-          <small>{task.code}</small>
-          <span>{title}</span>
+          <small>{task.code}</small> <span>{title}</span>
           <small>{optional ? "Optional" : "Essential"}</small>
           <StageLabel stage={stage} name={columnAtEnd} />
         </div>

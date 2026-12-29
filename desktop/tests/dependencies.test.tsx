@@ -19,9 +19,9 @@ test("show dependency chains in both directions and prevent cycles in the picker
   const writes = vi.fn();
   const user = mount(before, writes);
   await user.click(await findButton("Board"));
-  expect(button(/AG-2, Export/)).toHaveTextContent("Blocked · AG-1 · Search");
-  expect(button(/AG-3, Search shortcuts/)).toHaveTextContent("Blocked · Device unavailable +1");
-  await user.click(button(/AG-1, Search/));
+  expect(button(/AG-2 Export/)).toHaveTextContent("Blocked · AG-1 · Search");
+  expect(button(/AG-3 Search shortcuts/)).toHaveTextContent("Blocked · Device unavailable +1");
+  await user.click(button(/AG-1 Search/));
   await user.click(button(/AG-2 · Export.*Ready after this/));
   expect(screen.getByText("Other blockers")).toBeVisible();
   await user.click(button(/AG-1 · Search.*Backlog/));
@@ -47,7 +47,7 @@ test("save a manual blocker alongside a dependency and clear only the manual rea
     .mockResolvedValueOnce(after);
   const user = mount(before, writes);
   await user.click(await findButton("Backlog"));
-  await user.click(button(/AG-3, Search shortcuts/));
+  await user.click(button(/AG-3 Search shortcuts/));
   await user.click(button("Dependencies and blockers"));
   await user.type(screen.getByLabelText("Find a prerequisite"), "export");
   await user.click(button(/AG-2 · Export/));
@@ -107,7 +107,7 @@ test("saved availability filters respond to a completed prerequisite without mov
   const user = mount(before, writes);
   await user.click(await findButton("Search"));
   await user.selectOptions(screen.getByRole("combobox", { name: "Availability" }), "blocked");
-  expect(button(/AG-2 Export|AG-2, Export/)).toBeVisible();
+  expect(button(/AG-2 Export/)).toBeVisible();
   expect(screen.queryByRole("button", { name: /^AG-1/ })).toBeNull();
   await user.selectOptions(screen.getByRole("combobox", { name: "Availability" }), "available");
   expect(screen.queryByRole("button", { name: /^AG-2/ })).toBeNull();

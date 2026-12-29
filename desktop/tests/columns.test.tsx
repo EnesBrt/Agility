@@ -96,7 +96,7 @@ test("an adjacent same-stage column is its own destination and only lists its ow
   const writes = vi.fn().mockResolvedValue(after);
   const user = mount(before, writes);
   await user.click(await findButton("Board"));
-  const card = button(/^AG-1, Search,/);
+  const card = button(/^AG-1 Search/);
   card.focus();
   await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
   expect(screen.getByRole("dialog")).toHaveTextContent("Triage · 2 tasks");
@@ -115,7 +115,7 @@ test("an adjacent same-stage column is its own destination and only lists its ow
   expect(writes).not.toHaveBeenCalled();
   await user.click(button("Move task"));
   await user.click(button("Allow this change"));
-  await waitFor(() => expect(button(/^AG-1, Search,.*Triage/)).toHaveFocus());
+  await waitFor(() => expect(button(/^AG-1 Search.*Triage/)).toHaveFocus());
   expect(writes.mock.calls[0]?.[1].action).toEqual({
     type: "move",
     id: search.id,
@@ -126,8 +126,8 @@ test("an adjacent same-stage column is its own destination and only lists its ow
   });
   await user.click(button("Backlog"));
   await user.type(screen.getByLabelText("Find tasks"), "triage");
-  expect(button(/^AG-2, Export,/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: /^AG-3,/ })).toBeNull();
+  expect(button(/^AG-2 Export/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^AG-3/ })).toBeNull();
 });
 
 test("quick capture checks the destination limit without losing the idea or unfinished checklist", async () => {
@@ -172,7 +172,7 @@ test("limit approval stays separate from blocked-work and focus confirmations", 
     .mockResolvedValue(after);
   const user = mount(before, writes);
   await user.click(await findButton("Board"));
-  button(/^AG-2, Export,/).focus();
+  button(/^AG-2 Export/).focus();
   await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
   expect(writes).not.toHaveBeenCalled();
   await user.click(button("Allow this change"));
@@ -212,20 +212,24 @@ test("wide boards update both arrows immediately even when the webview delays sc
   fireEvent.scroll(grid);
   const left = button("Scroll board left");
   const right = button("Scroll board right");
-  expect(left).toBeDisabled();
-  expect(right).toBeEnabled();
+  expect(left).toHaveAttribute("aria-disabled", "true");
+  expect(right).toHaveAttribute("aria-disabled", "false");
   // jsdom updates scrollLeft but does not dispatch native scroll events.
   await user.click(right);
   expect(grid.scrollLeft).toBe(200);
-  expect(left).toBeEnabled();
+  expect(left).toHaveAttribute("aria-disabled", "false");
   await user.click(right);
   expect(grid.scrollLeft).toBe(400);
-  expect(right).toBeDisabled();
-  await user.click(left);
+  expect(right).toHaveAttribute("aria-disabled", "true");
+  expect(right).toHaveFocus();
+  await user.keyboard("{Enter}{ArrowRight}");
+  expect(grid.scrollLeft).toBe(400);
+  await user.keyboard("{ArrowLeft}");
+  expect(right).toHaveFocus();
   expect(grid.scrollLeft).toBe(200);
-  expect(right).toBeEnabled();
+  expect(right).toHaveAttribute("aria-disabled", "false");
   grid.scrollLeft = 0;
   fireEvent.scroll(grid);
-  expect(left).toBeDisabled();
+  expect(left).toHaveAttribute("aria-disabled", "true");
   expect(writes).not.toHaveBeenCalled();
 });

@@ -55,6 +55,38 @@ async function click(label: string, scope?: string) {
 // limit warning must keep the selected destination and the database unchanged.
 async function checkWorkflow(secondId: string, thirdId: string) {
   await click("Board", ".rail");
+  await until(
+    () =>
+      document.querySelector("main")?.getAttribute("aria-label") === "Board" &&
+      !!document.querySelector(".board-tools .column-nav"),
+    "no scroll controls for the five-column board",
+  );
+  const standardBoard = document.querySelector<HTMLElement>(".board")!;
+  check(
+    document.documentElement.scrollWidth <= window.innerWidth + 1 &&
+      standardBoard.scrollWidth > standardBoard.clientWidth,
+    "Unexpected widths (window, page, board, columns) " +
+      [
+        window.innerWidth,
+        document.documentElement.scrollWidth,
+        standardBoard.clientWidth,
+        standardBoard.scrollWidth,
+      ].join(", "),
+  );
+  check(
+    standardBoard.querySelectorAll(".lane h2").length === 5 &&
+      (standardBoard.querySelector(".lane")?.clientWidth ?? 0) >= 160,
+    "board lost column headings or card width",
+  );
+  const right = document.querySelector<HTMLButtonElement>('.board-tools [aria-label="Scroll board right"]')!;
+  right.click();
+  await until(
+    () => !!document.querySelector('.board-tools [aria-label="Scroll board left"][aria-disabled="false"]'),
+    "could not return to the first three columns",
+  );
+  check(standardBoard.scrollLeft > 0, "five-column board did not pan");
+  document.querySelector<HTMLButtonElement>('.board-tools [aria-label="Scroll board left"]')!.click();
+  check(standardBoard.scrollLeft <= 1, "five-column board did not return to Backlog");
   await click("Customize board", ".board-actions");
   await click("Add column", ".workflow-form");
   await until(() => document.querySelectorAll(".column-editor").length === 6, "new column missing");
@@ -70,11 +102,11 @@ async function checkWorkflow(secondId: string, thirdId: string) {
   const key = document.querySelector<HTMLElement>(selector)!.dataset.column;
   check(key && key !== "backlog", "missing custom column identity");
   const grid = document.querySelector<HTMLElement>(".board.extended")!;
-  const forward = '[aria-label="Scroll board right"]:enabled';
+  const forward = '[aria-label="Scroll board right"][aria-disabled="false"]';
   await until(() => !!document.querySelector(forward), "missing scroll controls");
   document.querySelector<HTMLButtonElement>(forward)!.click();
   check(grid.scrollLeft > 0, "board did not scroll right");
-  const back = '[aria-label="Scroll board left"]:enabled';
+  const back = '[aria-label="Scroll board left"][aria-disabled="false"]';
   await until(() => !!document.querySelector(back), "no way back to first column");
   document.querySelector<HTMLButtonElement>(back)!.click();
   check(grid.scrollLeft <= 1, "board did not scroll left");
@@ -740,7 +772,7 @@ async function scenario(initial: Home) {
   await click("Insights", ".rail");
   await click("84 days", ".period-controls");
   await until(() => document.querySelectorAll(".trend-bars button").length === 12, "weekly trend missing");
-  const totals = document.querySelectorAll(".report-totals dd");
+  const totals = document.querySelectorAll(".report-totals dd:first-of-type");
   check(
     totals[0]?.textContent === "1" && totals[1]?.textContent !== "—" && totals[2]?.textContent === "1",
     "incorrect throughput, cycle or logged work",

@@ -47,7 +47,37 @@ export function Navigation({
   shortcuts: () => void;
 }) {
   return (
-    <nav className="rail" aria-label="Workspace" inert={busy}>
+    <nav
+      className="rail"
+      aria-label="Workspace"
+      inert={busy}
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented)
+          return;
+        const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+        const index = buttons.findIndex((button) => button === event.target);
+        if (index < 0) return;
+        let next: number;
+        switch (event.key) {
+          case "Home":
+            next = 0;
+            break;
+          case "End":
+            next = buttons.length - 1;
+            break;
+          case "ArrowUp":
+            next = (index + buttons.length - 1) % buttons.length;
+            break;
+          case "ArrowDown":
+            next = (index + 1) % buttons.length;
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+        buttons[next]?.focus();
+      }}
+    >
       <img className="mark" src="/sapphire-bird.png" alt="Agility" draggable={false} />
       {[...pageKeys, "Settings" as const].map((name, index) => {
         const Icon = pages[name];
@@ -116,7 +146,7 @@ export function Toolbar({
             isDisabled={busy}
           >
             <strong>{project.name}</strong>
-            <CaretDown />
+            <CaretDown aria-hidden />
           </Button>
           <Popover className="popover" placement="bottom start">
             <Dialog aria-label="Switch project">
@@ -153,7 +183,7 @@ export function Toolbar({
         <strong>Agility</strong>
       )}
       <span className="section-name">{page}</span>
-      <small role="status" className={show && !notice ? "save-state" : "save-state full"}>
+      <small role="status" aria-atomic="true" className={show && !notice ? "save-state" : "save-state full"}>
         {!busy && !failed && <CheckCircle weight="fill" aria-hidden />}
         {busy ? "Working…" : failed ? "Check workspace" : notice || "Saved locally"}
       </small>

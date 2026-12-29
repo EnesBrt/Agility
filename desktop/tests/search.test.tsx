@@ -180,7 +180,7 @@ test("archived project views stay scoped and label edits can clear the last labe
   expect(screen.queryByRole("button", { name: /AT-1/ })).toBeNull();
   await user.click(button("Backlog"));
   await user.type(screen.getByRole("searchbox"), "release");
-  await user.click(button(/AG-2, Café timer/));
+  await user.click(button(/AG-2 Café timer/));
   await user.click(button("Edit task"));
   const field = screen.getByLabelText("Labels (optional)");
   expect(field).toHaveValue("Release, UI");

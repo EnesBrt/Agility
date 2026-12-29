@@ -64,7 +64,7 @@ test("quick capture preserves the current filter and Cancel preserves a partiall
   await user.type(screen.getByLabelText("Title"), "Export{Enter}");
   await waitFor(() => expect(field).toHaveFocus());
   expect(field).toHaveValue("Search");
-  expect(screen.queryByRole("button", { name: /AG-2, Export/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /AG-2 Export/ })).toBeNull();
   expect(writes.mock.calls[0]?.[1].action.projectId).toBe(projectId);
   await user.click(button("New task"));
   await user.type(screen.getByLabelText("Title"), "Keep this title");

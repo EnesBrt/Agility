@@ -30,29 +30,30 @@
   border: 1px solid var(--rule);
   border-radius: 50%;
 }
-.column-nav button:disabled {
+.column-nav button[aria-disabled="true"] {
+  cursor: default;
   color: var(--muted);
   opacity: 0.45;
 }
 .board-title + .column-nav {
   margin: -0.5rem var(--gutter) 0.9rem auto;
 }
-.board.extended {
+.board {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scroll-padding-inline: 1rem;
 }
-.lane h3 {
+.lane :is(h2, h3) {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
-.lane h3 .stage {
+.lane :is(h2, h3) .stage {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.lane h3 .column-count {
+.lane :is(h2, h3) .column-count {
   display: inline-flex;
   font-size: max(0.95rem, 13px);
   border: 1px solid var(--rule);
@@ -61,17 +62,17 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.lane h3 .column-count.full {
+.lane :is(h2, h3) .column-count.full {
   background: var(--wash);
   color: var(--accent);
   border-color: var(--accent);
 }
-.lane h3 .column-count.over,
+.lane :is(h2, h3) .column-count.over,
 .limit-cell .over {
   color: light-dark(#894412, #ffbf88);
   font-weight: 700;
 }
-.lane h3 .column-count.over {
+.lane :is(h2, h3) .column-count.over {
   background: light-dark(#f9e4cc, #382a24);
   border-color: currentColor;
 }

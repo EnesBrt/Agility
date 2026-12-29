@@ -33,7 +33,7 @@
 .report-totals dt {
   font-weight: 600;
 }
-.report-totals dd {
+.report-totals dd:first-of-type {
   font: 560 clamp(2.3rem, 3vw, 3.4rem)/1.2 var(--serif);
   color: var(--accent);
   margin: 0.4rem 0;

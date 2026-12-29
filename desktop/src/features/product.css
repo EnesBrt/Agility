@@ -301,8 +301,8 @@
 }
 /* Keep native menus and keyboard behavior, but size the closed control
    consistently with adjacent fields on WebKit as well as WebView2. */
-.product-page :is(.git-selectors, .journal-search, .insight-block) select,
-.sheet :is(.journal-form, .release-form, .retro-form, .move-version) select {
+.workspace .content select,
+.modal .sheet select {
   appearance: none;
   min-height: 3.15rem;
   padding-inline-end: 2.3em;
@@ -320,8 +320,8 @@
   min-height: 3.25rem;
 }
 @media (forced-colors: active) {
-  .product-page :is(.git-selectors, .journal-search, .insight-block) select,
-  .sheet :is(.journal-form, .release-form, .retro-form, .move-version) select {
+  .workspace .content select,
+  .modal .sheet select {
     appearance: auto;
     background-image: none;
   }

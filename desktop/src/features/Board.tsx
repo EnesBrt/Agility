@@ -7,7 +7,6 @@ import {
   CircleNotch,
   Diamond,
   Flag,
-  LineVertical,
   MagnifyingGlass,
   Plus,
   Square,
@@ -18,7 +17,6 @@ import { type Stage, type Task, type Project } from "../workspace/client";
 import { checkProgress, column, columnKey, columnName, label, stageNames } from "../workspace/view";
 import { sprintRoles, type SprintRole } from "../workspace/sprints";
 import { BlockMark } from "./Dependencies";
-import { blockText } from "../workspace/dependencies";
 import { PlanSummary } from "./Planning";
 import { planText } from "../workspace/planning";
 import { Labels } from "./Labels";
@@ -74,7 +72,7 @@ function PriorityMark({ task }: { task: Task }) {
       title={label(task.priority) + " priority"}
     >
       {[1, 2, 3].map((n) => (
-        <LineVertical key={n} weight="bold" className={n <= bars ? "marked" : ""} />
+        <span key={n} className={n <= bars ? "marked" : ""} />
       ))}
     </span>
   );
@@ -141,6 +139,7 @@ function ScrollColumns({ board, count }: { board: RefObject<HTMLDivElement | nul
   }, [board, count, measure]);
   if (!left && !right) return null;
   function pan(direction: number) {
+    if (direction < 0 ? !left : !right) return;
     const node = board.current!;
     const first = node.children[0]!.getBoundingClientRect();
     const second = node.children[1]!.getBoundingClientRect();
@@ -150,11 +149,22 @@ function ScrollColumns({ board, count }: { board: RefObject<HTMLDivElement | nul
     measure();
   }
   return (
-    <div className="column-nav" role="group" aria-label="Scroll board">
+    <div
+      className="column-nav"
+      role="group"
+      aria-label="Scroll board"
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        pan(event.key === "ArrowLeft" ? -1 : 1);
+      }}
+    >
       <button
         className="icon"
         type="button"
-        disabled={!left}
+        aria-disabled={!left}
+        tabIndex={left ? 0 : -1}
         onClick={() => pan(-1)}
         aria-label="Scroll board left"
       >
@@ -164,7 +174,8 @@ function ScrollColumns({ board, count }: { board: RefObject<HTMLDivElement | nul
       <button
         className="icon"
         type="button"
-        disabled={!right}
+        aria-disabled={!right}
+        tabIndex={right ? 0 : -1}
         onClick={() => pan(1)}
         aria-label="Scroll board right"
       >
@@ -181,6 +192,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
   const boardRef = useRef<HTMLDivElement>(null);
   const extended = project.columns.length > 5;
   const roles = sprintRoles(project);
+  const LaneHeading = compact ? "h3" : "h2";
   const origin = useRef<{
     pointer: number;
     x: number;
@@ -334,7 +346,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
             data-stage={stage}
             aria-label={name}
           >
-            <h3>
+            <LaneHeading>
               <StageLabel stage={stage} name={name} />
               {limit !== null ? (
                 <small
@@ -351,7 +363,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
               ) : (
                 !compact && <small>{tasks.length}</small>
               )}
-            </h3>
+            </LaneHeading>
             {tasks.map((task) => (
               <button
                 type="button"
@@ -369,19 +381,6 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                     ? { transform: "translate(" + dragging.x + "px, " + dragging.y + "px)" }
                     : undefined
                 }
-                aria-label={[
-                  task.code,
-                  task.title,
-                  label(task.priority) + " priority",
-                  name,
-                  ...(task.checks.length ? [checkProgress(task).text] : []),
-                  roles.get(task.id)?.label,
-                  blockText(props.project, task),
-                  planText(task),
-                  ...task.labels,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
                 title={label(task.kind) + " · " + label(task.priority) + " priority · Press M to move"}
                 aria-keyshortcuts="M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
                 onKeyDown={(e) => {
@@ -402,17 +401,27 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
                 <span className="card-meta">
                   <TaskCode task={task} role={roles.get(task.id)} />
                   <PriorityMark task={task} />
-                </span>
-                <strong>{task.title}</strong>
-                <BlockMark task={task} project={props.project} />
-                {!compact && <PlanSummary task={task} />}
-                {!compact && <Labels labels={task.labels} limit={2} />}
-                <CheckCount task={task} />
+                </span>{" "}
+                <strong>{task.title}</strong> <BlockMark task={task} project={props.project} />{" "}
+                {!compact && <PlanSummary task={task} />}{" "}
+                {!compact && <Labels labels={task.labels} limit={2} />} <CheckCount task={task} />
                 {!compact && (
                   <span className="card-details">
                     {label(task.kind)} · {label(task.priority)} priority
                   </span>
-                )}
+                )}{" "}
+                <span className="sr-only">
+                  {[
+                    compact && label(task.priority) + " priority",
+                    name,
+                    task.checks.length > 0 && checkProgress(task).text,
+                    roles.get(task.id)?.label,
+                    compact && planText(task),
+                    compact && task.labels.join(", "),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
               </button>
             ))}
             {target && !target.before && <div className="drop-end" />}
@@ -428,7 +437,7 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
       })}
     </div>
   );
-  const scroll = extended && <ScrollColumns board={boardRef} count={project.columns.length} />;
+  const scroll = <ScrollColumns board={boardRef} count={project.columns.length} />;
   return (
     <>
       {compact ? (
@@ -436,11 +445,11 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
       ) : (
         <div className="board-tools">
           <span>
-            Drag a card or press <kbd>M</kbd> to move it.
+            Drag a card or press <kbd>M</kbd> to move.
           </span>
           <span>
-            Use <kbd>{/Mac/.test(navigator.platform) ? "Option" : "Alt"}</kbd> + arrow keys to reorder or
-            change columns.
+            <kbd>{/Mac/.test(navigator.platform) ? "Option" : "Alt"}</kbd> + arrows to reorder or change
+            columns.
           </span>
           {scroll}
         </div>
@@ -507,29 +516,15 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
         return (
           tasks.length > 0 && (
             <section className="list-group" key={lane?.id ?? "archived"}>
-              <h3>
+              <h2>
                 {!lane ? "Archived tasks" : <StageLabel stage={lane.stage} name={lane.name} />}
                 <small>{tasks.length}</small>
-              </h3>
+              </h2>
               {tasks.map((t) => (
                 <div className="list-row" key={t.id}>
                   <button
                     id={"task-" + t.id}
                     className="row-title"
-                    aria-label={[
-                      t.code,
-                      t.title,
-                      label(t.kind),
-                      label(t.priority) + " priority",
-                      archived ? "Archived" : columnName(project, t),
-                      ...(t.checks.length ? [checkProgress(t).text] : []),
-                      roles.get(t.id)?.label,
-                      blockText(project, t),
-                      planText(t),
-                      ...t.labels,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
                     aria-keyshortcuts={
                       archived ? undefined : "M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
                     }
@@ -538,16 +533,23 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                       if (!archived) shortcuts(e, props, t, tasks);
                     }}
                   >
-                    <TaskCode task={t} role={roles.get(t.id)} />
+                    <TaskCode task={t} role={roles.get(t.id)} />{" "}
                     <strong>
-                      {t.title}
-                      <BlockMark task={t} project={project} />
-                      <PlanSummary task={t} />
+                      {t.title} <BlockMark task={t} project={project} /> <PlanSummary task={t} />{" "}
                       <Labels labels={t.labels} limit={3} />
                       <CheckCount task={t} />
-                    </strong>
-                    <span>{label(t.kind)}</span>
-                    <span>{label(t.priority)}</span>
+                    </strong>{" "}
+                    <span>{label(t.kind)}</span> <span>{label(t.priority)}</span>{" "}
+                    <span className="sr-only">
+                      {[
+                        "priority",
+                        archived ? "Archived" : columnName(project, t),
+                        t.checks.length > 0 && checkProgress(t).text,
+                        roles.get(t.id)?.label,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
                   </button>
                   {archived ? (
                     <button

@@ -71,7 +71,7 @@
   flex-wrap: nowrap;
   align-items: flex-start;
 }
-.journal-list h3 {
+.journal-list h2 {
   font: 625 1.5rem/1.22 var(--serif);
   letter-spacing: -0.02em;
 }

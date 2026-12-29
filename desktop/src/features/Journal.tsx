@@ -139,7 +139,7 @@ export function Journal({ project, inspect, openDialog, choose, link }: ProjectT
   return (
     <section className="page product-page journal">
       <div className="page-head">
-        <h1>Journal</h1>
+        <h1 tabIndex={-1}>Journal</h1>
         {!git && (
           <button className="primary" onClick={() => edit()}>
             <Plus />
@@ -238,7 +238,7 @@ export function Journal({ project, inspect, openDialog, choose, link }: ProjectT
                     </div>
                     <article>
                       <header className="tool-line">
-                        <h3>{title}</h3>
+                        <h2>{title}</h2>
                         {entry && (
                           <div className="journal-actions">
                             <button

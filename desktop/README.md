@@ -11,6 +11,8 @@ Agility is a local desktop workspace for solo development. A new installation st
 
 Use **Quick capture** (the lightning bolt) to save a title as an idea in any active project's Backlog. Press Enter to save or Escape to cancel. You return to the same view, filter or open task, including any check you were typing. **New task** opens the full form. The **Shortcuts** button in the sidebar shows the available keys.
 
+Press Tab at the start of the window for **Skip to content**. In the sidebar, move with Up and Down, jump with Home and End and open with Enter. The new heading receives focus, or the query field in Search. When the board is wider than the window, use **Scroll board left** and **Scroll board right**. With either arrow focused, use Left and Right to pan. Tab also moves through the cards. Save confirmations appear in the top bar.
+
 | Shortcut | Action |
 | --- | --- |
 | Command or Ctrl + N | Quick capture from a page or task details. If there are no projects, create one. |
@@ -153,7 +155,7 @@ Backups include board layouts and limits, task positions, dependencies and block
 
 ### Upgrading from an earlier version
 
-Agility v0.8.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v15-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.9.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v15-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
 Use v0.8.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 

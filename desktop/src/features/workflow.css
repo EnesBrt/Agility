@@ -150,8 +150,10 @@
 
 /* Shared Kanban board */
 .board {
+  /* Keep offscreen cards and their accessible context inside the scroller. */
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(12rem, 1fr));
   flex: 1;
   padding: 1rem 1.82rem 3rem var(--gutter);
   gap: 1.3rem;
@@ -168,8 +170,8 @@
   gap: 1rem;
   border-radius: 0.7rem;
 }
-.lane h3,
-.list-group h3 {
+.lane :is(h2, h3),
+.list-group h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -177,12 +179,12 @@
   line-height: 1.15;
   letter-spacing: -0.012em;
 }
-.lane h3 {
+.lane :is(h2, h3) {
   padding: 0 0.2rem;
   min-height: 2.35rem;
   margin-bottom: 0.32rem;
 }
-.lane h3 small {
+.lane :is(h2, h3) small {
   font-weight: 500;
 }
 .task-card {
@@ -241,10 +243,11 @@
   gap: 0.1rem;
   color: var(--line);
 }
-.priority svg {
-  width: 0.5rem;
-  height: 1.16rem;
-  transform: scale(6, 2.05);
+.priority > span {
+  width: 0.32rem;
+  height: 0.97rem;
+  border-radius: 0.08rem;
+  background: currentColor;
 }
 .priority .marked {
   color: var(--active);
@@ -254,9 +257,6 @@
 }
 .priority.high .marked:last-child {
   opacity: 0.72;
-}
-.priority.low svg {
-  transform: scale(4.8, 1.77);
 }
 .card-details {
   font-size: max(0.94rem, 13px);
@@ -373,7 +373,7 @@ kbd {
 .list-group {
   margin-top: 2rem;
 }
-.list-group h3 {
+.list-group h2 {
   justify-content: flex-start;
   gap: 1rem;
   font-size: max(1.28rem, 17px);
@@ -381,7 +381,7 @@ kbd {
   border-radius: 0.55rem;
   background: var(--board);
 }
-.list-group h3 small {
+.list-group h2 small {
   font-weight: 500;
 }
 .list-row {
@@ -497,10 +497,10 @@ kbd {
     gap: 0.85rem;
     padding-inline: var(--gutter);
   }
-  .lane h3 {
+  .lane :is(h2, h3) {
     font-size: 1.13rem;
   }
-  .lane h3 .stage {
+  .lane :is(h2, h3) .stage {
     gap: 0.45rem;
   }
   .task-card {
@@ -517,14 +517,14 @@ kbd {
     gap: 0.75rem;
     padding-inline: 1.05rem;
   }
-  .lane h3 {
+  .lane :is(h2, h3) {
     font-size: 1.07rem;
     padding-inline: 0.15rem;
   }
-  .lane h3 .stage {
+  .lane :is(h2, h3) .stage {
     gap: 0.32rem;
   }
-  .lane h3 small {
+  .lane :is(h2, h3) small {
     font-size: 0.95rem;
   }
   .task-card {
@@ -564,11 +564,12 @@ kbd {
   }
 }
 @media (max-width: 840px) {
-  .lane h3 {
-    min-height: 3.1rem;
+  .board:not(.extended) {
+    gap: 1.05rem;
+    grid-template-columns: repeat(5, minmax(max(12rem, calc((100% - 2.1rem) / 3)), 1fr));
   }
   .priority {
-    gap: 0;
+    gap: 0.17rem;
   }
   .card-meta {
     font-size: 0.96rem;
@@ -618,7 +619,8 @@ kbd {
     font-size: 2.7rem;
   }
   .board-tools {
-    padding-block: 0.8rem 1.3rem;
+    padding-block: 0.6rem 0.9rem;
+    column-gap: 1rem;
   }
   .overlay {
     padding-block: 0.65rem;

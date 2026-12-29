@@ -80,10 +80,11 @@ export function App() {
   const [resetBacklog, setResetBacklog] = useState(0);
   const [failure, setFailure] = useState<{ reason: unknown; retry: () => void }>();
   const error = failure?.reason;
-  const [focus, setFocus] = useState<{ id: string; index?: number } | "sprint">();
+  const [focus, setFocus] = useState<{ id: string; index?: number } | "page" | "sprint">();
   const working = useRef(false);
   const retry = useRef<{ key: string; request: Change } | undefined>(undefined);
   const content = useRef<HTMLElement>(null);
+  const lastControl = useRef<HTMLElement>(null);
   const transferTrigger = useRef<HTMLButtonElement | null>(null);
 
   // A native file picker can outlive a render. Guard against a second request
@@ -124,6 +125,20 @@ export function App() {
     if (trigger?.isConnected && document.activeElement === document.body) trigger.focus();
   }, [busy, panel]);
 
+  // Webviews can suspend the animation frame used by the dialog's focus
+  // scope. Only step in if focus is still missing after the modal transition.
+  useEffect(() => {
+    if (busy || focus) return;
+    const timer = window.setTimeout(() => {
+      if (document.activeElement !== document.body) return;
+      const dialog = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).at(-1);
+      if (dialog)
+        (dialog.querySelector<HTMLElement>("header button:enabled") ?? dialog).focus({ preventScroll: true });
+      else if (lastControl.current?.isConnected) lastControl.current.focus({ preventScroll: true });
+    }, 75);
+    return () => window.clearTimeout(timer);
+  }, [panel, captureProject, capacity, busy, focus]);
+
   const load = useCallback(
     () =>
       perform(async () => {
@@ -161,8 +176,7 @@ export function App() {
   function navigate(target: Page) {
     show();
     setPage(target);
-    content.current?.focus({ preventScroll: true });
-    document.documentElement.scrollTop = 0;
+    setFocus("page");
   }
 
   function go(target: Page) {
@@ -265,40 +279,66 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  // A move can reparent the card or remove it from a filtered list entirely.
-  // Wait for the dialog's focus restoration, then focus the card or its neighbor.
   useEffect(() => {
-    if (!focus || busy || panel) return;
-    let interrupted = false;
-    const interrupt = () => {
-      interrupted = true;
+    if (!panel && (failure || notice.startsWith("Backup saved"))) {
+      content.current
+        ?.querySelector(":scope > .notice, :scope > .alert")
+        ?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [failure, notice, panel]);
+
+  useEffect(() => {
+    document.title = home ? page + " · Agility" : "Agility";
+  }, [page, !!home]);
+
+  // Resolve the destination after the new page has rendered and any modal
+  // has lifted the inert background. A move can reparent or hide the card.
+  useEffect(() => {
+    if (!focus || busy || panel || captureProject) return;
+    const main = content.current;
+    if (!main) return;
+    const heading = main.querySelector<HTMLElement>(".content h1");
+    const search = document.getElementById("global-search");
+    if (focus === "page") {
+      // Do this before another keypress can target a task or toolbar action.
+      document.documentElement.scrollTop = 0;
+      (search ?? heading ?? main).focus({ preventScroll: true });
+      search?.scrollIntoView?.({ block: "nearest" });
+      setFocus(undefined);
+      return;
+    }
+    const restore = focus;
+    const settle = () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      if (!document.activeElement?.matches("input, textarea, select")) {
+        let target: HTMLElement | null = null;
+        if (restore !== "sprint") {
+          target = document.getElementById("task-" + restore.id);
+          if (!target && restore.index !== undefined) {
+            const cards = main.querySelectorAll<HTMLElement>(
+              ".task-card, .row-title, .sprint-task, .search-result",
+            );
+            target = cards[Math.min(restore.index, cards.length - 1)] ?? null;
+          }
+        }
+        (target ?? search ?? heading ?? main).focus();
+      }
+      setFocus(undefined);
     };
+    // Hidden desktop webviews can suspend animation frames.
+    const frame = requestAnimationFrame(settle);
+    const timer = window.setTimeout(settle, 80);
+    const interrupt = () => setFocus(undefined);
     window.addEventListener("pointerdown", interrupt, true);
     window.addEventListener("keydown", interrupt, true);
-    const frame = requestAnimationFrame(() => {
-      const cards = document.querySelectorAll<HTMLElement>(
-        ".task-card, .row-title, .sprint-task, .search-result",
-      );
-      const card =
-        focus === "sprint"
-          ? null
-          : (document.getElementById("task-" + focus.id) ??
-            (focus.index === undefined ? null : cards[Math.min(focus.index, cards.length - 1)]));
-      const target =
-        card ??
-        document.getElementById("backlog-title") ??
-        document.getElementById("global-search") ??
-        document.getElementById("sprint-title") ??
-        content.current;
-      if (!interrupted && !document.activeElement?.matches("input, textarea, select")) target?.focus();
-      setFocus(undefined);
-    });
     return () => {
+      clearTimeout(timer);
       cancelAnimationFrame(frame);
       window.removeEventListener("pointerdown", interrupt, true);
       window.removeEventListener("keydown", interrupt, true);
     };
-  }, [focus, busy, panel]);
+  }, [focus, busy, panel, captureProject]);
 
   const errorView = failure && (
     <div className="alert" role="alert">
@@ -354,8 +394,7 @@ export function App() {
               }
               retry.current = undefined;
               setMissing(false);
-              setPanel(undefined);
-              setPage("Home");
+              navigate("Home");
               setNotice(
                 home
                   ? "Workspace restored. The previous workspace is available in Settings."
@@ -862,6 +901,7 @@ export function App() {
         }
         case "resume":
           navigate("Board");
+          setFocus({ id: action.id });
           setPanel({ type: "detail", id: action.id });
           break;
         case "edit":
@@ -903,16 +943,25 @@ export function App() {
   };
 
   return (
-    <div className="workspace">
+    <div
+      className="workspace"
+      onFocusCapture={(event) => {
+        // Portal dialogs share the React tree, but have their own focus scope.
+        if (event.currentTarget.contains(event.target)) lastControl.current = event.target;
+      }}
+    >
+      <button className="skip" disabled={busy} onClick={() => setFocus("page")}>
+        Skip to content
+      </button>
       <Navigation page={page} go={go} busy={busy} shortcuts={() => show({ type: "shortcuts" })} />
-      <main ref={content} tabIndex={-1} aria-busy={busy}>
+      <main ref={content} aria-label={page} tabIndex={-1} aria-busy={busy}>
         <Toolbar
           page={page}
           project={project}
           projects={home.projects}
           busy={busy}
           failed={!!failure}
-          notice={page === "Sprint" && !panel ? notice : ""}
+          notice={!panel && !notice.startsWith("Backup saved") ? notice : ""}
           capture={capture}
           create={() => edit()}
           open={(item) =>
@@ -927,7 +976,7 @@ export function App() {
         />
         {!panel && !captureProject && errorView}
         {transferStatus}
-        {notice && page !== "Sprint" && !panel && (
+        {notice.startsWith("Backup saved") && !panel && (
           <div className="notice" role="status">
             <span>{notice}</span>
             <button className="icon" onClick={() => setNotice("")} aria-label="Dismiss">
@@ -1002,7 +1051,7 @@ export function App() {
           ) : page === "Board" ? (
             <>
               <header className="page-head board-head">
-                <h1>Project board</h1>
+                <h1 tabIndex={-1}>Project board</h1>
                 <div className="board-actions">
                   <span>{countLabel(project.openCount)}</span>
                   <button className="secondary" onClick={() => show({ type: "workflow", project })}>

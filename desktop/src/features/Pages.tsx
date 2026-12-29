@@ -45,7 +45,7 @@ export function Welcome({
   return (
     <section className="welcome">
       <img src="/sapphire-bird.png" alt="" draggable={false} />
-      <h1>{archived ? "No active projects" : "Start your first project"}</h1>
+      <h1 tabIndex={-1}>{archived ? "No active projects" : "Start your first project"}</h1>
       <p>
         {archived
           ? "Start something new or bring back an archived project."
@@ -91,16 +91,15 @@ function ProjectList({
         const task = project.tasks.find((item) => item.id === project.resumeId);
         const text = (
           <>
-            <span className="project-code">{project.code}</span>
+            <span className="project-code">{project.code}</span>{" "}
             <span className="project-label">
-              <strong>{project.name}</strong>
-              {project.goal && <span>{project.goal}</span>}
+              <strong>{project.name}</strong> {project.goal && <span>{project.goal}</span>}{" "}
               {task && (
                 <span>
                   {home.focusId === task.id ? "In focus" : "Last task"} · {task.code} · {task.title}
                 </span>
               )}
-            </span>
+            </span>{" "}
             <small>{countLabel(project.openCount)}</small>
           </>
         );
@@ -120,12 +119,8 @@ function ProjectList({
               </>
             ) : (
               <>
-                <button
-                  className="project-link"
-                  onClick={() => open(project)}
-                  aria-label={"Open " + project.name}
-                >
-                  {text}
+                <button className="project-link" onClick={() => open(project)}>
+                  <span className="sr-only">Open</span> {text}
                   <ArrowRight />
                 </button>
                 {!recent && (
@@ -230,7 +225,7 @@ export function ProjectHome({
                   </button>
                 )}
               </div>
-              <h1>{task.title}</h1>
+              <h1 tabIndex={-1}>{task.title}</h1>
               <BlockMark task={task} project={current} />
               {task.note ? (
                 <NoteLines note={task.note} nextFirst />
@@ -279,7 +274,7 @@ export function ProjectHome({
                 <FolderSimple />
                 Current project <span>{countLabel(current.openCount)}</span>
               </p>
-              <h1>{current.name}</h1>
+              <h1 tabIndex={-1}>{current.name}</h1>
               <p className="goal">
                 {current.goal || "Add a goal to remind yourself what you want to achieve."}
               </p>
@@ -338,7 +333,7 @@ export function Projects(props: ProjectsProps) {
   return (
     <section className="page">
       <header className="page-title">
-        <h1>Projects</h1>
+        <h1 tabIndex={-1}>Projects</h1>
         <button className="primary" onClick={props.create}>
           <Plus />
           New project
@@ -386,7 +381,7 @@ export function Settings({
   return (
     <section className="page settings">
       <header className="page-title">
-        <h1>Settings</h1>
+        <h1 tabIndex={-1}>Settings</h1>
       </header>
       <section>
         <h2>Appearance</h2>

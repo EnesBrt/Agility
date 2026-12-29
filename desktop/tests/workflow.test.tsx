@@ -31,7 +31,7 @@ test("quick capture saves only the trimmed title and default details, and cancel
   expect(form.getByRole("alert")).toHaveTextContent("Enter a task title");
   expect(writes).not.toHaveBeenCalled();
   await user.type(form.getByLabelText("Title"), "Search {Enter}");
-  const card = await findButton(/AG-1, Search, Normal priority, Backlog/);
+  const card = await findButton(/AG-1 Search.*Normal priority,? Backlog/);
   expect(writes).toHaveBeenCalledWith(
     "task_action",
     expect.objectContaining({
@@ -47,7 +47,7 @@ test("quick capture saves only the trimmed title and default details, and cancel
   await user.type(await screen.findByLabelText("Title"), " changed");
   await user.selectOptions(screen.getByLabelText("Priority"), "high");
   await user.click(button("Cancel"));
-  expect(await findButton(/AG-1, Search, Normal priority/)).toBeVisible();
+  expect(await findButton(/AG-1 Search.*Normal priority/)).toBeVisible();
   expect(writes).toHaveBeenCalledTimes(1);
 });
 
@@ -58,14 +58,14 @@ test("an unsuccessful keyboard move leaves the card intact and reuses the exact 
     .mockResolvedValue(snapshot([other, { ...search, stage: "ready" }], "2"));
   const user = mount(snapshot([search, other]), writes);
   await user.click(await findButton("Board"));
-  button(/AG-1, Search/).focus();
+  button(/AG-1 Search/).focus();
   await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
   expect(await screen.findByRole("alert")).toHaveTextContent("disk is full");
-  expect(button(/AG-1, Search, Normal priority, Backlog/)).toBeVisible();
+  expect(button(/AG-1 Search.*Normal priority,? Backlog/)).toBeVisible();
   await user.click(button("Retry"));
-  await waitFor(() => expect(button(/AG-1, Search, Normal priority, Ready/)).toHaveFocus());
+  await waitFor(() => expect(button(/AG-1 Search.*Normal priority,? Ready/)).toHaveFocus());
   expect(screen.getByText("AG-1 · Ready · 1 of 1")).toBeVisible();
-  expect(screen.getAllByRole("button", { name: /AG-1,/ })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: /AG-1/ })).toHaveLength(1);
   expect(writes.mock.calls[0]).toEqual(writes.mock.calls[1]);
   expect(writes.mock.calls[0]?.[1]).toMatchObject({
     action: { type: "move", id: search.id, stage: "ready" },
@@ -84,14 +84,14 @@ test("a filtered backlog uses the full column's anchor and completing the last m
   await user.click(await findButton("Backlog"));
   await user.type(screen.getByRole("searchbox"), "search");
   expect(screen.queryByText("Export")).not.toBeInTheDocument();
-  button(/AG-3, Search shortcuts/).focus();
+  button(/AG-3 Search shortcuts/).focus();
   await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
-  await waitFor(() => expect(button(/AG-3, Search shortcuts/)).toHaveFocus());
+  await waitFor(() => expect(button(/AG-3 Search shortcuts/)).toHaveFocus());
   expect(writes.mock.calls[0]?.[1]).toMatchObject({
     action: { id: third.id, stage: "backlog", before: search.id },
   });
   await user.type(screen.getByRole("searchbox"), " shortcuts");
-  button(/AG-3, Search shortcuts/).focus();
+  button(/AG-3 Search shortcuts/).focus();
   await user.keyboard("m");
   await user.selectOptions(await screen.findByLabelText("Column"), "done");
   await user.click(button("Move task"));
@@ -105,11 +105,11 @@ test("pointer drops use the same insertion anchor as the Move form and a cancele
   const writes = vi.fn(() => snapshot([{ ...other, stage: "ready" }, a], "2"));
   const user = mount(snapshot([other, a]), writes);
   await user.click(await findButton("Board"));
-  const card = button(/AG-2, Export/);
+  const card = button(/AG-2 Export/);
   const lane = screen.getByRole("region", { name: "Ready" });
   const rect = new DOMRect(200, 0, 160, 500);
   vi.spyOn(lane, "getBoundingClientRect").mockReturnValue(rect);
-  vi.spyOn(button(/AG-1, Search/), "getBoundingClientRect").mockReturnValue(new DOMRect(200, 40, 160, 100));
+  vi.spyOn(button(/AG-1 Search/), "getBoundingClientRect").mockReturnValue(new DOMRect(200, 40, 160, 100));
   const start = { clientX: 50, clientY: 80, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 };
   const end = { ...start, clientX: 245, clientY: 55 };
   fireEvent.pointerDown(card, start);
@@ -149,7 +149,7 @@ test("stay cancels a cross-project switch and only explicit confirmation sends t
   const user = mount(start, writes);
   await user.click(await findButton("Projects"));
   await user.click(button("Board"));
-  await user.click(button(/AG-2, Export/));
+  await user.click(button(/AG-2 Export/));
   await user.click(await findButton("Start task"));
   const dialog = await screen.findByRole("dialog", { name: "Switch tasks?" });
   expect(dialog).toHaveTextContent("BO-1 · Search");
@@ -158,7 +158,7 @@ test("stay cancels a cross-project switch and only explicit confirmation sends t
   expect(writes).toHaveBeenCalledTimes(1);
   await user.click(await findButton("Start task"));
   await user.click(await findButton("Switch tasks"));
-  expect(await findButton(/AG-2, Export, Normal priority, In Progress/)).toBeVisible();
+  expect(await findButton(/AG-2 Export.*Normal priority,? In Progress/)).toBeVisible();
   expect(writes.mock.calls[2]?.[1]).toMatchObject({
     action: { type: "move", id: other.id, confirmFocus: search.id },
   });
@@ -363,7 +363,7 @@ test("retry uses corrected details and a newly captured task is visible even fro
   await screen.findByRole("alert");
   await user.type(title, "t");
   await user.click(button("Retry"));
-  expect(await findButton(/AG-2, Export/)).toBeVisible();
+  expect(await findButton(/AG-2 Export/)).toBeVisible();
   expect(writes.mock.calls[1]?.[1]).toMatchObject({ action: { details: { title: "Export" } } });
   expect(writes.mock.calls[1]?.[1].change.operationId).not.toBe(writes.mock.calls[0]?.[1].change.operationId);
   expect(screen.getByRole("searchbox")).toHaveValue("");
@@ -373,7 +373,7 @@ test("holding a dragged card near the edge scrolls a tall board and canceling se
   const writes = vi.fn();
   const user = mount(snapshot([search, other]), writes);
   await user.click(await findButton("Board"));
-  const card = button(/AG-2, Export/);
+  const card = button(/AG-2 Export/);
   const height = vi
     .spyOn(document.documentElement, "scrollHeight", "get")
     .mockReturnValue(window.innerHeight + 120);
@@ -426,12 +426,12 @@ test.each(["keyboard", "pointer"])(
       board.focus();
       await user.keyboard("{Enter}");
     } else await user.click(board);
-    const exportCard = () => button(/AG-2, Export/);
+    const exportCard = () => button(/AG-2 Export/);
     const lanes = screen.getAllByRole("region");
     lanes.forEach((lane, i) =>
       vi.spyOn(lane, "getBoundingClientRect").mockReturnValue(new DOMRect(200 * i, 0, 175, 510)),
     );
-    const first = button(/AG-1, Search/);
+    const first = button(/AG-1 Search/);
     vi.spyOn(first, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 60, 175, 120));
     if (mode === "keyboard") exportCard().focus();
     for (const [index, [stage, key]] of steps.entries()) {
@@ -471,7 +471,7 @@ test.each(["keyboard", "pointer"])(
         }),
       );
       await waitFor(() => expect(within(lane).getAllByRole("button")[0]).toHaveFocus());
-      expect(screen.getAllByRole("button", { name: /AG-2, Export/ })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /AG-2 Export/ })).toHaveLength(1);
       expect(
         screen.getByText("AG-2 · " + stageNames[stage] + " · 1 of " + (index === 0 ? "2" : "1")),
       ).toBeVisible();
@@ -513,7 +513,7 @@ test("the last check can be ticked by keyboard without completing the task or cl
   });
   await user.click(button("Mark done"));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  await user.click(button(/AG-1, Search, Normal priority, Done, 1 of 1 check passed/));
+  await user.click(button(/AG-1 Search.*Normal priority,? Done, 1 of 1 check passed/));
   expect(await screen.findByRole("checkbox", { name: testsCheck.label })).toBeDisabled();
   expect(screen.queryByText("Add check")).not.toBeInTheDocument();
   expect(button("Reopen task")).toBeEnabled();
@@ -526,7 +526,7 @@ test("skips are reversible and never increase the number passed", async () => {
     .mockResolvedValueOnce(snapshot([skipped], "2"))
     .mockResolvedValueOnce(snapshot([checking], "3"));
   const user = mount(snapshot([checking]), writes);
-  await user.click(await findButton(/AG-1, Search/));
+  await user.click(await findButton(/AG-1 Search/));
   await user.click(button("Skip Run tests"));
   expect(await screen.findByText("0 of 1 check passed · 1 skipped")).toBeVisible();
   expect(screen.getByRole("checkbox", { name: "Run tests" })).not.toBeChecked();
@@ -543,7 +543,7 @@ test("add and edit keep text through failure, reject duplicates and require conf
     .mockResolvedValueOnce(snapshot([added], "2"))
     .mockResolvedValueOnce(snapshot([checking], "3"));
   const user = mount(snapshot([checking]), writes);
-  await user.click(await findButton(/AG-1, Search/));
+  await user.click(await findButton(/AG-1 Search/));
   await user.click(button("Add check"));
   const field = screen.getByRole("textbox", { name: "New check" });
   expect(field).toHaveFocus();
@@ -580,7 +580,7 @@ test("an older task can explicitly take the new project list and keep the same r
   initial.projects[0]!.definition = [testsCheck.label];
   const writes = vi.fn(() => snapshot([{ ...focused, checks: [testsCheck] }], "2", focused.id, focused.id));
   const user = mount(initial, writes);
-  await user.click(await findButton(/AG-1, Search/));
+  await user.click(await findButton(/AG-1 Search/));
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   await user.click(button("Use project checks"));
   expect(await screen.findByRole("checkbox", { name: testsCheck.label })).not.toBeChecked();
@@ -620,7 +620,7 @@ test("a direct move lists only unresolved checks and confirmation preserves the 
     );
   const user = mount(initial, writes);
   await user.click(await findButton("Board"));
-  button(/AG-1, Search/).focus();
+  button(/AG-1 Search/).focus();
   await user.keyboard("m");
   async function tryDone() {
     await user.selectOptions(await screen.findByLabelText("Column"), "done");
@@ -638,7 +638,7 @@ test("a direct move lists only unresolved checks and confirmation preserves the 
   await tryDone();
   await user.click(button("Skip remaining and mark done"));
   expect(
-    await findButton(/AG-1, Search, Normal priority, Done, 1 of 2 checks passed · 1 skipped/),
+    await findButton(/AG-1 Search.*Normal priority,? Done, 1 of 2 checks passed · 1 skipped/),
   ).toBeVisible();
   expect(writes.mock.calls[2]?.[1]).toMatchObject({
     action: { type: "move", id: early.id, stage: "done", before: done.id, skipPending: true },

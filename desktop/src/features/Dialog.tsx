@@ -12,6 +12,23 @@ export interface DialogProps {
   close: () => void;
 }
 
+// WebKit can focus a partially visible field without accounting for the
+// sticky action row. Keep the field and its focus ring above that row.
+function revealField(field: HTMLElement) {
+  if (!field.matches("input, textarea, select, button") || field.closest("footer")) return;
+  const modal = field.closest<HTMLElement>(".modal");
+  const footer = modal?.querySelector("footer");
+  if (!modal || !footer) return;
+  queueMicrotask(() => {
+    if (document.activeElement !== field || !footer.isConnected) return;
+    const top = modal.getBoundingClientRect().top + 8;
+    const bottom = footer.getBoundingClientRect().top - 8;
+    const bounds = field.getBoundingClientRect();
+    if (bounds.top < top) modal.scrollTop += bounds.top - top;
+    else if (bounds.bottom > bottom) modal.scrollTop += Math.min(bounds.top - top, bounds.bottom - bottom);
+  });
+}
+
 export function Sheet({
   title,
   close,
@@ -36,7 +53,7 @@ export function Sheet({
               <X />
             </button>
           </header>
-          {children}
+          <div onFocusCapture={(event) => revealField(event.target)}>{children}</div>
         </Dialog>
       </Modal>
     </ModalOverlay>
