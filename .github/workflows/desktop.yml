@@ -80,6 +80,8 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
       - name: Check React, TypeScript, Rust and SQLite
+        env:
+          AGILITY_INSTALL_FIXTURE: ${{ runner.temp }}/legacy-9.sqlite3
         run: npm run check
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -98,8 +100,10 @@ jobs:
       - name: Launch the embedded desktop build under Xvfb
         if: runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a npm run smoke
-      - name: Verify the universal macOS app
+      - name: Install and test the universal macOS disk image
         if: runner.os == 'macOS'
+        env:
+          AGILITY_RUNNER: ${{ runner.environment }}
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npm run package:mac
@@ -107,17 +111,62 @@ jobs:
           lipo -archs "$bundle/Contents/MacOS/agility" | grep -w arm64
           lipo -archs "$bundle/Contents/MacOS/agility" | grep -w x86_64
           codesign --verify --strict --deep --verbose=2 "$bundle"
-          hdiutil verify src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-      - name: Build and inspect the Debian package
+          image=(src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          test "${#image[@]}" = 1
+          hdiutil verify "${image[0]}"
+          volume="$RUNNER_TEMP/AgilityVolume"
+          installed="$RUNNER_TEMP/Applications/Agility.app"
+          mkdir -p "$volume" "$RUNNER_TEMP/Applications"
+          hdiutil attach -readonly -noautoopen -nobrowse -mountpoint "$volume" "${image[0]}"
+          trap 'hdiutil detach "$volume"' EXIT
+          ditto "$volume/Agility.app" "$installed"
+          codesign --verify --strict --deep --verbose=2 "$installed"
+          cmp "$bundle/Contents/MacOS/agility" "$installed/Contents/MacOS/agility"
+          sw_vers
+          node scripts/check-install.mjs "$installed/Contents/MacOS/agility" "${image[0]}"
+      - name: Install and test the Debian package
         if: runner.os == 'Linux'
+        env:
+          AGILITY_RUNNER: ${{ runner.environment }}
         run: |
           npm run package:linux
-          dpkg-deb --info src-tauri/target/release/bundle/deb/*.deb
-          dpkg-deb --extract src-tauri/target/release/bundle/deb/*.deb "$RUNNER_TEMP/deb"
-          test -x "$RUNNER_TEMP/deb/usr/bin/agility"
-          node scripts/verify-package.mjs deb src-tauri/target/release/agility "$RUNNER_TEMP/deb/usr/bin/agility"
-      - name: Build and install the Windows package on the runner
+          package=("$PWD"/src-tauri/target/release/bundle/deb/*.deb)
+          test "${#package[@]}" = 1
+          dpkg-deb --info "${package[0]}"
+          sudo apt-get install -y "${package[0]}"
+          test -x /usr/bin/agility
+          node scripts/verify-package.mjs deb src-tauri/target/release/agility /usr/bin/agility
+          cat /etc/os-release
+          dbus-run-session -- xvfb-run -a node scripts/check-install.mjs /usr/bin/agility "${package[0]}"
+      - name: Check the same installer on Ubuntu 26.10 amd64
+        if: runner.os == 'Linux'
+        env:
+          AGILITY_RUNNER: ${{ runner.environment }}
+        run: |
+          stage="$RUNNER_TEMP/ubuntu"
+          mkdir -p "$stage/scripts" "$stage/src-tauri"
+          cp "$RUNNER_TEMP/legacy-9.sqlite3" "$stage/"
+          cp scripts/check-install.mjs "$stage/scripts/"
+          cp src-tauri/tauri.conf.json "$stage/src-tauri/"
+          cp "$(command -v node)" "$stage/node"
+          cp src-tauri/target/release/bundle/deb/*.deb "$stage/"
+          chmod -R a+rX "$stage"
+          docker run --rm -i --mount "type=bind,src=$stage,dst=/checks,readonly" \
+            --workdir /checks -e GITHUB_ACTIONS -e AGILITY_RUNNER -e RUNNER_TEMP=/checks \
+            ubuntu:26.10@sha256:29ac5e68db830ab61b7d77c1ffdb78c73f0631de88a5d77bf4399868f64f38dd bash -e <<'CHECK'
+          cat /etc/os-release
+          test "$(dpkg --print-architecture)" = amd64
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            /checks/*.deb dbus-x11 xvfb xauth fonts-dejavu-core
+          useradd --create-home tester
+          runuser -u tester -- dbus-run-session -- xvfb-run -a \
+            /checks/node scripts/check-install.mjs /usr/bin/agility /checks/*.deb
+          CHECK
+      - name: Install and test the Windows package
         if: runner.os == 'Windows'
+        env:
+          AGILITY_RUNNER: ${{ runner.environment }}
         shell: pwsh
         run: |
           npm run package:windows
@@ -128,3 +177,5 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
           $installed = Join-Path $folder 'agility.exe'
           node scripts/verify-package.mjs nsis src-tauri/target/release/agility.exe "$installed"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/check-install.mjs "$installed" $installer.FullName

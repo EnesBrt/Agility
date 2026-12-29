@@ -1,3 +1,4 @@
+import { TaskPages } from "./TaskPages";
 import { useRef, useState } from "react";
 import { ArrowBendDownRight, CaretDown, MagnifyingGlass } from "@phosphor-icons/react";
 import type { Project, Review, SprintAction } from "../workspace/client";
@@ -235,43 +236,45 @@ export function SprintDialog({
                 />
               </div>
               <div className="task-picker" role="group" aria-label="Sprint tasks">
-                {visible.map((task) => {
-                  const included = selected.has(task.id);
-                  const done = task.stage === "done";
-                  return (
-                    <div key={task.id} className={"pick-task" + (included ? " picked" : "")}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          aria-label={"Include " + task.code + " " + task.title}
-                          disabled={dialog.busy || done}
-                          checked={included}
-                          onChange={(event) => choose(task.id, event.target.checked ? false : undefined)}
-                        />
-                        <span>
-                          <small>
-                            {task.code} · {columnName(project, task)}
-                          </small>
-                          {task.title}
-                        </span>
-                      </label>
-                      {included && (
-                        <span className="sprint-select">
-                          <select
-                            aria-label={"Scope for " + task.code}
+                <TaskPages name="Sprint" tasks={visible} key={search}>
+                  {(task) => {
+                    const included = selected.has(task.id);
+                    const done = task.stage === "done";
+                    return (
+                      <div key={task.id} className={"pick-task" + (included ? " picked" : "")}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            aria-label={"Include " + task.code + " " + task.title}
                             disabled={dialog.busy || done}
-                            value={selected.get(task.id) ? "optional" : "essential"}
-                            onChange={(event) => choose(task.id, event.target.value === "optional")}
-                          >
-                            <option value="essential">Essential</option>
-                            <option value="optional">Optional</option>
-                          </select>
-                          <CaretDown aria-hidden />
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
+                            checked={included}
+                            onChange={(event) => choose(task.id, event.target.checked ? false : undefined)}
+                          />
+                          <span>
+                            <small>
+                              {task.code} · {columnName(project, task)}
+                            </small>
+                            {task.title}
+                          </span>
+                        </label>
+                        {included && (
+                          <span className="sprint-select">
+                            <select
+                              aria-label={"Scope for " + task.code}
+                              disabled={dialog.busy || done}
+                              value={selected.get(task.id) ? "optional" : "essential"}
+                              onChange={(event) => choose(task.id, event.target.value === "optional")}
+                            >
+                              <option value="essential">Essential</option>
+                              <option value="optional">Optional</option>
+                            </select>
+                            <CaretDown aria-hidden />
+                          </span>
+                        )}
+                      </div>
+                    );
+                  }}
+                </TaskPages>
                 {!visible.length && (
                   <p className="hint">No matching tasks. Clear the search to see all tasks.</p>
                 )}

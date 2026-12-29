@@ -1,3 +1,4 @@
+import { TaskPages } from "./TaskPages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent, KeyboardEvent, RefObject } from "react";
 import {
@@ -81,6 +82,7 @@ function PriorityMark({ task }: { task: Task }) {
 export type BoardProps = {
   project: Project;
   selected?: string;
+  reveal?: string;
   onOpen: (task: Task) => void;
   onMove: (task: Task, stage: Stage, before?: string, columnId?: string) => void;
   onMoveDialog: (task: Task) => void;
@@ -205,7 +207,13 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
   } | null>(null);
   const suppressClick = useRef(false);
   const [dragging, setDragging] = useState<{ id: string; x: number; y: number }>();
-  const [drop, setDrop] = useState<{ stage: Stage; key: string; index: number; before?: string }>();
+  const [drop, setDrop] = useState<{
+    stage: Stage;
+    key: string;
+    index: number;
+    before?: string;
+    end: boolean;
+  }>();
 
   // Use pointer capture for desktop WebViews, which may swallow native HTML
   // drop events. Every gesture addresses a stable card in the full column.
@@ -222,11 +230,13 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
         const bounds = card.getBoundingClientRect();
         return e.clientY < bounds.top + bounds.height / 2;
       });
+      const range = lane.querySelector<HTMLSelectElement>(".task-pages")?.dataset;
       return {
         stage: lane.dataset.stage as Stage,
         key: lane.dataset.column!,
-        index: index < 0 ? others.length : index,
-        before: others[index]?.dataset.task,
+        index: Number(range?.offset ?? 0) + (index < 0 ? others.length : index),
+        before: others[index]?.dataset.task ?? range?.next,
+        end: index < 0,
       };
     }
   }
@@ -347,84 +357,91 @@ export function Board(props: BoardProps & { compact?: boolean; onAdd: () => void
             aria-label={name}
           >
             <LaneHeading>
-              <StageLabel stage={stage} name={name} />
+              <StageLabel stage={stage} name={name} />{" "}
               {limit !== null ? (
-                <small
-                  className={
-                    "column-count" + (tasks.length > limit ? " over" : tasks.length === limit ? " full" : "")
-                  }
-                  aria-label={
-                    tasks.length + " tasks, limit " + limit + (tasks.length > limit ? ", over limit" : "")
-                  }
-                  title={"Work in progress · " + tasks.length + " of " + limit}
-                >
-                  {tasks.length}/{limit}
-                </small>
+                <>
+                  <small
+                    aria-hidden
+                    className={
+                      "column-count" +
+                      (tasks.length > limit ? " over" : tasks.length === limit ? " full" : "")
+                    }
+                    title={"Work in progress · " + tasks.length + " of " + limit}
+                  >
+                    {tasks.length}/{limit}
+                  </small>
+                  <span className="sr-only">
+                    {tasks.length} {tasks.length === 1 ? "task" : "tasks"}, limit {limit}
+                    {tasks.length > limit && ", over limit"}
+                  </span>
+                </>
               ) : (
                 !compact && <small>{tasks.length}</small>
               )}
             </LaneHeading>
-            {tasks.map((task) => (
-              <button
-                type="button"
-                key={task.id}
-                id={"task-" + task.id}
-                data-task={task.id}
-                className={[
-                  "task-card",
-                  selected === task.id ? "selected" : "",
-                  dragging?.id === task.id ? "dragging" : "",
-                  target?.before === task.id ? "drop-before" : "",
-                ].join(" ")}
-                style={
-                  dragging?.id === task.id
-                    ? { transform: "translate(" + dragging.x + "px, " + dragging.y + "px)" }
-                    : undefined
-                }
-                title={label(task.kind) + " · " + label(task.priority) + " priority · Press M to move"}
-                aria-keyshortcuts="M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-                onKeyDown={(e) => {
-                  if (e.key === "Escape" && origin.current) {
-                    suppressClick.current = true;
-                    clear();
-                  } else if (!origin.current) shortcuts(e, props, task);
-                }}
-                onPointerDown={start}
-                onPointerMove={(e) => track(e, task)}
-                onPointerUp={(e) => track(e, task, true)}
-                onPointerCancel={clear}
-                onLostPointerCapture={clear}
-                onClick={(e) => {
-                  if (e.detail === 0 || !suppressClick.current) onOpen(task);
-                }}
-              >
-                <span className="card-meta">
-                  <TaskCode task={task} role={roles.get(task.id)} />
-                  <PriorityMark task={task} />
-                </span>{" "}
-                <strong>{task.title}</strong> <BlockMark task={task} project={props.project} />{" "}
-                {!compact && <PlanSummary task={task} />}{" "}
-                {!compact && <Labels labels={task.labels} limit={2} />} <CheckCount task={task} />
-                {!compact && (
-                  <span className="card-details">
-                    {label(task.kind)} · {label(task.priority)} priority
+            <TaskPages name={name} tasks={tasks} reveal={props.reveal}>
+              {(task) => (
+                <button
+                  type="button"
+                  key={task.id}
+                  id={"task-" + task.id}
+                  data-task={task.id}
+                  className={[
+                    "task-card",
+                    selected === task.id ? "selected" : "",
+                    dragging?.id === task.id ? "dragging" : "",
+                    target?.before === task.id ? "drop-before" : "",
+                  ].join(" ")}
+                  style={
+                    dragging?.id === task.id
+                      ? { transform: "translate(" + dragging.x + "px, " + dragging.y + "px)" }
+                      : undefined
+                  }
+                  title={label(task.kind) + " · " + label(task.priority) + " priority · Press M to move"}
+                  aria-keyshortcuts="M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && origin.current) {
+                      suppressClick.current = true;
+                      clear();
+                    } else if (!origin.current) shortcuts(e, props, task);
+                  }}
+                  onPointerDown={start}
+                  onPointerMove={(e) => track(e, task)}
+                  onPointerUp={(e) => track(e, task, true)}
+                  onPointerCancel={clear}
+                  onLostPointerCapture={clear}
+                  onClick={(e) => {
+                    if (e.detail === 0 || !suppressClick.current) onOpen(task);
+                  }}
+                >
+                  <span className="card-meta">
+                    <TaskCode task={task} role={roles.get(task.id)} />
+                    <PriorityMark task={task} />
+                  </span>{" "}
+                  <strong>{task.title}</strong> <BlockMark task={task} project={props.project} />{" "}
+                  {!compact && <PlanSummary task={task} />}{" "}
+                  {!compact && <Labels labels={task.labels} limit={2} />} <CheckCount task={task} />
+                  {!compact && (
+                    <span className="card-details">
+                      {label(task.kind)} · {label(task.priority)} priority
+                    </span>
+                  )}{" "}
+                  <span className="sr-only">
+                    {[
+                      compact && label(task.priority) + " priority",
+                      name,
+                      task.checks.length > 0 && checkProgress(task).text,
+                      roles.get(task.id)?.label,
+                      compact && planText(task),
+                      compact && task.labels.join(", "),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                   </span>
-                )}{" "}
-                <span className="sr-only">
-                  {[
-                    compact && label(task.priority) + " priority",
-                    name,
-                    task.checks.length > 0 && checkProgress(task).text,
-                    roles.get(task.id)?.label,
-                    compact && planText(task),
-                    compact && task.labels.join(", "),
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                </span>
-              </button>
-            ))}
-            {target && !target.before && <div className="drop-end" />}
+                </button>
+              )}
+            </TaskPages>
+            {target?.end && <div className="drop-end" />}
             {!tasks.length && id === "backlog" && (
               <button className="add-to-lane" onClick={props.onAdd}>
                 <Plus />
@@ -520,57 +537,59 @@ export function Backlog(props: BoardProps & { onRestore: (t: Task) => void; onAd
                 {!lane ? "Archived tasks" : <StageLabel stage={lane.stage} name={lane.name} />}
                 <small>{tasks.length}</small>
               </h2>
-              {tasks.map((t) => (
-                <div className="list-row" key={t.id}>
-                  <button
-                    id={"task-" + t.id}
-                    className="row-title"
-                    aria-keyshortcuts={
-                      archived ? undefined : "M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-                    }
-                    onClick={() => props.onOpen(t)}
-                    onKeyDown={(e) => {
-                      if (!archived) shortcuts(e, props, t, tasks);
-                    }}
-                  >
-                    <TaskCode task={t} role={roles.get(t.id)} />{" "}
-                    <strong>
-                      {t.title} <BlockMark task={t} project={project} /> <PlanSummary task={t} />{" "}
-                      <Labels labels={t.labels} limit={3} />
-                      <CheckCount task={t} />
-                    </strong>{" "}
-                    <span>{label(t.kind)}</span> <span>{label(t.priority)}</span>{" "}
-                    <span className="sr-only">
-                      {[
-                        "priority",
-                        archived ? "Archived" : columnName(project, t),
-                        t.checks.length > 0 && checkProgress(t).text,
-                        roles.get(t.id)?.label,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </span>
-                  </button>
-                  {archived ? (
+              <TaskPages key={query} name={lane?.name ?? "Archived"} tasks={tasks} reveal={props.reveal}>
+                {(t) => (
+                  <div className="list-row" key={t.id}>
                     <button
-                      className="text-action"
-                      aria-label={"Restore " + t.code}
-                      onClick={() => props.onRestore(t)}
+                      id={"task-" + t.id}
+                      className="row-title"
+                      aria-keyshortcuts={
+                        archived ? undefined : "M Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                      }
+                      onClick={() => props.onOpen(t)}
+                      onKeyDown={(e) => {
+                        if (!archived) shortcuts(e, props, t, tasks);
+                      }}
                     >
-                      <ArrowCounterClockwise />
-                      Restore
+                      <TaskCode task={t} role={roles.get(t.id)} />{" "}
+                      <strong>
+                        {t.title} <BlockMark task={t} project={project} /> <PlanSummary task={t} />{" "}
+                        <Labels labels={t.labels} limit={3} />
+                        <CheckCount task={t} />
+                      </strong>{" "}
+                      <span>{label(t.kind)}</span> <span>{label(t.priority)}</span>{" "}
+                      <span className="sr-only">
+                        {[
+                          "priority",
+                          archived ? "Archived" : columnName(project, t),
+                          t.checks.length > 0 && checkProgress(t).text,
+                          roles.get(t.id)?.label,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
                     </button>
-                  ) : (
-                    <button
-                      className="text-action"
-                      aria-label={"Move " + t.code}
-                      onClick={() => props.onMoveDialog(t)}
-                    >
-                      Move
-                    </button>
-                  )}
-                </div>
-              ))}
+                    {archived ? (
+                      <button
+                        className="text-action"
+                        aria-label={"Restore " + t.code}
+                        onClick={() => props.onRestore(t)}
+                      >
+                        <ArrowCounterClockwise />
+                        Restore
+                      </button>
+                    ) : (
+                      <button
+                        className="text-action"
+                        aria-label={"Move " + t.code}
+                        onClick={() => props.onMoveDialog(t)}
+                      >
+                        Move
+                      </button>
+                    )}
+                  </div>
+                )}
+              </TaskPages>
             </section>
           )
         );

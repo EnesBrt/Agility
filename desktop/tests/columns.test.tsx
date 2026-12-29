@@ -64,6 +64,7 @@ test("preview a merge, revise after a warning and explicitly approve the new loa
   const user = mount(before, writes);
   await user.click(await findButton("Board"));
   expect(screen.getByRole("region", { name: "Triage" })).toHaveTextContent("1/1");
+  expect(screen.getByRole("heading", { name: "Triage 1 task, limit 1" })).toBeVisible();
   await user.click(button("Customize board"));
   expect(screen.queryByLabelText("Stage for Triage")).toBeNull();
   await user.click(button("Remove Triage"));
@@ -87,7 +88,7 @@ test("preview a merge, revise after a warning and explicitly approve the new loa
     proceedLimit: true,
   });
   expect(screen.getByRole("region", { name: "Intake" })).toHaveTextContent("2/1");
-  expect(screen.getByLabelText("2 tasks, limit 1, over limit")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Intake 2 tasks, limit 1, over limit" })).toBeVisible();
 });
 
 test("an adjacent same-stage column is its own destination and only lists its own cards", async () => {

@@ -832,3 +832,25 @@ kbd {
     margin-top: 1rem;
   }
 }
+/* The full range is available without rendering every card on every edit. */
+.task-pages {
+  width: min(100%, 16rem);
+  min-width: 0;
+  font-size: max(1rem, 14px);
+  border: 1px solid var(--rule);
+  border-radius: 0.55rem;
+  background-color: var(--card);
+  color: var(--ink);
+  padding: 0.45rem 0.65rem;
+  margin-block: 0.45rem;
+}
+.lane .task-pages {
+  width: 100%;
+  margin-block: 0;
+}
+.next-tasks {
+  display: flex;
+  font-size: max(1rem, 14px);
+  min-height: 2.8rem;
+  width: 100%;
+}

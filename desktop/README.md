@@ -9,6 +9,8 @@ Agility is a local desktop workspace for solo development. A new installation st
 3. **Pause task** leaves the card in place. Write a last result, next action or plain-text reference if useful. **Home** offers the last task started or resumed across projects, with your next action first. Click the task code to inspect it. Starting another task while one is in focus asks before switching.
 4. **Resume task** opens that card on its board. Completing it removes it from Home and the open count. A restart ends active focus, so returning never records an automatic pause.
 
+Long task lists show up to 50 tasks at a time. Use the range selector to jump to any group or **Next** to keep going. Search, counts, selections and ordering cover the whole list. After a keyboard move across ranges, focus follows the card.
+
 Use **Quick capture** (the lightning bolt) to save a title as an idea in any active project's Backlog. Press Enter to save or Escape to cancel. You return to the same view, filter or open task, including any check you were typing. **New task** opens the full form. The **Shortcuts** button in the sidebar shows the available keys.
 
 Press Tab at the start of the window for **Skip to content**. In the sidebar, move with Up and Down, jump with Home and End and open with Enter. The new heading receives focus, or the query field in Search. When the board is wider than the window, use **Scroll board left** and **Scroll board right**. With either arrow focused, use Left and Right to pan. Tab also moves through the cards. Save confirmations appear in the top bar.
@@ -155,7 +157,7 @@ Backups include board layouts and limits, task positions, dependencies and block
 
 ### Upgrading from an earlier version
 
-Agility v0.9.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v15-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+Agility v0.9.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v15-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
 Use v0.8.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
@@ -179,7 +181,7 @@ Run these commands inside `desktop/`.
 | --- | --- |
 | `npm run check` | Check formatting, run React tests, type-check, build the interface, run Rust formatting, Clippy and SQLite tests. |
 | `npm run check:dialogs` | Open a separate workspace for hands-on keyboard checks of the native file dialogs. |
-| `npm run smoke` | Run four launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, individual checks, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, saved searches, planning, dependencies, custom columns, scrolling, limit warnings, release planning, journal search, a moved Git folder, analytics, a retrospective draft and a suggestion. Requires a graphical session. |
+| `npm run smoke` | Run five launches of the native webview using disposable data and a restricted search path. Verify resume, idle draft saving, a forced interruption, retrying Testing, canceling completion, individual checks, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, saved searches, planning, dependencies, custom columns, scrolling, limit warnings, release planning, journal search, a moved Git folder, analytics, a retrospective draft and a suggestion. The fifth launch checks navigation, ordering and search with 5,003 tasks. Requires a graphical session. |
 | `npm run package` | Build native packages for the host OS. Tauri places them under `src-tauri/target/release/bundle/` by default. |
 | `npm run package:windows` | Build the Windows NSIS installer on Windows. |
 | `npm run package:linux` | Build the Debian package on Linux. |
@@ -202,7 +204,7 @@ To test a local backup round trip without Tauri or a graphical session, run the 
 cargo test --locked --no-default-features --manifest-path src-tauri/Cargo.toml --test portability -- --nocapture
 ```
 
-[Desktop checks](../.github/workflows/desktop.yml) also transfer synthetic fixtures from macOS to Windows, Windows to Linux and Linux to macOS. Each receiving runner compares the restored workspace against the originating runner’s data, including ordering and timestamps, then undoes the restore. The workflow retains only the example backup and its expected data for one day. It builds packages for testing without publishing installers.
+[Desktop checks](../.github/workflows/desktop.yml) also transfer synthetic fixtures from macOS to Windows, Windows to Linux and Linux to macOS. Each receiving runner compares the restored workspace against the originating runner’s data, including ordering and timestamps, then undoes the restore. Each hosted runner then installs the package and launches the installed app three times. It checks a clean start, upgrades a synthetic workspace from schema 9 and opens it again. The checks compare the original rows, private safety copy and database integrity. They refuse to run over an existing profile. The same `.deb` also runs in an Ubuntu 26.10 amd64 container with a fresh user and a virtual display. Only synthetic backups and their expected data are shared between runners.
 
 ### Check the native file dialogs
 

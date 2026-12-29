@@ -492,6 +492,15 @@ fn phase_one_upgrade_keeps_custom_columns_and_starts_with_unknown_cycle_history(
     let reopened = Store::open(dir.path()).unwrap();
     assert_eq!(reopened.home().unwrap().projects, home.projects);
     assert_eq!(copies(dir.path()), original);
+
+    // Share this exact pre-upgrade workspace with the installed-app check.
+    // Never replace an existing file, even if the runner is misconfigured.
+    if let Some(path) = std::env::var_os("AGILITY_INSTALL_FIXTURE") {
+        let mut source = fs::File::open(&original[0]).unwrap();
+        let mut target = fs::File::create_new(path).unwrap();
+        std::io::copy(&mut source, &mut target).unwrap();
+        target.sync_all().unwrap();
+    }
 }
 
 #[test]

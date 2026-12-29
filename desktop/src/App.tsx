@@ -936,6 +936,7 @@ export function App() {
   const board: (BoardProps & { onAdd: () => void }) | undefined = project && {
     project,
     selected: project.resumeId ?? undefined,
+    reveal: typeof focus === "object" ? focus.id : undefined,
     onOpen: inspect,
     onAdd: add,
     onMove: (task, stage, before, columnId) => submit({ type: "move", id: task.id, stage, before, columnId }),
@@ -1039,6 +1040,7 @@ export function App() {
               key={project.id}
               project={project}
               onOpen={inspect}
+              reveal={board.reveal}
               onMoveDialog={board.onMoveDialog}
               plan={() => show({ type: "sprint", project })}
               log={(sprint) => show({ type: "session", projectId: project.id, sprint })}

@@ -302,7 +302,7 @@
 /* Keep native menus and keyboard behavior, but size the closed control
    consistently with adjacent fields on WebKit as well as WebView2. */
 .workspace .content select,
-.modal .sheet select {
+.modal .sheet select:where(:not(.sprint-select select)) {
   appearance: none;
   min-height: 3.15rem;
   padding-inline-end: 2.3em;
@@ -321,7 +321,7 @@
 }
 @media (forced-colors: active) {
   .workspace .content select,
-  .modal .sheet select {
+  .modal .sheet select:where(:not(.sprint-select select)) {
     appearance: auto;
     background-image: none;
   }

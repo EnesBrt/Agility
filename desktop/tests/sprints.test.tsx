@@ -176,7 +176,7 @@ test("the board and backlog show sprint roles, and a focused card can move from 
   const home = board([focused, other, third], active);
   home.resumeId = home.focusId = home.projects[0]!.resumeId = focused.id;
   const user = mount(home, writes);
-  expect(await findButton("Sprint 1, Make offline search usable, 0 of 1 essential task done")).toBeVisible();
+  expect(await findButton("Sprint 1 Make offline search usable 0 of 1 essential task done")).toBeVisible();
   await user.click(button("Board"));
   expect(button(/AG-1 Search.*Sprint 1 · Essential/)).toBeVisible();
   expect(button(/AG-2 Export.*Sprint 1 · Optional/)).toBeVisible();
@@ -300,7 +300,7 @@ test("Sprint follows the project on Home and stays open when the user switches p
     .mockResolvedValueOnce({ ...home, projects: [recent, home.projects[0]] })
     .mockResolvedValueOnce(home);
   const user = mount(home, writes);
-  await user.click(await findButton(/Sprint 1, Make offline/));
+  await user.click(await findButton(/Sprint 1 Make offline/));
   expect(await findButton(/BO-1 Search In Progress/)).toBeVisible();
   expect(writes.mock.calls[0]).toMatchObject(["open_project", { id: recent.id }]);
   await user.click(button(/Switch project, current project Books/));
@@ -348,7 +348,7 @@ test("archiving the last essential task warns first and never shows a finished s
     { action: { type: "archive", id: search.id, archived: true } },
   ]);
   await user.click(button("Board"));
-  expect(button(/Sprint 1, Make offline search usable, No essential tasks/)).toBeVisible();
+  expect(button(/Sprint 1 Make offline search usable No essential tasks/)).toBeVisible();
 });
 
 const entry = { id: "3e308b55-257b-4c91-b6f6-06376b8657ce", loggedAt: now, note: "Filter by title works" };
@@ -385,9 +385,9 @@ test("a session is explicit, retryable and independent of the task progress bar"
   await user.click(screen.getByText("Session log"));
   expect(screen.getByText(entry.note)).toBeVisible();
   await user.click(button("Home"));
-  expect(button(/Sprint 1,.*1\/5 sessions/)).toBeVisible();
+  expect(button(/Sprint 1 .*1\/5 sessions/)).toBeVisible();
   await user.click(button("Board"));
-  expect(button(/Sprint 1,.*1\/5 sessions/)).toBeVisible();
+  expect(button(/Sprint 1 .*1\/5 sessions/)).toBeVisible();
 });
 
 test("reaching and exceeding a session target never closes a sprint or changes a card", async () => {
@@ -598,7 +598,7 @@ test("save a review without an outcome, return via Home and finish it after a fa
   });
   expect(button(/AG-1 Search Backlog/)).toBeVisible();
   await user.click(button("Home"));
-  await user.click(button(/Sprint 1,.*Review draft/));
+  await user.click(button(/Sprint 1 .*Review draft/));
   await user.click(button("Continue review"));
   expect(screen.getByLabelText(/Product result/)).toHaveValue(partial.result);
   expect(screen.getByLabelText("Goal outcome")).toHaveValue("");
@@ -640,7 +640,7 @@ test("a calendar review follows the local day across midnight and a wake without
     expect(screen.getByText("0 sessions logged")).toBeVisible();
     expect(button("Review sprint")).toBeVisible();
     await user.click(button("Home"));
-    expect(button(/Sprint 1,.*Review due/)).toBeVisible();
+    expect(button(/Sprint 1 .*Review due/)).toBeVisible();
     expect(writes).not.toHaveBeenCalled();
   } finally {
     vi.useRealTimers();

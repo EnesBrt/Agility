@@ -230,7 +230,43 @@ async function checkPickers() {
   );
 }
 
+async function largeProject(home: Home) {
+  const last = home.projects[0]!.tasks.find((task) => task.title === "Import record 5000")!;
+  await click("Board", ".rail");
+  await until(() => !!document.querySelector(".board:not(.compact) .task-card"), "large board missing");
+  const lane = document.querySelector<HTMLElement>('.lane[data-column="backlog"]')!;
+  const range = lane.querySelector<HTMLSelectElement>(".task-pages")!;
+  check(
+    range.options.length >= 100 && lane.querySelectorAll(".task-card").length === 50,
+    "large board rendered all cards",
+  );
+  fireEvent.change(range, { target: { value: range.options[range.options.length - 1]!.value } });
+  await until(() => !!document.getElementById("task-" + last.id), "last board range lost the final card");
+  check(document.documentElement.scrollWidth <= window.innerWidth + 1, "large board overflowed");
+
+  await click("Backlog", ".rail");
+  await until(() => !!document.querySelector(".row-title"), "large backlog missing");
+  fireEvent.input(document.querySelector(".page-head input")!, { target: { value: last.code } });
+  await until(
+    () =>
+      document.querySelectorAll(".row-title").length === 1 && !!document.getElementById("task-" + last.id),
+    "filtered backlog lost the final task",
+  );
+  await click("Search", ".rail");
+  await until(() => !!document.getElementById("global-search"), "large search missing");
+  fireEvent.input(document.getElementById("global-search")!, { target: { value: last.code } });
+  await until(
+    () =>
+      document.querySelectorAll(".search-result").length === 1 &&
+      !!document.getElementById("task-" + last.id),
+    "global search lost the final task",
+  );
+  check((await workspace.load()).version.revision === home.version.revision, "browsing changed the project");
+  await workspace.appearance("light");
+}
+
 async function scenario(initial: Home) {
+  if ((initial.projects[0]?.tasks.length ?? 0) >= 5000) return largeProject(initial);
   let home = initial;
   if (home.appearance === "system") {
     check(

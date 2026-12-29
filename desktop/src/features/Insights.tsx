@@ -1,3 +1,4 @@
+import { TaskPages } from "./TaskPages";
 import { SuggestTask } from "./Suggestions";
 import { Retrospectives } from "./Retrospectives";
 import { useEffect, useState } from "react";
@@ -161,23 +162,25 @@ function Attention({
           {type === "blockers" ? "No open tasks are blocked." : "No open tasks are marked as debt."}
         </p>
       )}
-      {tasks.map((t) => (
-        <button className="tool-line metric-task" key={t.id} onClick={() => inspect(t)}>
-          <span>
-            <strong>
-              {t.code} · {t.title}
-            </strong>
-            <small>
-              {type === "blockers"
-                ? blockers(project, t).join(" · ")
-                : columnName(project, t) +
-                  (t.plan.estimateMinutes ? " · Estimate " + estimateText(t.plan.estimateMinutes) : "")}
-            </small>
-            {type === "blockers" && t.links.unblock && <small>Next · {t.links.unblock}</small>}
-          </span>
-          <ArrowRight />
-        </button>
-      ))}
+      <TaskPages key={type} name={type === "blockers" ? "Blocked" : "Technical debt"} tasks={tasks}>
+        {(t) => (
+          <button className="tool-line metric-task" key={t.id} onClick={() => inspect(t)}>
+            <span>
+              <strong>
+                {t.code} · {t.title}
+              </strong>
+              <small>
+                {type === "blockers"
+                  ? blockers(project, t).join(" · ")
+                  : columnName(project, t) +
+                    (t.plan.estimateMinutes ? " · Estimate " + estimateText(t.plan.estimateMinutes) : "")}
+              </small>
+              {type === "blockers" && t.links.unblock && <small>Next · {t.links.unblock}</small>}
+            </span>
+            <ArrowRight />
+          </button>
+        )}
+      </TaskPages>
     </section>
   );
 }

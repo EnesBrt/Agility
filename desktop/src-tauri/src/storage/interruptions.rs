@@ -13,8 +13,9 @@ use uuid::Uuid;
 
 use super::Store;
 use crate::domain::{
-    Assessment, Change, Details, Error, GoalOutcome, Home, Kind, Priority, ProjectInput, Review,
-    Selection, SprintAction, Stage, TaskAction,
+    Assessment, Change, Details, Error, GoalOutcome, Home, Kind, Priority, ProjectInput,
+    ReleaseCheck, ReleasePlan, ReleaseReview, ReleaseStatus, Review, RoadmapAction, Selection,
+    SprintAction, Stage, TaskAction, VersionTask,
 };
 
 fn change(store: &Store) -> Change {
@@ -108,6 +109,79 @@ fn review_sprint(store: &mut Store, end: bool) -> Home {
         .unwrap()
 }
 
+fn prepare_release(store: &mut Store) {
+    let home = store.home().unwrap();
+    let project = &home.projects[0];
+    let mut scope = Vec::new();
+    for task in project.tasks.iter().take(3) {
+        let id = task.id.parse().unwrap();
+        store
+            .task_action(
+                change(store),
+                TaskAction::Move {
+                    id,
+                    stage: Stage::Done,
+                    before: None,
+                    column_id: None,
+                    confirm_focus: None,
+                    skip_pending: true,
+                    proceed_limit: false,
+                    proceed_blocked: false,
+                },
+            )
+            .unwrap();
+        scope.push(VersionTask {
+            task_id: id,
+            required: true,
+        });
+    }
+    let plan = ReleasePlan {
+        name: "One".into(),
+        target: None,
+        goals: vec![],
+        milestones: vec![],
+        scope,
+    };
+    store
+        .task_action(
+            change(store),
+            TaskAction::Roadmap {
+                project_id: project.id.parse().unwrap(),
+                action: RoadmapAction::Save { id: None, plan },
+            },
+        )
+        .unwrap();
+}
+
+fn release(store: &mut Store, ship: bool) -> Home {
+    let home = store.home().unwrap();
+    let project = &home.projects[0];
+    let review = ReleaseReview {
+        date: "2026-12-29".into(),
+        summary: if ship { "Released" } else { "Draft" }.into(),
+        checks: vec![ReleaseCheck {
+            label: "Launch".into(),
+            status: ReleaseStatus::Passed,
+        }],
+        omitted: vec![],
+        risks: String::new(),
+    };
+    store
+        .task_action(
+            change(store),
+            TaskAction::Roadmap {
+                project_id: project.id.parse().unwrap(),
+                action: RoadmapAction::Review {
+                    id: project.versions[0].id,
+                    review,
+                    ship,
+                    acknowledge: ship,
+                },
+            },
+        )
+        .unwrap()
+}
+
 const CRASH: i32 = 86;
 
 // Keep the child process launch separate from other tests that close and
@@ -121,6 +195,23 @@ fn simulate_exit(folder: &Path, phase: &str) -> ! {
         .db
         .execute_batch("PRAGMA cache_size = 2; PRAGMA cache_spill = ON;")
         .unwrap();
+    if phase == "release" {
+        // Stop after two of three changelog rows, before the release commits.
+        let mut rows = 0;
+        store
+            .db
+            .update_hook(Some(move |event: Action, _: &str, table: &str, _: i64| {
+                if table == "shipped_tasks" && event == Action::SQLITE_INSERT {
+                    rows += 1;
+                    if rows == 2 {
+                        process::exit(CRASH);
+                    }
+                }
+            }))
+            .unwrap();
+        release(&mut store, true);
+        panic!("release interruption did not fire");
+    }
     if phase == "restore" {
         let token = store
             .preview_restore(&folder.join("incoming.agility"))
@@ -317,6 +408,21 @@ fn interrupted_writes_reopen_as_one_complete_board() {
     let reopened = interrupted("review");
     assert_eq!(reopened.projects, draft.projects);
     assert_eq!(reopened.version.revision, draft.version.revision);
+
+    let mut store = Store::open(&live).unwrap();
+    prepare_release(&mut store);
+    let draft = release(&mut store, false);
+    drop(store);
+    let reopened = interrupted("release");
+    assert_eq!(reopened.projects, draft.projects);
+    assert_eq!(reopened.version.revision, draft.version.revision);
+    let shipped = release(&mut Store::open(&live).unwrap(), true);
+    let record = &shipped.projects[0].versions[0].release;
+    assert_eq!(record.shipment.as_ref().unwrap().changes.len(), 3);
+    assert_eq!(
+        Store::open(&live).unwrap().home().unwrap().projects,
+        shipped.projects
+    );
 }
 
 #[test]

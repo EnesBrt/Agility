@@ -268,8 +268,38 @@ try {
   } finally {
     db.close();
   }
+  // Add a long column to the already verified, disposable project. The
+  // release and earlier task history stay in place for the fifth launch.
+  const large = new DatabaseSync(join(root, "workspace.sqlite3"));
+  try {
+    large.exec("PRAGMA foreign_keys=ON; BEGIN IMMEDIATE");
+    const { id, next_task_no: first } = large
+      .prepare("SELECT id,next_task_no FROM projects WHERE name='Agility'")
+      .get();
+    const { count } = large
+      .prepare(
+        "SELECT count(*) AS count FROM tasks WHERE project_id=? AND stage='backlog' AND archived_at_ms IS NULL",
+      )
+      .get(id);
+    const insert = large.prepare(
+      "INSERT INTO tasks(id,project_id,number,title,position,created_at_ms) VALUES (?,?,?,?,?,?)",
+    );
+    for (let i = 0; i < 5000; i++)
+      insert.run(randomUUID(), id, first + i, "Import record " + (i + 1), count + i, Date.now());
+    large.prepare("UPDATE projects SET next_task_no=? WHERE id=?").run(first + 5000, id);
+    large.exec("UPDATE workspace_meta SET revision=revision+5000; COMMIT");
+  } finally {
+    large.close();
+  }
+  const started = Date.now();
+  await launch(executable, "light");
   console.log(
-    "Agility passed four native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review, journal search, a moved repository, insights, a resumed retrospective and a task suggestion.",
+    "Large board, backlog and search passed in " +
+      (Date.now() - started) +
+      " ms including startup and shutdown.",
+  );
+  console.log(
+    "Agility passed five native launches, one-click resume, draft within two seconds, interrupted editing, retry, checklist review, sprint planning, session logging and correction, review drafts, outcomes, carry-over, a goal-only sprint, labels, a saved search, linked acceptance criteria, dependencies, a canceled blocked move, custom columns, horizontal scrolling, a canceled WIP overrun, multi-sprint planning, release review, journal search, a moved repository, insights, a resumed retrospective and a task suggestion.",
   );
 } finally {
   for (const folder of [assets, root])

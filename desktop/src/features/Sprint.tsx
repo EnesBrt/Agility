@@ -1,3 +1,4 @@
+import { TaskPages } from "./TaskPages";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -69,17 +70,15 @@ export function SprintStrip({ project, open }: { project: Project; open: () => v
   const detail = prompt || shortSessionCount(sprint);
   const description = detail ? status + " · " + detail : status;
   return (
-    <button className="sprint-strip" aria-label={[name, sprint.goal, description].join(", ")} onClick={open}>
+    <button className="sprint-strip" onClick={open}>
       <Flag aria-hidden weight={draft ? "regular" : "fill"} />
-      <strong>{name}</strong>
-      <span>{sprint.goal}</span>
-      <small>{description}</small>
+      <strong>{name}</strong> <span>{sprint.goal}</span> <small>{description}</small>
       <ArrowRight aria-hidden />
     </button>
   );
 }
 
-type Interactions = { onOpen: (task: Task) => void; onMoveDialog: (task: Task) => void };
+type Interactions = { reveal?: string; onOpen: (task: Task) => void; onMoveDialog: (task: Task) => void };
 
 function TaskList({
   project,
@@ -87,6 +86,7 @@ function TaskList({
   tasks,
   onOpen,
   onMoveDialog,
+  reveal,
 }: Interactions & { project: Project; title: string; tasks: Task[] }) {
   if (!tasks.length) return null;
   return (
@@ -94,30 +94,32 @@ function TaskList({
       <h2>
         {title} <small>{tasks.length}</small>
       </h2>
-      {tasks.map((task) => (
-        <button
-          key={task.id}
-          id={"task-" + task.id}
-          className="sprint-task"
-          onClick={() => onOpen(task)}
-          aria-keyshortcuts="M"
-          onKeyDown={(event) => {
-            if (event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-              event.preventDefault();
-              onMoveDialog(task);
-            }
-          }}
-        >
-          <small>{task.code}</small>{" "}
-          <strong>
-            {task.title} <BlockMark task={task} project={project} />
-            <CheckCount task={task} />
-          </strong>{" "}
-          <StageLabel stage={task.stage} name={columnName(project, task)} />{" "}
-          {task.checks.length > 0 && <span className="sr-only">{checkProgress(task).text}</span>}
-          <ArrowRight aria-hidden />
-        </button>
-      ))}
+      <TaskPages tasks={tasks} name={title} reveal={reveal}>
+        {(task) => (
+          <button
+            key={task.id}
+            id={"task-" + task.id}
+            className="sprint-task"
+            onClick={() => onOpen(task)}
+            aria-keyshortcuts="M"
+            onKeyDown={(event) => {
+              if (event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                event.preventDefault();
+                onMoveDialog(task);
+              }
+            }}
+          >
+            <small>{task.code}</small>{" "}
+            <strong>
+              {task.title} <BlockMark task={task} project={project} />
+              <CheckCount task={task} />
+            </strong>{" "}
+            <StageLabel stage={task.stage} name={columnName(project, task)} />{" "}
+            {task.checks.length > 0 && <span className="sr-only">{checkProgress(task).text}</span>}
+            <ArrowRight aria-hidden />
+          </button>
+        )}
+      </TaskPages>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { TaskPages } from "./TaskPages";
 import { useState } from "react";
 import { Plus, X } from "@phosphor-icons/react";
 import type { Project, Task } from "../workspace/client";
@@ -159,46 +160,48 @@ export function VersionDialog({
             Each task belongs to one planned version. Move scheduled work from its current version.
           </p>
           <div className="scope-picker">
-            {visible.map((t) => (
-              <div key={t.id} className="scope-choice">
-                <label className="tool-check">
-                  <input
-                    type="checkbox"
-                    aria-label={"Include " + t.code}
-                    checked={required.has(t.id)}
-                    onChange={(e) =>
-                      setScope(
-                        e.target.checked
-                          ? [...scope, { taskId: t.id, required: true }]
-                          : scope.filter((s) => s.taskId !== t.id),
-                      )
-                    }
-                  />
-                  <span>
-                    <small>
-                      {t.code} · {t.archived ? "Archived" : columnName(project, t)} · {label(t.priority)}{" "}
-                      priority
-                    </small>
-                    {t.title}
-                  </span>
-                </label>
-                {required.has(t.id) && (
+            <TaskPages name="Version" tasks={visible} key={query}>
+              {(t) => (
+                <div key={t.id} className="scope-choice">
                   <label className="tool-check">
                     <input
                       type="checkbox"
-                      aria-label={"Require " + t.code}
-                      checked={required.get(t.id)}
+                      aria-label={"Include " + t.code}
+                      checked={required.has(t.id)}
                       onChange={(e) =>
                         setScope(
-                          scope.map((s) => (s.taskId === t.id ? { ...s, required: e.target.checked } : s)),
+                          e.target.checked
+                            ? [...scope, { taskId: t.id, required: true }]
+                            : scope.filter((s) => s.taskId !== t.id),
                         )
                       }
                     />
-                    Required
+                    <span>
+                      <small>
+                        {t.code} · {t.archived ? "Archived" : columnName(project, t)} · {label(t.priority)}{" "}
+                        priority
+                      </small>
+                      {t.title}
+                    </span>
                   </label>
-                )}
-              </div>
-            ))}
+                  {required.has(t.id) && (
+                    <label className="tool-check">
+                      <input
+                        type="checkbox"
+                        aria-label={"Require " + t.code}
+                        checked={required.get(t.id)}
+                        onChange={(e) =>
+                          setScope(
+                            scope.map((s) => (s.taskId === t.id ? { ...s, required: e.target.checked } : s)),
+                          )
+                        }
+                      />
+                      Required
+                    </label>
+                  )}
+                </div>
+              )}
+            </TaskPages>
             {!visible.length && (
               <p className="hint">
                 {query ? "No matching tasks." : "No unscheduled tasks. You can add work later."}
