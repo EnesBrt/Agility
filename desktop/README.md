@@ -2,6 +2,39 @@
 
 Agility is a local desktop workspace for solo development. A new installation starts empty. Projects, task order, sprint plans, checklists, notes and drafts live in SQLite on this device. The [design prototype](../prototype) has separate sample data.
 
+## Install Agility
+
+Use the installers on [GitHub Releases](https://github.com/EnesBrt/Agility/releases). For an existing workspace, [back up first](#upgrading-from-an-earlier-version). Check the version in **Settings** after installation.
+
+Agility 1.0 targets current desktop releases and newer versions in these families. Earlier versions and other Linux distributions are outside this support policy. Future OS updates need fresh testing. See each release’s notes for the actual test environments.
+
+| System | Download | Install |
+| --- | --- | --- |
+| [macOS 27](https://support.apple.com/en-us/127255) on Apple silicon | Universal `.dmg` | Open the image, drag **Agility** to Applications, eject the image and open the app from Applications. |
+| [Windows 11 26H2](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information) x64 | `x64-setup.exe` | Run the installer, then launch Agility from Start. The [WebView2 runtime](https://v2.tauri.app/distribute/windows-installer/) may need an internet connection during setup. |
+| [Ubuntu 26.10](https://ubuntu.com/about/release-cycle) Desktop amd64 | `amd64.deb` | Open a terminal in the download folder. Run `sudo apt install ./Agility_1.0.0_amd64.deb`, substituting the exact filename. Launch Agility from the app menu. |
+
+### Verify the download
+
+Download `SHA256SUMS` from the same release and compare the entry for your file with the output below. Substitute the actual filename. If the hash differs, stop and discard the download.
+
+| System | Command |
+| --- | --- |
+| macOS | `shasum -a 256 "Agility_1.0.0_universal.dmg"` |
+| Windows PowerShell | `Get-FileHash -Algorithm SHA256 ".\Agility_1.0.0_x64-setup.exe"` |
+| Ubuntu | `sha256sum "Agility_1.0.0_amd64.deb"` |
+
+**Publisher verification.** The Mac app uses a local ad hoc signature and has no Developer ID signature or Apple notarization. The Windows installer is unsigned. The Ubuntu package is distributed directly. A matching checksum checks the file against the release manifest. It cannot establish who published it. [macOS](https://support.apple.com/en-us/102445) or [Windows](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) may warn or block installation. Keep system protections enabled and stop if you cannot verify the source or your device policy prevents installation.
+
+## Your first session
+
+1. Choose **Create project**, give the project a name and choose **Create task**. Try a concrete title such as “Save a note offline”.
+2. Choose **Start task** on Home. If you have several tasks, open the one you want on **Board**. A sprint is optional.
+3. Before a break, choose **Pause task**. Type “Reopen the app and check the note” under **Next action** and choose **Save & pause**.
+4. Open Agility again. Home puts the next action first. Choose **Resume task**, then **Move to Testing**. Open the card in Testing, check the result and choose **Mark done**.
+
+For a reminder offline, open **Settings → Using Agility**. The **Getting started** and **Updating or changing computers** guides are built into the app.
+
 ## Use the workspace
 
 1. Create a project, then choose **New task**. A title alone creates an Idea with Normal priority at the end of Backlog. Open the card to add a description, change its priority or start work.
@@ -27,7 +60,7 @@ Press Tab at the start of the window for **Skip to content**. In the sidebar, mo
 | Escape in a note | Keep unfinished changes as a local draft. |
 | Command or Ctrl + comma | Open Settings. |
 
-Note drafts save after 500 ms of idle time and when leaving a field. An abrupt stop can lose keystrokes that have not reached disk. Home keeps confirmed text visible while a draft is pending. Use **Continue draft** to finish editing, or **Discard** to keep the last confirmed note. **Settings** lists all pending note drafts, including archived work. Resolve them before creating or restoring a backup.
+Agility requests a draft save after 500 ms of idle time, every two seconds during continuous typing, and when leaving a field. An abrupt stop can lose keystrokes that have not reached disk. Home keeps confirmed text visible while a draft is pending. Use **Continue draft** to finish editing, or **Discard** to keep the last confirmed note. **Settings** lists all pending note drafts, including archived work. Resolve them before creating or restoring a backup.
 
 Use **Projects → Archived** to restore a project with its tasks intact. Use **Backlog → Archived** to return a single task to the end of Backlog with its saved note.
 
@@ -153,11 +186,16 @@ Open **Suggest a task** from Home or Insights. Enter available minutes or use a 
 2. On the destination computer, choose **Restore backup**. Compare the date, example project and totals for projects, tasks, sprints, logged sessions and reviews. Expand **Compare versions, journal entries, Git links and retrospectives** for the additional totals. Journal counts include only manually written entries so that sessions and releases count once. Reviews and retrospectives include saved drafts. **Cancel** leaves everything unchanged. **Replace workspace** replaces all project data and keeps this device’s appearance.
 3. To undo a restore, open **Settings → Recover previous workspace**. Preview any dated copy, newest first. If a copy cannot be read, select an earlier one. If Agility finds the workspace file missing at startup, **Recovery history** opens the same list.
 
-Backups include board layouts and limits, task positions, dependencies and blockers, hierarchy, estimates, criteria, labels, saved views, sprint plans, session logs, reviews and drafts, project checklists, individual results, saved notes, archived work and references as text. They also contain roadmap versions, release history, journal entries, task links to Git, cycle history and retrospectives including drafts. After any restore, reconnect local Git folders in **Journal → Git**. They are unencrypted, limited to 512 MiB and contain no linked files. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
+Backups include board layouts and limits, task positions, dependencies and blockers, hierarchy, estimates, criteria, labels, saved views, sprint plans, session logs, reviews and drafts, project checklists, individual results, saved notes, archived work and references as text. They also contain roadmap versions, release history, journal entries, task links to Git, cycle history and retrospectives including drafts. Backup files are unencrypted, limited to 512 MiB and contain no linked files. After any restore, reconnect local Git folders in **Journal → Git**. Keep a separate backup in a private location. Local recovery copies live on the same device and accumulate as you restore. They cannot help if you lose that device.
 
 ### Upgrading from an earlier version
 
-Agility v0.9.1 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v15-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
+1. In the old app, finish any outstanding task notes. Open **Settings → Create backup** and keep the `.agility` file somewhere private, preferably on another device.
+2. Quit Agility. Install the update using the same OS account. Keep the [app data folder](#local-data) in place.
+3. Open Agility and check the version in **Settings**, then check your project, last task and next action. A normal update opens your existing data automatically. **Restore backup** replaces the entire workspace.
+4. If startup fails, keep the original files and the backup. If a workspace is missing, check the OS account, app data location and available recovery history before replacing anything.
+
+Agility 1.0 reads earlier backups by upgrading a temporary copy. The selected file stays unchanged. On first opening an older workspace, Agility validates the original, tests the upgrade on a temporary copy and saves a private `before-v15-<id>.sqlite3` in the [app data folder](#local-data) before upgrading the live database. That safety copy includes local drafts and settings. Keep it private. It is separate from portable backups and recovery history. Earlier sprints retain all recorded sessions. Older closed sprints show **No review recorded**.
 
 Use v0.8.1 or later to open an upgraded workspace or a new backup. For an export compatible with an older release, create it with that release before upgrading.
 
@@ -194,7 +232,7 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 npm run package:mac
 ```
 
-macOS packages use an ad hoc signature for local testing. They have no Developer ID signature or notarization for public distribution. See [Tauri’s macOS signing guide](https://v2.tauri.app/distribute/sign/macos/) for distribution options.
+The universal build uses [Tauri’s ad hoc signature](https://v2.tauri.app/distribute/sign/macos/). It requires no developer credentials.
 
 The smoke test uses the host webview. In headless Linux environments, run `dbus-run-session -- xvfb-run -a npm run smoke` with the libraries listed in [the CI workflow](../.github/workflows/desktop.yml).
 
@@ -205,6 +243,8 @@ cargo test --locked --no-default-features --manifest-path src-tauri/Cargo.toml -
 ```
 
 [Desktop checks](../.github/workflows/desktop.yml) also transfer synthetic fixtures from macOS to Windows, Windows to Linux and Linux to macOS. Each receiving runner compares the restored workspace against the originating runner’s data, including ordering and timestamps, then undoes the restore. Each hosted runner then installs the package and launches the installed app three times. It checks a clean start, upgrades a synthetic workspace from schema 9 and opens it again. The checks compare the original rows, private safety copy and database integrity. They refuse to run over an existing profile. The same `.deb` also runs in an Ubuntu 26.10 amd64 container with a fresh user and a virtual display. Only synthetic backups and their expected data are shared between runners.
+
+For a push to main whose commit subject begins with `Release Agility `, the workflow also retains the tested installers as short-lived build artifacts for two days. Publication is manual. Before releasing, verify all three jobs, compare each artifact against the SHA-256 printed by its installation check and use those files for the release manifest.
 
 ### Check the native file dialogs
 

@@ -422,12 +422,16 @@ fn invalid_destinations_and_unavailable_history_never_replace_live_work() {
     let mut store = Store::open(&path).unwrap();
     let snapshot = tmp.path().join("snapshot.agility");
     store.create_backup(&snapshot).unwrap();
-    assert_eq!(
-        store
-            .create_backup(&path.join("unsafe.agility"))
-            .unwrap_err(),
-        Error::Storage
-    );
+    let nested = path.join("nested");
+    fs::create_dir(&nested).unwrap();
+    for folder in [&path, &nested] {
+        let file = folder.join("unsafe.agility");
+        assert_eq!(
+            store.create_backup(&file).unwrap_err(),
+            Error::BackupLocation
+        );
+        assert!(!file.exists());
+    }
     assert_eq!(
         store
             .create_backup(&tmp.path().join("wrong.txt"))

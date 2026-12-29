@@ -30,6 +30,7 @@ import {
   columnName,
   defaultName,
   countLabel,
+  firstTask,
   locate,
   pendingChecks,
   stageNames,
@@ -864,7 +865,8 @@ export function App() {
               break;
             }
             if (page === "Backlog") setResetBacklog((value) => value + 1);
-            if (page !== "Home" || !recent)
+            if (page === "Home" && !recent && firstTask(saved)) setFocus("page");
+            else if (page !== "Home" || !recent)
               setFocus({ id: task.id, index: page === "Sprint" ? undefined : 0 });
           }
           break;
@@ -895,7 +897,15 @@ export function App() {
                 .filter(Boolean)
                 .join(" · "),
             );
-            setFocus({ id: action.id, index: Math.max(0, index) });
+            if (
+              page === "Home" &&
+              !recent &&
+              project &&
+              firstTask(project)?.id === action.id &&
+              updated.focusId === action.id
+            )
+              setFocus("page");
+            else setFocus({ id: action.id, index: Math.max(0, index) });
           }
           break;
         }
@@ -1077,6 +1087,7 @@ export function App() {
               sprint={<SprintStrip project={project} open={() => go("Sprint")} />}
               showAll={() => go("Projects")}
               inspect={inspect}
+              start={(task) => submit({ type: "move", id: task.id, stage: "in_progress" })}
               resume={(task) => submit({ type: "resume", id: task.id })}
               note={note}
               discard={discard}

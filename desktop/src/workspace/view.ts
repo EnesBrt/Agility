@@ -19,6 +19,18 @@ export const stageNames: Record<Stage, string> = {
 export const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 export const defaultColumns = (): BoardColumn[] =>
   stages.map((stage) => ({ id: stage, stage, name: stageNames[stage], limit: null }));
+// Only suggest a direct start when there is exactly one unstarted card.
+// An existing resume target always takes precedence on Home.
+export function firstTask(project: Project) {
+  const task = project.tasks.length === 1 ? project.tasks[0] : undefined;
+  return task &&
+    !task.archived &&
+    task.lastActiveAt === null &&
+    (task.stage === "backlog" || task.stage === "ready")
+    ? task
+    : undefined;
+}
+
 export const columnKey = (task: Task) => task.columnId ?? task.stage;
 export const column = (project: Project, id: string) =>
   project.tasks.filter((t) => !t.archived && columnKey(t) === id);

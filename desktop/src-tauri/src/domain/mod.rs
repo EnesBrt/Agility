@@ -89,6 +89,7 @@ pub enum Error {
     InvalidBackup,
     BackupExists,
     BackupExtension,
+    BackupLocation,
     RestoreUnconfirmed,
     PendingDraft,
     Unavailable,

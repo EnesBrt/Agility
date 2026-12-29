@@ -234,8 +234,11 @@ test.each([
   }
 });
 
-test("retrying a failed backup returns to its original button after a successful save", async () => {
-  const save = vi.fn().mockRejectedValueOnce("backupExists").mockResolvedValue("checks.agility");
+test.each([
+  ["backupExists", "already exists"],
+  ["backupLocation", "outside Agility’s app data folder"],
+] as const)("retry after %s returns to the original backup button", async (reason, message) => {
+  const save = vi.fn().mockRejectedValueOnce(reason).mockResolvedValue("checks.agility");
   const user = mount((cmd) => {
     if (cmd === "load_home") return populated;
     if (cmd === "create_backup") return save();
@@ -246,7 +249,7 @@ test("retrying a failed backup returns to its original button after a successful
   trigger.focus();
   await user.keyboard("{Enter}");
   const error = await screen.findByRole("alert");
-  expect(error).toHaveTextContent("already exists");
+  expect(error).toHaveTextContent(message);
   within(error).getByRole("button", { name: "Retry" }).focus();
   await user.keyboard("{Enter}");
   expect(await screen.findByText("Backup saved to checks.agility")).toBeVisible();

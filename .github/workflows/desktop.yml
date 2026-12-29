@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-26-intel, os: macos }
+          - { runner: xcode-27, os: macos }
           - { runner: windows-latest, os: windows }
           - { runner: ubuntu-24.04, os: linux }
     steps:
@@ -53,9 +53,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Test on a native Intel host and verify both architectures in the signed bundle.
+        # Use macOS 27 on Apple silicon and verify both slices of the universal build.
         include:
-          - { os: macos-26-intel, from: linux }
+          - { os: xcode-27, from: linux }
           - { os: windows-latest, from: macos }
           - { os: ubuntu-24.04, from: windows }
     defaults:
@@ -179,3 +179,18 @@ jobs:
           node scripts/verify-package.mjs nsis src-tauri/target/release/agility.exe "$installed"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/check-install.mjs "$installed" $installer.FullName
+      - name: Retain verified packages for release review
+        if: >-
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          startsWith(github.event.head_commit.message, 'Release Agility ')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Agility-${{ runner.os }}
+          path: |
+            desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true

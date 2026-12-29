@@ -404,6 +404,37 @@ summary:focus-visible {
 .settings .actions {
   margin-top: 1.3rem;
 }
+.app-version {
+  color: var(--muted);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.settings .help details {
+  max-width: 51rem;
+  margin-top: 0.6rem;
+  font-size: 1.17rem;
+}
+.settings .help summary {
+  color: var(--accent);
+  font-weight: 650;
+  padding-block: 0.7rem;
+  cursor: pointer;
+}
+.settings .help ol {
+  padding-inline-start: 1.5em;
+  line-height: 1.5;
+}
+.settings .help li {
+  padding-inline-start: 0.35em;
+  margin-block: 0.6rem;
+}
+.settings .help li::marker {
+  color: var(--accent);
+  font-weight: 650;
+}
+.settings .help details[open] {
+  margin-bottom: 1.4rem;
+}
 .recover {
   margin-top: 0.95rem;
   color: var(--accent);

@@ -224,7 +224,7 @@ impl Store {
         }
         let parent = path.parent().ok_or(Error::Storage)?.canonicalize()?;
         if parent.starts_with(self.root.canonicalize()?) {
-            return Err(Error::Storage);
+            return Err(Error::BackupLocation);
         }
         self.snapshot(path)
     }

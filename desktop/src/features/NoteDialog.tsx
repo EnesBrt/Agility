@@ -22,7 +22,8 @@ export function NoteDialog({
   const [busy, setBusy] = useState(false);
   const closing = useRef(false);
   const latest = useRef(fields);
-  const timer = useRef<number | undefined>(undefined);
+  const idle = useRef<number | undefined>(undefined);
+  const checkpoint = useRef<number | undefined>(undefined);
   const dirty = !sameFields(fields, task.note ?? emptyFields);
   const blank = Object.values(fields).every((value: string) => !value.trim());
   const clearing = blank && !!task.note;
@@ -32,9 +33,15 @@ export function NoteDialog({
       ? { type: "replace", fields }
       : { type: "keep" };
 
+  function cancelPendingSave() {
+    window.clearTimeout(idle.current);
+    window.clearTimeout(checkpoint.current);
+    checkpoint.current = undefined;
+  }
+
   async function flush() {
     if (closing.current) return;
-    window.clearTimeout(timer.current);
+    cancelPendingSave();
     const current = latest.current;
     setPhase("pending");
     try {
@@ -54,15 +61,18 @@ export function NoteDialog({
     setFields(next);
     setPhase("pending");
     setFailure(undefined);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void flush(), 500);
+    window.clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => void flush(), 500);
+    // Continuous typing can keep the idle timer from ever firing. Keep
+    // one deadline for the whole burst and always flush the latest text.
+    checkpoint.current ??= window.setTimeout(() => void flush(), 2000);
   }
 
   async function finish(intent: Finish) {
     if (closing.current) return;
     closing.current = true;
     setBusy(true);
-    window.clearTimeout(timer.current);
+    cancelPendingSave();
     setFailure(undefined);
     try {
       done(await session.finish(intent, latest.current), intent);
@@ -83,7 +93,7 @@ export function NoteDialog({
     const onBlur = () => blur();
     window.addEventListener("blur", onBlur);
     return () => {
-      window.clearTimeout(timer.current);
+      cancelPendingSave();
       window.removeEventListener("blur", onBlur);
       detach();
     };

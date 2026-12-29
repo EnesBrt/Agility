@@ -317,6 +317,7 @@ const messages: Record<string, string> = {
   invalidBackup: "This backup couldn’t be verified. Choose a complete Agility backup up to 512 MB.",
   backupExists: "A file with that name already exists. Choose a new name to keep both copies.",
   backupExtension: "Use a filename ending in .agility so you can find it when restoring.",
+  backupLocation: "Choose a private folder outside Agility’s app data folder for this backup.",
   restoreUnconfirmed:
     "The workspace may have been restored. Reopen it to check your projects before trying again.",
   pendingDraft: "Save or discard unfinished notes before transferring the workspace.",

@@ -3,7 +3,8 @@ import type { ToolDialog } from "./ProjectTools";
 import { RecentGit } from "./Git";
 import { useState, type ReactNode } from "react";
 import { checkProgress, countLabel } from "../workspace/view";
-import { columnName } from "../workspace/view";
+import { columnName, firstTask } from "../workspace/view";
+import { version } from "../../package.json";
 import { StageLabel } from "./Board";
 import { BlockMark } from "./Dependencies";
 import { NoteLines, When } from "./NoteLines";
@@ -49,7 +50,7 @@ export function Welcome({
       <p>
         {archived
           ? "Start something new or bring back an archived project."
-          : "Give it a name. You can add a goal now or come back to it later."}
+          : "Name your project, then add one task. Your work stays on this device."}
       </p>
       <div className="actions">
         <button className="primary" onClick={create}>
@@ -154,7 +155,8 @@ function ProjectList({
 
 export function ProjectHome({
   current,
-  task,
+  task: recent,
+  start,
   add,
   openBoard,
   openDialog,
@@ -170,6 +172,7 @@ export function ProjectHome({
 }: ProjectsProps & {
   current: Project;
   task?: Task;
+  start: (task: Task) => void;
   add: () => void;
   openBoard: () => void;
   openDialog: (render: ToolDialog) => void;
@@ -182,6 +185,8 @@ export function ProjectHome({
   discard: (task: Task) => void;
   children: ReactNode;
 }) {
+  const task = recent ?? firstTask(current);
+  const starting = !recent && !!task;
   const focused = task?.id === list.home.focusId;
   const savedOnPause = task?.note && task.pausedAt === task.note.at;
   return (
@@ -200,7 +205,9 @@ export function ProjectHome({
                   {task.code}
                 </button>
                 <span>
-                  {focused ? (
+                  {starting ? (
+                    "First task"
+                  ) : focused ? (
                     "In focus"
                   ) : task.pausedAt ? (
                     <>
@@ -230,7 +237,15 @@ export function ProjectHome({
               {task.note ? (
                 <NoteLines note={task.note} nextFirst />
               ) : (
-                <p className="missing">No note saved yet. Add a next step to make coming back easier.</p>
+                <p className="missing">
+                  {task.draft
+                    ? "You have an unfinished note. Continue the draft to review it."
+                    : starting
+                      ? "Start when you’re ready. You can pause at any time."
+                      : focused
+                        ? "Taking a break? Pause and save your next action. It will appear here."
+                        : "No note saved yet. Add a next step to make coming back easier."}
+                </p>
               )}
               {task.draft && (
                 <div className="draft-info">
@@ -250,12 +265,12 @@ export function ProjectHome({
                     Pause task
                   </button>
                 ) : (
-                  <button className="primary" onClick={() => resume(task)}>
+                  <button className="primary" onClick={() => (starting ? start(task) : resume(task))}>
                     <Play weight="fill" />
-                    Resume task
+                    {starting ? "Start task" : "Resume task"}
                   </button>
                 )}
-                {task.draft ? (
+                {task.draft || starting ? (
                   <button onClick={() => inspect(task)}>
                     Open task
                     <ArrowRight />
@@ -276,7 +291,10 @@ export function ProjectHome({
               </p>
               <h1 tabIndex={-1}>{current.name}</h1>
               <p className="goal">
-                {current.goal || "Add a goal to remind yourself what you want to achieve."}
+                {current.goal ||
+                  (current.tasks.length === 0
+                    ? "Pick one small change to work on. A title is enough to create a task."
+                    : "Add a goal to remind yourself what you want to achieve.")}
               </p>
               <div className="hero-actions">
                 {current.openCount ? (
@@ -382,6 +400,7 @@ export function Settings({
     <section className="page settings">
       <header className="page-title">
         <h1 tabIndex={-1}>Settings</h1>
+        <span className="app-version">Agility {version}</span>
       </header>
       <section>
         <h2>Appearance</h2>
@@ -449,6 +468,42 @@ export function Settings({
             Recover previous workspace <ArrowRight />
           </button>
         )}
+      </section>
+      <section className="help">
+        <h2>Using Agility</h2>
+        <details>
+          <summary>Getting started</summary>
+          <ol>
+            <li>
+              <strong>Capture one idea.</strong> Create a project and a task. Later, use the lightning bolt to
+              add ideas without leaving your current work.
+            </li>
+            <li>
+              <strong>Start a task.</strong> Choose Start task on Home or open a card on Board. If you want a
+              short plan, choose a goal and a few essential tasks in Sprint.
+            </li>
+            <li>
+              <strong>Leave a next action.</strong> Choose Pause task before a break. Write a specific step
+              like “Run the offline test” and choose Save &amp; pause. Home shows the note when you return.
+            </li>
+            <li>
+              <strong>Finish the work.</strong> Resume the task and move it to Testing. Open the card again,
+              review the checks and choose Mark done.
+            </li>
+          </ol>
+          <p>Use Shortcuts in the sidebar for keyboard controls.</p>
+        </details>
+        <details>
+          <summary>Updating or changing computers</summary>
+          <p>
+            Save unfinished task notes, create a backup above and keep it somewhere private. Quit Agility
+            before installing an update. Reopen it with the same user account to continue in your workspace.
+          </p>
+          <p>
+            On another computer, choose Restore backup and check the preview. Replacing a workspace changes
+            every project on that device. Reconnect any Git folders in Journal.
+          </p>
+        </details>
       </section>
     </section>
   );
