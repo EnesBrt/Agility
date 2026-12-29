@@ -12,6 +12,13 @@ assert(
 );
 
 const expected = readFileSync(original);
+if (format === "nsis") {
+  // The NSIS launcher can be 32-bit. Verify the app that it installs.
+  // https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
+  const pe = expected.readUInt32LE(0x3c);
+  assert.equal(expected.toString("ascii", pe, pe + 4), "PE\0\0", "Expected a Windows executable");
+  assert.equal(expected.readUInt16LE(pe + 4), 0x8664, "Expected the x64 Agility executable");
+}
 const marker = "__TAURI_BUNDLE_TYPE_VAR_UNK";
 const offset = expected.indexOf(marker);
 assert(offset !== -1, "Could not find the Tauri package marker in the original build");

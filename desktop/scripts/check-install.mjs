@@ -1,12 +1,12 @@
 // This exercises the installed binary with its real identifier. It must
 // never touch an existing profile, including on a self-hosted runner.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { constants, copyFileSync, existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { arch, homedir, release, version } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -15,8 +15,11 @@ assert(
   env.GITHUB_ACTIONS === "true" && env.AGILITY_RUNNER === "github-hosted" && env.RUNNER_TEMP,
   "Installed-app checks require a disposable GitHub-hosted runner",
 );
-assert(process.argv.length === 4, "Pass the installed executable and its installer");
-const [executable, installer] = process.argv.slice(2).map((path) => resolve(path));
+assert(
+  [4, 5].includes(process.argv.length),
+  "Pass the installed executable, its installer and optionally an update",
+);
+const [executable, installer, update] = process.argv.slice(2).map((path) => resolve(path));
 const config = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
 assert.equal(config.identifier, "io.github.enesbrt.agility");
 const data =
@@ -110,7 +113,11 @@ async function boot(label) {
   }
 }
 
-console.log("Agility " + config.version + " · " + version() + " · " + release() + " · " + arch());
+const installedVersion = update ? "0.8.1" : config.version;
+assert(basename(installer).startsWith("Agility_" + installedVersion + "_"), "Unexpected package version");
+const installedHash = digest(executable);
+console.log("Agility " + installedVersion + " · " + version() + " · " + release() + " · " + arch());
+console.log("Installed executable SHA-256 " + installedHash);
 console.log("SHA-256 " + digest(installer) + "  " + basename(installer));
 await boot("Clean install");
 checked(live, schema, (db) => {
@@ -141,3 +148,37 @@ assert.equal(digest(fixture), original, "Input fixture was modified");
 console.log(
   "All legacy tables, saved view, labels, blocked tasks, custom column, draft and private recovery copy verified.",
 );
+
+// A release check starts on a separate, empty runner with the previous app.
+// Keep the live profile in place for the entire installer update. A second
+// run of the clean-install job would miss an installer that removes data.
+if (update) {
+  assert(["linux", "win32"].includes(process.platform));
+  const windows = process.platform === "win32";
+  const suffix = windows ? "x64-setup.exe" : "amd64.deb";
+  assert.equal(basename(update), "Agility_" + config.version + "_" + suffix);
+  const expected = join(env.RUNNER_TEMP, "verified") + (windows ? "\\" : "/");
+  assert(update.startsWith(expected), "Only use the current workflow's downloaded installer");
+  const hash = digest(update);
+  if (windows) {
+    assert.equal(executable, join(env.RUNNER_TEMP, "AgilityUpdate", "agility.exe"));
+    execFileSync(update, ["/S", "/UPDATE", "/D=" + dirname(executable)], { stdio: "inherit" });
+  } else {
+    assert.equal(executable, "/usr/bin/agility");
+    execFileSync("sudo", ["apt-get", "install", "-y", update], { stdio: "inherit" });
+  }
+  const updatedHash = digest(executable);
+  assert.notEqual(updatedHash, installedHash, "Installer did not replace the previous executable");
+  assert.equal(digest(live), upgraded, "Installer changed the workspace");
+  assert.equal(digest(preserved), safety, "Installer changed the private copy");
+  renameSync(marker, join(root, "before-update.marker"));
+  await boot("Installed update from " + installedVersion + " to " + config.version);
+  assert.deepEqual(checked(live, schema, contents), legacy);
+  assert.deepEqual(snapshots(), saved);
+  assert.equal(digest(live), upgraded);
+  assert.equal(digest(preserved), safety);
+  assert.equal(digest(update), hash);
+  console.log("Updated package SHA-256 " + hash + "  " + basename(update));
+  console.log("Updated executable SHA-256 " + updatedHash);
+  console.log("Installed update preserved the complete workspace and private recovery copy.");
+}
